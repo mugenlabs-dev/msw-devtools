@@ -78,7 +78,6 @@
   },
   "msw": {
     "workerDirectory": [
-      "apps/demo/public",
       "apps/msw2-e2e/public"
     ]
   }

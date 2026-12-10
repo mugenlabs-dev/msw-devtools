@@ -82,6 +82,9 @@ jobs:
       - name: Script tests
         run: bash scripts/audit-published.test.sh
 
+      - name: Worker scripts match their MSW major
+        run: node scripts/check-msw-worker.mjs
+
   storybook:
     name: 📖 Storybook Tests
     needs: changes
