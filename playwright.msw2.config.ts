@@ -13,7 +13,7 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   webServer: {
-    command: "pnpm --filter msw2-e2e exec vite --host 127.0.0.1 --port 3002",
+    command: "pnpm --filter msw2-e2e exec vite --bypass-lock --host 127.0.0.1 --port 3002",
     reuseExistingServer: process.env.CI === undefined,
     timeout: 120_000,
     url: "http://127.0.0.1:3002/msw2/",
