@@ -17,20 +17,19 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** @param {string} lockText */
 export function playwrightVersionFromLock(lockText) {
-  const match = /importers:\n\n {2}\.:\n[\s\S]*?\n {6}'@playwright\/test':\n {8}specifier: [^\n]+\n {8}version: ([^\n]+)/.exec(
-    lockText
-  );
-  if (!match) {
-    throw new Error(
-      "pnpm-lock.yaml: root importer @playwright/test version not found"
+  const match =
+    /importers:\n\n {2}\.:\n[\s\S]*?\n {6}'@playwright\/test':\n {8}specifier: [^\n]+\n {8}version: (?<version>[^\n]+)/u.exec(
+      lockText
     );
+  if (!match?.groups?.version) {
+    throw new Error("pnpm-lock.yaml: root importer @playwright/test version not found");
   }
-  return match[1].trim();
+  return match.groups.version.trim();
 }
 
 /** @param {string} version */
 export function playwrightCiImage(version) {
-  if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(version)) {
+  if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/u.test(version)) {
     throw new Error(`unexpected Playwright version: ${version}`);
   }
   return `mcr.microsoft.com/playwright:v${version}-${DISTRO}`;
