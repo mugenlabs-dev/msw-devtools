@@ -25,6 +25,8 @@ Do not use this package as a security, compliance, or accessibility certificatio
 - [Developer portal](https://msw-devtools.mugenlabs.dev/developers)
 - [Interactive playground (MSW 3)](https://msw-devtools.mugenlabs.dev/playground)
 - [Interactive playground (MSW 2)](https://msw-devtools.mugenlabs.dev/msw2/)
+- [Package changelog — every @mugenlabs/msw-devtools release, dated](https://msw-devtools.mugenlabs.dev/changelog)
+- [Website changelog — changes to this site, dated](https://msw-devtools.mugenlabs.dev/changelog/website)
 - [About Mugenlabs / msw-devtools](https://msw-devtools.mugenlabs.dev/about)
 - [Contact (GitHub Issues only)](https://msw-devtools.mugenlabs.dev/contact)
 - [Privacy](https://msw-devtools.mugenlabs.dev/privacy)

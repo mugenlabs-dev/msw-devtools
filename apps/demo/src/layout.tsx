@@ -1,16 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import { BookOpen, Gamepad2 } from "lucide-react";
+import { BookOpen, Gamepad2, History } from "lucide-react";
 import { motion, useMotionValueEvent, useScroll } from "motion/react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
 
 import { GithubIcon } from "./components/icons/github";
+import { GITHUB_REPO_URL } from "./content/site";
 import { GradualBlur } from "./gradual-blur";
 import { prefersReducedMotion } from "./lib/utils";
-import { ThemeToggle } from "./theme-toggle";
+import { HEADER_ICON_BUTTON, ThemeToggle } from "./theme-toggle";
 
 const navLinkBase =
-  "hit-44 pressable inline-flex items-center gap-[0.4em] rounded-md px-3 py-1.5 font-medium text-sm text-text-muted transition-[color,background] duration-150 hover:text-text-secondary data-[active=true]:bg-accent-purple/15 data-[active=true]:text-accent-purple";
+  "hit-44 pressable inline-flex items-center gap-[0.4em] rounded-md px-3 py-1.5 font-medium text-sm text-text-muted max-sm:px-2 transition-[color,background] duration-150 hover:text-text-secondary data-[active=true]:bg-accent-purple/15 data-[active=true]:text-accent-purple";
 
 /** Icon plus label; the label hides on narrow screens, where the link keeps its aria-label. */
 const NavLabel = ({
@@ -99,7 +100,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
             </span>
           </Link>
 
-          <nav className="flex items-center gap-1">
+          <nav className="flex items-center gap-1 max-sm:gap-0.5">
             <Link
               activeOptions={{ exact: true }}
               aria-label="Docs"
@@ -133,23 +134,28 @@ export const Layout = ({ children }: { children: ReactNode }) => {
               )}
             </Link>
 
-            <a
-              aria-label="GitHub repository"
-              className="no-underline"
-              href="https://github.com/mugenlabs-dev/msw-devtools"
-              rel="noopener noreferrer"
-              target="_blank"
-              title="GitHub"
-            >
-              <NavLabel
-                icon={<GithubIcon aria-hidden className="icon-flex-none flex" size={14} />}
-                isActive={false}
-              >
-                GitHub
-              </NavLabel>
-            </a>
+            <Link aria-label="Changelog" className="no-underline" title="Changelog" to="/changelog">
+              {({ isActive }) => (
+                <NavLabel
+                  icon={<History aria-hidden className="icon-flex-none" size={14} />}
+                  isActive={isActive}
+                >
+                  Changelog
+                </NavLabel>
+              )}
+            </Link>
 
-            <div className="ms-1">
+            <div className="ms-1 flex items-center">
+              <a
+                aria-label="GitHub repository"
+                className={`${HEADER_ICON_BUTTON} no-underline`}
+                href={GITHUB_REPO_URL}
+                rel="noopener noreferrer"
+                target="_blank"
+                title="GitHub"
+              >
+                <GithubIcon aria-hidden className="icon-flex-none flex" size={15} />
+              </a>
               <ThemeToggle />
             </div>
           </nav>

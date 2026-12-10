@@ -16,6 +16,8 @@ import { Route as DevelopersRouteImport } from './routes/developers'
 import { Route as DocsRouteImport } from './routes/docs'
 import { Route as PlaygroundRouteRouteImport } from './routes/playground/route'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ChangelogIndexRouteImport } from './routes/changelog/index'
+import { Route as ChangelogWebsiteRouteImport } from './routes/changelog/website'
 import { Route as PlaygroundIndexRouteImport } from './routes/playground/index'
 import { Route as PlaygroundApolloRouteImport } from './routes/playground/apollo'
 import { Route as PlaygroundFetchRouteImport } from './routes/playground/fetch'
@@ -57,6 +59,16 @@ const PlaygroundRouteRoute = PlaygroundRouteRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChangelogIndexRoute = ChangelogIndexRouteImport.update({
+  id: '/changelog/',
+  path: '/changelog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChangelogWebsiteRoute = ChangelogWebsiteRouteImport.update({
+  id: '/changelog/website',
+  path: '/changelog/website',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlaygroundIndexRoute = PlaygroundIndexRouteImport.update({
@@ -103,12 +115,14 @@ export interface FileRoutesByFullPath {
   '/developers': typeof DevelopersRoute
   '/docs': typeof DocsRoute
   '/privacy': typeof PrivacyRoute
+  '/changelog/website': typeof ChangelogWebsiteRoute
   '/playground/apollo': typeof PlaygroundApolloRoute
   '/playground/fetch': typeof PlaygroundFetchRoute
   '/playground/query': typeof PlaygroundQueryRoute
   '/playground/rtk-query': typeof PlaygroundRtkQueryRoute
   '/playground/swr': typeof PlaygroundSwrRoute
   '/playground/urql': typeof PlaygroundUrqlRoute
+  '/changelog/': typeof ChangelogIndexRoute
   '/playground/': typeof PlaygroundIndexRoute
 }
 export interface FileRoutesByTo {
@@ -118,12 +132,14 @@ export interface FileRoutesByTo {
   '/developers': typeof DevelopersRoute
   '/docs': typeof DocsRoute
   '/privacy': typeof PrivacyRoute
+  '/changelog/website': typeof ChangelogWebsiteRoute
   '/playground/apollo': typeof PlaygroundApolloRoute
   '/playground/fetch': typeof PlaygroundFetchRoute
   '/playground/query': typeof PlaygroundQueryRoute
   '/playground/rtk-query': typeof PlaygroundRtkQueryRoute
   '/playground/swr': typeof PlaygroundSwrRoute
   '/playground/urql': typeof PlaygroundUrqlRoute
+  '/changelog': typeof ChangelogIndexRoute
   '/playground': typeof PlaygroundIndexRoute
 }
 export interface FileRoutesById {
@@ -135,12 +151,14 @@ export interface FileRoutesById {
   '/developers': typeof DevelopersRoute
   '/docs': typeof DocsRoute
   '/privacy': typeof PrivacyRoute
+  '/changelog/website': typeof ChangelogWebsiteRoute
   '/playground/apollo': typeof PlaygroundApolloRoute
   '/playground/fetch': typeof PlaygroundFetchRoute
   '/playground/query': typeof PlaygroundQueryRoute
   '/playground/rtk-query': typeof PlaygroundRtkQueryRoute
   '/playground/swr': typeof PlaygroundSwrRoute
   '/playground/urql': typeof PlaygroundUrqlRoute
+  '/changelog/': typeof ChangelogIndexRoute
   '/playground/': typeof PlaygroundIndexRoute
 }
 export interface FileRouteTypes {
@@ -153,12 +171,14 @@ export interface FileRouteTypes {
     | '/developers'
     | '/docs'
     | '/privacy'
+    | '/changelog/website'
     | '/playground/apollo'
     | '/playground/fetch'
     | '/playground/query'
     | '/playground/rtk-query'
     | '/playground/swr'
     | '/playground/urql'
+    | '/changelog/'
     | '/playground/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -168,12 +188,14 @@ export interface FileRouteTypes {
     | '/developers'
     | '/docs'
     | '/privacy'
+    | '/changelog/website'
     | '/playground/apollo'
     | '/playground/fetch'
     | '/playground/query'
     | '/playground/rtk-query'
     | '/playground/swr'
     | '/playground/urql'
+    | '/changelog'
     | '/playground'
   id:
     | '__root__'
@@ -184,12 +206,14 @@ export interface FileRouteTypes {
     | '/developers'
     | '/docs'
     | '/privacy'
+    | '/changelog/website'
     | '/playground/apollo'
     | '/playground/fetch'
     | '/playground/query'
     | '/playground/rtk-query'
     | '/playground/swr'
     | '/playground/urql'
+    | '/changelog/'
     | '/playground/'
   fileRoutesById: FileRoutesById
 }
@@ -201,6 +225,8 @@ export interface RootRouteChildren {
   DevelopersRoute: typeof DevelopersRoute
   DocsRoute: typeof DocsRoute
   PrivacyRoute: typeof PrivacyRoute
+  ChangelogWebsiteRoute: typeof ChangelogWebsiteRoute
+  ChangelogIndexRoute: typeof ChangelogIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -252,6 +278,20 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/changelog/': {
+      id: '/changelog/'
+      path: '/changelog'
+      fullPath: '/changelog/'
+      preLoaderRoute: typeof ChangelogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/changelog/website': {
+      id: '/changelog/website'
+      path: '/changelog/website'
+      fullPath: '/changelog/website'
+      preLoaderRoute: typeof ChangelogWebsiteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/playground/': {
@@ -338,6 +378,8 @@ const rootRouteChildren: RootRouteChildren = {
   DevelopersRoute: DevelopersRoute,
   DocsRoute: DocsRoute,
   PrivacyRoute: PrivacyRoute,
+  ChangelogWebsiteRoute: ChangelogWebsiteRoute,
+  ChangelogIndexRoute: ChangelogIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

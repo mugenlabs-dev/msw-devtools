@@ -63,6 +63,8 @@ export default defineConfig({
         { path: "/about", prerender: { enabled: true } },
         { path: "/contact", prerender: { enabled: true } },
         { path: "/privacy", prerender: { enabled: true } },
+        { path: "/changelog", prerender: { enabled: true } },
+        { path: "/changelog/website", prerender: { enabled: true } },
       ],
     }),
     react(),

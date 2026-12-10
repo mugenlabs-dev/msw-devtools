@@ -1,0 +1,127 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowUpRight } from "lucide-react";
+import type { ReactNode } from "react";
+
+import {
+  SEGMENT,
+  SEGMENT_ACTIVE,
+  SEGMENT_IDLE,
+  SEGMENTED_GROUP,
+} from "../components/segmented-control";
+import { PACKAGE_RELEASES } from "../content/changelog-package";
+import { SITE_CHANGES } from "../content/changelog-website";
+import { GITHUB_REPO_URL, SITE_NAME } from "../content/site";
+import { inlineCode } from "../docs/styles";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** `2026-11-19` to `Nov 19, 2026`. No `Date`, so server and client agree in any timezone. */
+export const formatDate = (iso: string) => {
+  const [year, month, day] = iso.split("-").map(Number);
+  return `${MONTHS[month - 1]} ${day}, ${year}`;
+};
+
+/** Changelog text is plain, except that `backticks` mark code. */
+export const InlineText = ({ text }: { text: string }) => {
+  const nodes: ReactNode[] = [];
+  // Each code span is keyed by where it starts in the text.
+  let offset = 0;
+  for (const [index, part] of text.split("`").entries()) {
+    nodes.push(
+      index % 2 === 1 ? (
+        <code className={inlineCode} key={offset}>
+          {part}
+        </code>
+      ) : (
+        part
+      )
+    );
+    offset += part.length + 1;
+  }
+  return nodes;
+};
+
+export const pullRequestUrl = (pr: number) => `${GITHUB_REPO_URL}/pull/${pr}`;
+
+export const refLink = "text-text-muted hover:text-text-primary no-underline transition-colors";
+
+export const changeItem =
+  "text-text-tertiary relative ps-[18px] text-sm leading-relaxed before:absolute before:start-0.5 before:top-[0.8em] before:h-px before:w-1.5 before:bg-border-tertiary before:content-['']";
+
+const TABS = [
+  { count: PACKAGE_RELEASES.length, label: "Package", to: "/changelog" },
+  { count: SITE_CHANGES.length, label: "Website", to: "/changelog/website" },
+] as const;
+
+/** Page frame shared by both changelogs: title, the Package | Website switch and a source link. */
+export const ChangelogShell = ({
+  children,
+  source,
+}: {
+  children: ReactNode;
+  source: { href: string; label: string };
+}) => (
+  <article className="shell shell-content text-text-secondary py-16 font-sans">
+    <p className="text-text-dimmed mb-3 font-mono text-[12px] tracking-wide">
+      <Link className="text-accent-blue no-underline hover:underline" to="/">
+        {SITE_NAME}
+      </Link>
+      <span aria-hidden="true"> / </span>
+      <span>Changelog</span>
+    </p>
+    <h1 className="text-text-primary m-0 text-3xl font-bold tracking-tight">Changelog</h1>
+    <p className="text-text-muted mt-4 mb-0 max-w-[34rem] text-base leading-relaxed">
+      What changed in the package and on this site, and the day each change shipped.
+    </p>
+
+    <div className="mt-9 mb-7 flex flex-wrap items-center justify-between gap-4">
+      <nav aria-label="Changelogs" className={SEGMENTED_GROUP}>
+        {TABS.map((tab) => (
+          <Link
+            activeOptions={{ exact: true }}
+            activeProps={{ className: SEGMENT_ACTIVE }}
+            className={SEGMENT}
+            inactiveProps={{ className: SEGMENT_IDLE }}
+            key={tab.to}
+            to={tab.to}
+          >
+            {tab.label}
+            <span className="text-text-dimmed ms-1 text-[12px] font-medium">{tab.count}</span>
+          </Link>
+        ))}
+      </nav>
+      <a
+        className={`inline-flex items-center gap-1 text-[13px] ${refLink}`}
+        href={source.href}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        {source.label}
+        <ArrowUpRight aria-hidden size={13} />
+      </a>
+    </div>
+
+    {children}
+  </article>
+);
+
+/** One dated row: the date in the margin, the entry beside it. */
+export const Entry = ({
+  children,
+  date,
+  id,
+}: {
+  children: ReactNode;
+  date: string;
+  id?: string;
+}) => (
+  <article
+    className="border-border-primary grid scroll-mt-[72px] gap-1.5 border-t py-8 sm:grid-cols-[108px_minmax(0,1fr)] sm:gap-7 sm:py-10"
+    id={id}
+  >
+    <time className="text-text-dimmed font-mono text-[12px] sm:pt-[9px]" dateTime={date}>
+      {formatDate(date)}
+    </time>
+    <div className="min-w-0">{children}</div>
+  </article>
+);
