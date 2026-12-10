@@ -19,20 +19,20 @@ import { fetchPokemonJson } from "../use-rest-pokemon";
 // ---------------------------------------------------------------------------
 
 const PANCHAM_QUERY =
-  "query GetPancham { pokemon_v2_pokemon(where: { id: { _eq: 674 } }) { id name height weight pokemon_v2_pokemontypes { pokemon_v2_type { name } } pokemon_v2_pokemonsprites { sprites } } }";
+  "query GetPancham { pokemon(where: { id: { _eq: 674 } }) { id name height weight pokemontypes { type { name } } pokemonsprites { sprites } } }";
 
 const SALAMENCE_QUERY =
-  "query GetSalamence { pokemon_v2_pokemon(where: { id: { _eq: 373 } }) { id name height weight pokemon_v2_pokemontypes { pokemon_v2_type { name } } pokemon_v2_pokemonsprites { sprites } } }";
+  "query GetSalamence { pokemon(where: { id: { _eq: 373 } }) { id name height weight pokemontypes { type { name } } pokemonsprites { sprites } } }";
 
 const SNORLAX_QUERY =
-  "query GetSnorlax { pokemon_v2_pokemon(where: { id: { _eq: 143 } }) { id name height weight pokemon_v2_pokemontypes { pokemon_v2_type { name } } pokemon_v2_pokemonsprites { sprites } } }";
+  "query GetSnorlax { pokemon(where: { id: { _eq: 143 } }) { id name height weight pokemontypes { type { name } } pokemonsprites { sprites } } }";
 
 // ---------------------------------------------------------------------------
 // GraphQL Response Type
 // ---------------------------------------------------------------------------
 
 interface GraphQLResponse {
-  data: { pokemon_v2_pokemon: GraphQLPokemon[] };
+  data: { pokemon: GraphQLPokemon[] };
 }
 
 // ---------------------------------------------------------------------------
@@ -115,7 +115,7 @@ const TyranitarCard = () => {
 const PanchamCard = () => {
   const { data, error, isLoading, refetch } = useTanStackQuery<GraphQLResponse>({
     queryFn: async () => {
-      const res = await playgroundFetch("https://beta.pokeapi.co/graphql/v1beta", {
+      const res = await playgroundFetch("https://graphql.pokeapi.co/v1beta2", {
         body: JSON.stringify({
           operationName: "GetPancham",
           query: PANCHAM_QUERY,
@@ -135,7 +135,7 @@ const PanchamCard = () => {
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(data?.data?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(data?.data?.pokemon?.[0])}
       error={error?.message ?? null}
       library="@tanstack/query"
       loading={isLoading}
@@ -148,7 +148,7 @@ const PanchamCard = () => {
 const SalamenceCard = () => {
   const { data, error, isLoading, refetch } = useTanStackQuery<GraphQLResponse>({
     queryFn: async () => {
-      const res = await playgroundFetch("https://beta.pokeapi.co/graphql/v1beta", {
+      const res = await playgroundFetch("https://graphql.pokeapi.co/v1beta2", {
         body: JSON.stringify({
           operationName: "GetSalamence",
           query: SALAMENCE_QUERY,
@@ -168,7 +168,7 @@ const SalamenceCard = () => {
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(data?.data?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(data?.data?.pokemon?.[0])}
       error={error?.message ?? null}
       library="@tanstack/query"
       loading={isLoading}
@@ -181,7 +181,7 @@ const SalamenceCard = () => {
 const SnorlaxCard = () => {
   const { data, error, isLoading, refetch } = useTanStackQuery<GraphQLResponse>({
     queryFn: async () => {
-      const res = await playgroundFetch("https://beta.pokeapi.co/graphql/v1beta", {
+      const res = await playgroundFetch("https://graphql.pokeapi.co/v1beta2", {
         body: JSON.stringify({
           operationName: "GetSnorlax",
           query: SNORLAX_QUERY,
@@ -201,7 +201,7 @@ const SnorlaxCard = () => {
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(data?.data?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(data?.data?.pokemon?.[0])}
       error={error?.message ?? null}
       library="@tanstack/query"
       loading={isLoading}
@@ -228,7 +228,7 @@ registerRestMocks(
 import { registerGraphqlMocks } from "@mugenlabs/msw-devtools";
 import { graphql } from "msw/graphql";
 
-const api = graphql.link("https://beta.pokeapi.co/graphql/v1beta");
+const api = graphql.link("https://graphql.pokeapi.co/v1beta2");
 
 registerGraphqlMocks(
   { handler: api.query("GetPancham", () => HttpResponse.json({ data: { ... } })) },
@@ -247,7 +247,7 @@ const { data } = useQuery({
 // GraphQL
 const { data } = useQuery({
   queryKey: ["pokemon", "pancham"],
-  queryFn: () => fetch("https://beta.pokeapi.co/graphql/v1beta", {
+  queryFn: () => fetch("https://graphql.pokeapi.co/v1beta2", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ query: "query GetPancham { ... }" }),

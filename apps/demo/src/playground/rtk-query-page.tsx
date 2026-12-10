@@ -25,14 +25,14 @@ const pokemonApi = createApi({
   baseQuery: fetchBaseQuery({ fetchFn: playgroundFetch }),
   endpoints: (builder) => ({
     getGraphqlPokemon: builder.query<
-      { data: { pokemon_v2_pokemon: GraphQLPokemon[] } },
+      { data: { pokemon: GraphQLPokemon[] } },
       { operationName: string; query: string }
     >({
       query: ({ query, operationName }) => ({
         body: { operationName, query },
         headers: { "Content-Type": "application/json" },
         method: "POST",
-        url: "https://beta.pokeapi.co/graphql/v1beta",
+        url: "https://graphql.pokeapi.co/v1beta2",
       }),
     }),
     getRestPokemon: builder.query<RestPokemonResponse, string>({
@@ -54,13 +54,13 @@ const store = configureStore({
 // ---------------------------------------------------------------------------
 
 const VOLCARONA_QUERY =
-  "query GetVolcarona { pokemon_v2_pokemon(where: { id: { _eq: 637 } }) { id name height weight pokemon_v2_pokemontypes { pokemon_v2_type { name } } pokemon_v2_pokemonsprites { sprites } } }";
+  "query GetVolcarona { pokemon(where: { id: { _eq: 637 } }) { id name height weight pokemontypes { type { name } } pokemonsprites { sprites } } }";
 
 const HYDREIGON_QUERY =
-  "query GetHydreigon { pokemon_v2_pokemon(where: { id: { _eq: 635 } }) { id name height weight pokemon_v2_pokemontypes { pokemon_v2_type { name } } pokemon_v2_pokemonsprites { sprites } } }";
+  "query GetHydreigon { pokemon(where: { id: { _eq: 635 } }) { id name height weight pokemontypes { type { name } } pokemonsprites { sprites } } }";
 
 const CHANDELURE_QUERY =
-  "query GetChandelure { pokemon_v2_pokemon(where: { id: { _eq: 609 } }) { id name height weight pokemon_v2_pokemontypes { pokemon_v2_type { name } } pokemon_v2_pokemonsprites { sprites } } }";
+  "query GetChandelure { pokemon(where: { id: { _eq: 609 } }) { id name height weight pokemontypes { type { name } } pokemonsprites { sprites } } }";
 
 registerAdapter(createRtkQueryAdapter(store, pokemonApi));
 
@@ -151,7 +151,7 @@ const VolcaronaCard = () => {
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(data?.data?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(data?.data?.pokemon?.[0])}
       error={error ? String(error) : null}
       library="RTK Query"
       loading={isLoading}
@@ -174,7 +174,7 @@ const HydreigonCard = () => {
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(data?.data?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(data?.data?.pokemon?.[0])}
       error={error ? String(error) : null}
       library="RTK Query"
       loading={isLoading}
@@ -197,7 +197,7 @@ const ChandelureCard = () => {
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(data?.data?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(data?.data?.pokemon?.[0])}
       error={error ? String(error) : null}
       library="RTK Query"
       loading={isLoading}

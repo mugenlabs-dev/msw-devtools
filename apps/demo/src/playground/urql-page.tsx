@@ -18,60 +18,60 @@ const POKEBALL_URL =
 
 const GET_EEVEE = gql`
   query GetEevee {
-    pokemon_v2_pokemon(where: { id: { _eq: 133 } }) {
+    pokemon(where: { id: { _eq: 133 } }) {
       id name height weight
-      pokemon_v2_pokemontypes { pokemon_v2_type { name } }
-      pokemon_v2_pokemonsprites { sprites }
+      pokemontypes { type { name } }
+      pokemonsprites { sprites }
     }
   }
 `;
 
 const GET_LAPRAS = gql`
   query GetLapras {
-    pokemon_v2_pokemon(where: { id: { _eq: 131 } }) {
+    pokemon(where: { id: { _eq: 131 } }) {
       id name height weight
-      pokemon_v2_pokemontypes { pokemon_v2_type { name } }
-      pokemon_v2_pokemonsprites { sprites }
+      pokemontypes { type { name } }
+      pokemonsprites { sprites }
     }
   }
 `;
 
 const GET_ALAKAZAM = gql`
   query GetAlakazam {
-    pokemon_v2_pokemon(where: { id: { _eq: 65 } }) {
+    pokemon(where: { id: { _eq: 65 } }) {
       id name height weight
-      pokemon_v2_pokemontypes { pokemon_v2_type { name } }
-      pokemon_v2_pokemonsprites { sprites }
+      pokemontypes { type { name } }
+      pokemonsprites { sprites }
     }
   }
 `;
 
 const GET_ARCANINE = gql`
   query GetArcanine {
-    pokemon_v2_pokemon(where: { id: { _eq: 59 } }) {
+    pokemon(where: { id: { _eq: 59 } }) {
       id name height weight
-      pokemon_v2_pokemontypes { pokemon_v2_type { name } }
-      pokemon_v2_pokemonsprites { sprites }
+      pokemontypes { type { name } }
+      pokemonsprites { sprites }
     }
   }
 `;
 
 const GET_STEELIX = gql`
   query GetSteelix {
-    pokemon_v2_pokemon(where: { id: { _eq: 208 } }) {
+    pokemon(where: { id: { _eq: 208 } }) {
       id name height weight
-      pokemon_v2_pokemontypes { pokemon_v2_type { name } }
-      pokemon_v2_pokemonsprites { sprites }
+      pokemontypes { type { name } }
+      pokemonsprites { sprites }
     }
   }
 `;
 
 const GET_HERACROSS = gql`
   query GetHeracross {
-    pokemon_v2_pokemon(where: { id: { _eq: 214 } }) {
+    pokemon(where: { id: { _eq: 214 } }) {
       id name height weight
-      pokemon_v2_pokemontypes { pokemon_v2_type { name } }
-      pokemon_v2_pokemonsprites { sprites }
+      pokemontypes { type { name } }
+      pokemonsprites { sprites }
     }
   }
 `;
@@ -82,7 +82,7 @@ const GET_HERACROSS = gql`
 
 const EeveeCard = () => {
   const [result, reexecute] = useUrqlQuery<{
-    pokemon_v2_pokemon: GraphQLPokemon[];
+    pokemon: GraphQLPokemon[];
   }>({ query: GET_EEVEE });
   const { data: raw, error, fetching } = result;
   const handleRefetch = useCallback(() => {
@@ -92,7 +92,7 @@ const EeveeCard = () => {
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(raw?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(raw?.pokemon?.[0])}
       error={error?.message ?? null}
       library="urql"
       loading={fetching}
@@ -104,7 +104,7 @@ const EeveeCard = () => {
 
 const LaprasCard = () => {
   const [result, reexecute] = useUrqlQuery<{
-    pokemon_v2_pokemon: GraphQLPokemon[];
+    pokemon: GraphQLPokemon[];
   }>({ query: GET_LAPRAS });
   const { data: raw, error, fetching } = result;
   const handleRefetch = useCallback(() => {
@@ -114,7 +114,7 @@ const LaprasCard = () => {
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(raw?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(raw?.pokemon?.[0])}
       error={error?.message ?? null}
       library="urql"
       loading={fetching}
@@ -126,7 +126,7 @@ const LaprasCard = () => {
 
 const AlakazamCard = () => {
   const [result, reexecute] = useUrqlQuery<{
-    pokemon_v2_pokemon: GraphQLPokemon[];
+    pokemon: GraphQLPokemon[];
   }>({ query: GET_ALAKAZAM });
   const { data: raw, error, fetching } = result;
   const handleRefetch = useCallback(() => {
@@ -136,7 +136,7 @@ const AlakazamCard = () => {
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(raw?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(raw?.pokemon?.[0])}
       error={error?.message ?? null}
       library="urql"
       loading={fetching}
@@ -148,7 +148,7 @@ const AlakazamCard = () => {
 
 const ArcanineCard = () => {
   const [result, reexecute] = useUrqlQuery<{
-    pokemon_v2_pokemon: GraphQLPokemon[];
+    pokemon: GraphQLPokemon[];
   }>({ query: GET_ARCANINE });
   const { data: raw, error, fetching } = result;
   const handleRefetch = useCallback(() => {
@@ -158,7 +158,7 @@ const ArcanineCard = () => {
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(raw?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(raw?.pokemon?.[0])}
       error={error?.message ?? null}
       library="urql"
       loading={fetching}
@@ -170,7 +170,7 @@ const ArcanineCard = () => {
 
 const SteelixCard = () => {
   const [result, reexecute] = useUrqlQuery<{
-    pokemon_v2_pokemon: GraphQLPokemon[];
+    pokemon: GraphQLPokemon[];
   }>({ query: GET_STEELIX });
   const { data: raw, error, fetching } = result;
   const handleRefetch = useCallback(() => {
@@ -180,7 +180,7 @@ const SteelixCard = () => {
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(raw?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(raw?.pokemon?.[0])}
       error={error?.message ?? null}
       library="urql"
       loading={fetching}
@@ -192,7 +192,7 @@ const SteelixCard = () => {
 
 const HeracrossCard = () => {
   const [result, reexecute] = useUrqlQuery<{
-    pokemon_v2_pokemon: GraphQLPokemon[];
+    pokemon: GraphQLPokemon[];
   }>({ query: GET_HERACROSS });
   const { data: raw, error, fetching } = result;
   const handleRefetch = useCallback(() => {
@@ -202,7 +202,7 @@ const HeracrossCard = () => {
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(raw?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(raw?.pokemon?.[0])}
       error={error?.message ?? null}
       library="urql"
       loading={fetching}
@@ -221,10 +221,10 @@ import { gql, useQuery } from "urql";
 
 const GET_EEVEE = gql\`
   query GetEevee {
-    pokemon_v2_pokemon(where: { id: { _eq: 133 } }) {
+    pokemon(where: { id: { _eq: 133 } }) {
       id name height weight
-      pokemon_v2_pokemontypes { pokemon_v2_type { name } }
-      pokemon_v2_pokemonsprites { sprites }
+      pokemontypes { type { name } }
+      pokemonsprites { sprites }
     }
   }
 \`;

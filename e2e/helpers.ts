@@ -8,11 +8,11 @@ export const REST_MISSINGNO = JSON.stringify({ name: "missingno", types: [] });
 
 export const GQL_MISSINGNO = JSON.stringify({
   data: {
-    pokemon_v2_pokemon: [
+    pokemon: [
       {
         name: "missingno",
-        pokemon_v2_pokemonsprites: [],
-        pokemon_v2_pokemontypes: [],
+        pokemonsprites: [],
+        pokemontypes: [],
       },
     ],
   },
@@ -110,9 +110,9 @@ export const MOCK_CHARIZARD_SPRITE =
  * pass while this src stays on the mock.
  *
  * Seed mocks before load so readiness does not wait on live GraphQL. Force the
- * Playwright live stand-in even when E2E_LIVE_POKEAPI=1: beta.pokeapi.co GraphQL
- * currently returns 401, so a mocks-off cold load never reaches six cards, and
- * All Off would leave GraphQL cards empty. The assertion stays on the on-screen
+ * Playwright live stand-in even when E2E_LIVE_POKEAPI=1: if the live GraphQL
+ * host is down, a mocks-off cold load never reaches six cards, and All Off
+ * would leave GraphQL cards empty. The assertion stays on the on-screen
  * sprite `src` (MOCK_CHARIZARD_SPRITE → LIVE_CHARIZARD_SPRITE).
  */
 export const expectAllOffShowsLiveCharizardSprite = async (

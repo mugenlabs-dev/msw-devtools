@@ -11,6 +11,6 @@ export const apolloClient = new ApolloClient({
   },
   link: new HttpLink({
     fetch: playgroundFetch,
-    uri: "https://beta.pokeapi.co/graphql/v1beta",
+    uri: "https://graphql.pokeapi.co/v1beta2",
   }),
 });

@@ -52,7 +52,7 @@ export const usesLivePokeApi = () => process.env.E2E_LIVE_POKEAPI === "1";
  * Install Playwright routes for pokeapi.co / GraphQL / sprites.
  * Nightly CI sets E2E_LIVE_POKEAPI=1 so most tests hit the real APIs as a canary.
  * Pass `{ force: true }` when a case must stay deterministic even on that run
- * (for example readiness that needs GraphQL while beta.pokeapi.co returns 401).
+ * (for example readiness that must not wait on live GraphQL uptime).
  */
 export const stubLivePokeApi = async (context: BrowserContext, options?: { force?: boolean }) => {
   if (usesLivePokeApi() && !options?.force) {
@@ -73,7 +73,7 @@ export const stubLivePokeApi = async (context: BrowserContext, options?: { force
     );
   });
 
-  await context.route("https://beta.pokeapi.co/graphql/v1beta", (route) => {
+  await context.route("https://graphql.pokeapi.co/v1beta2", (route) => {
     if (route.request().method() === "OPTIONS") {
       return route.fulfill({
         headers: {
@@ -91,15 +91,13 @@ export const stubLivePokeApi = async (context: BrowserContext, options?: { force
     return route.fulfill(
       json({
         data: {
-          pokemon_v2_pokemon: [
+          pokemon: [
             {
               height: 10,
               id,
               name,
-              pokemon_v2_pokemonsprites: [
-                { sprites: { front_default: `${SPRITE_BASE}/${id}.png` } },
-              ],
-              pokemon_v2_pokemontypes: [{ pokemon_v2_type: { name: "normal" } }],
+              pokemonsprites: [{ sprites: { front_default: `${SPRITE_BASE}/${id}.png` } }],
+              pokemontypes: [{ type: { name: "normal" } }],
               weight: 100,
             },
           ],

@@ -19,60 +19,60 @@ const POKEBALL_URL =
 
 const GET_RAYQUAZA = apolloGql`
   query GetRayquaza {
-    pokemon_v2_pokemon(where: { id: { _eq: 384 } }) {
+    pokemon(where: { id: { _eq: 384 } }) {
       id name height weight
-      pokemon_v2_pokemontypes { pokemon_v2_type { name } }
-      pokemon_v2_pokemonsprites { sprites }
+      pokemontypes { type { name } }
+      pokemonsprites { sprites }
     }
   }
 `;
 
 const GET_METAGROSS = apolloGql`
   query GetMetagross {
-    pokemon_v2_pokemon(where: { id: { _eq: 376 } }) {
+    pokemon(where: { id: { _eq: 376 } }) {
       id name height weight
-      pokemon_v2_pokemontypes { pokemon_v2_type { name } }
-      pokemon_v2_pokemonsprites { sprites }
+      pokemontypes { type { name } }
+      pokemonsprites { sprites }
     }
   }
 `;
 
 const GET_MILOTIC = apolloGql`
   query GetMilotic {
-    pokemon_v2_pokemon(where: { id: { _eq: 350 } }) {
+    pokemon(where: { id: { _eq: 350 } }) {
       id name height weight
-      pokemon_v2_pokemontypes { pokemon_v2_type { name } }
-      pokemon_v2_pokemonsprites { sprites }
+      pokemontypes { type { name } }
+      pokemonsprites { sprites }
     }
   }
 `;
 
 const GET_ABSOL = apolloGql`
   query GetAbsol {
-    pokemon_v2_pokemon(where: { id: { _eq: 359 } }) {
+    pokemon(where: { id: { _eq: 359 } }) {
       id name height weight
-      pokemon_v2_pokemontypes { pokemon_v2_type { name } }
-      pokemon_v2_pokemonsprites { sprites }
+      pokemontypes { type { name } }
+      pokemonsprites { sprites }
     }
   }
 `;
 
 const GET_FLYGON = apolloGql`
   query GetFlygon {
-    pokemon_v2_pokemon(where: { id: { _eq: 330 } }) {
+    pokemon(where: { id: { _eq: 330 } }) {
       id name height weight
-      pokemon_v2_pokemontypes { pokemon_v2_type { name } }
-      pokemon_v2_pokemonsprites { sprites }
+      pokemontypes { type { name } }
+      pokemonsprites { sprites }
     }
   }
 `;
 
 const GET_AGGRON = apolloGql`
   query GetAggron {
-    pokemon_v2_pokemon(where: { id: { _eq: 306 } }) {
+    pokemon(where: { id: { _eq: 306 } }) {
       id name height weight
-      pokemon_v2_pokemontypes { pokemon_v2_type { name } }
-      pokemon_v2_pokemonsprites { sprites }
+      pokemontypes { type { name } }
+      pokemonsprites { sprites }
     }
   }
 `;
@@ -88,7 +88,7 @@ const RayquazaCard = () => {
     loading,
     refetch,
   } = useApolloQuery<{
-    pokemon_v2_pokemon: GraphQLPokemon[];
+    pokemon: GraphQLPokemon[];
   }>(GET_RAYQUAZA);
   const handleRefetch = useCallback(() => {
     void refetch();
@@ -97,7 +97,7 @@ const RayquazaCard = () => {
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(raw?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(raw?.pokemon?.[0])}
       error={error?.message ?? null}
       library="apollo"
       loading={loading}
@@ -114,7 +114,7 @@ const MetagrossCard = () => {
     loading,
     refetch,
   } = useApolloQuery<{
-    pokemon_v2_pokemon: GraphQLPokemon[];
+    pokemon: GraphQLPokemon[];
   }>(GET_METAGROSS);
   const handleRefetch = useCallback(() => {
     void refetch();
@@ -123,7 +123,7 @@ const MetagrossCard = () => {
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(raw?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(raw?.pokemon?.[0])}
       error={error?.message ?? null}
       library="apollo"
       loading={loading}
@@ -140,7 +140,7 @@ const MiloticCard = () => {
     loading,
     refetch,
   } = useApolloQuery<{
-    pokemon_v2_pokemon: GraphQLPokemon[];
+    pokemon: GraphQLPokemon[];
   }>(GET_MILOTIC);
   const handleRefetch = useCallback(() => {
     void refetch();
@@ -149,7 +149,7 @@ const MiloticCard = () => {
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(raw?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(raw?.pokemon?.[0])}
       error={error?.message ?? null}
       library="apollo"
       loading={loading}
@@ -166,7 +166,7 @@ const AbsolCard = () => {
     loading,
     refetch,
   } = useApolloQuery<{
-    pokemon_v2_pokemon: GraphQLPokemon[];
+    pokemon: GraphQLPokemon[];
   }>(GET_ABSOL);
   const handleRefetch = useCallback(() => {
     void refetch();
@@ -175,7 +175,7 @@ const AbsolCard = () => {
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(raw?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(raw?.pokemon?.[0])}
       error={error?.message ?? null}
       library="apollo"
       loading={loading}
@@ -192,7 +192,7 @@ const FlygonCard = () => {
     loading,
     refetch,
   } = useApolloQuery<{
-    pokemon_v2_pokemon: GraphQLPokemon[];
+    pokemon: GraphQLPokemon[];
   }>(GET_FLYGON);
   const handleRefetch = useCallback(() => {
     void refetch();
@@ -201,7 +201,7 @@ const FlygonCard = () => {
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(raw?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(raw?.pokemon?.[0])}
       error={error?.message ?? null}
       library="apollo"
       loading={loading}
@@ -218,7 +218,7 @@ const AggronCard = () => {
     loading,
     refetch,
   } = useApolloQuery<{
-    pokemon_v2_pokemon: GraphQLPokemon[];
+    pokemon: GraphQLPokemon[];
   }>(GET_AGGRON);
   const handleRefetch = useCallback(() => {
     void refetch();
@@ -227,7 +227,7 @@ const AggronCard = () => {
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(raw?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(raw?.pokemon?.[0])}
       error={error?.message ?? null}
       library="apollo"
       loading={loading}
@@ -247,10 +247,10 @@ import { useQuery } from "@apollo/client/react";
 
 const GET_RAYQUAZA = gql\`
   query GetRayquaza {
-    pokemon_v2_pokemon(where: { id: { _eq: 384 } }) {
+    pokemon(where: { id: { _eq: 384 } }) {
       id name height weight
-      pokemon_v2_pokemontypes { pokemon_v2_type { name } }
-      pokemon_v2_pokemonsprites { sprites }
+      pokemontypes { type { name } }
+      pokemonsprites { sprites }
     }
   }
 \`;

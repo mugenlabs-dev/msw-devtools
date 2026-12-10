@@ -104,10 +104,10 @@ export interface GraphQLPokemon {
   height: number;
   id: number;
   name: string;
-  pokemon_v2_pokemonsprites: {
+  pokemonsprites: {
     sprites: { front_default: string; front_shiny?: string } | string;
   }[];
-  pokemon_v2_pokemontypes: { pokemon_v2_type: { name: string } }[];
+  pokemontypes: { type: { name: string } }[];
   species: {
     name: string;
   };
@@ -134,11 +134,11 @@ export const mapGraphQLPokemon = (pokemon: GraphQLPokemon | undefined): PokemonD
   if (!pokemon) {
     return null;
   }
-  const sprites = parseSprites(pokemon.pokemon_v2_pokemonsprites?.[0]?.sprites);
+  const sprites = parseSprites(pokemon.pokemonsprites?.[0]?.sprites);
   return {
     name: pokemon.name,
     sprite: sprites?.front_default ?? "",
-    types: pokemon.pokemon_v2_pokemontypes.map((t) => t.pokemon_v2_type.name),
+    types: pokemon.pokemontypes.map((t) => t.type.name),
   };
 };
 

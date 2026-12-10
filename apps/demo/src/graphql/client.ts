@@ -9,5 +9,5 @@ export const createUrqlClient = (): Client =>
     exchanges: [cacheExchange, mockRefetchExchange, fetchExchange],
     fetch: playgroundFetch,
     preferGetMethod: false,
-    url: "https://beta.pokeapi.co/graphql/v1beta",
+    url: "https://graphql.pokeapi.co/v1beta2",
   });

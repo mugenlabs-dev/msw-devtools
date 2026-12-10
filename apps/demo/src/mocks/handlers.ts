@@ -23,7 +23,7 @@ const SPRITE_BASE = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sp
 const mockSprite = (id: number) => `${SPRITE_BASE}/shiny/${id}.png`;
 
 /** Link-scoped GraphQL API — works the same on MSW 2 and 3. */
-const pokeGraphql = graphql.link("https://beta.pokeapi.co/graphql/v1beta");
+const pokeGraphql = graphql.link("https://graphql.pokeapi.co/v1beta2");
 
 const gqlPokemonResponse = (pokemon: {
   height: number;
@@ -33,20 +33,20 @@ const gqlPokemonResponse = (pokemon: {
   weight: number;
 }) => ({
   data: {
-    pokemon_v2_pokemon: [
+    pokemon: [
       {
         height: pokemon.height,
         id: pokemon.id,
         name: pokemon.name,
-        pokemon_v2_pokemonsprites: [
+        pokemonsprites: [
           {
             sprites: {
               front_default: mockSprite(pokemon.id),
             },
           },
         ],
-        pokemon_v2_pokemontypes: pokemon.types.map((t) => ({
-          pokemon_v2_type: { name: t },
+        pokemontypes: pokemon.types.map((t) => ({
+          type: { name: t },
         })),
         weight: pokemon.weight,
       },
@@ -121,7 +121,7 @@ export const getPanchamHandler = pokeGraphql.query("GetPancham", () =>
   )
 );
 export const getPanchamEmptyHandler = pokeGraphql.query("GetPancham", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 /** Salamence — GraphQL */
@@ -137,7 +137,7 @@ export const getSalamenceHandler = pokeGraphql.query("GetSalamence", () =>
   )
 );
 export const getSalamenceEmptyHandler = pokeGraphql.query("GetSalamence", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 /** Snorlax — GraphQL */
@@ -147,7 +147,7 @@ export const getSnorlaxHandler = pokeGraphql.query("GetSnorlax", () =>
   )
 );
 export const getSnorlaxEmptyHandler = pokeGraphql.query("GetSnorlax", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 // ---------------------------------------------------------------------------
@@ -206,7 +206,7 @@ export const getGardevoirHandler = pokeGraphql.query("GetGardevoir", () =>
   )
 );
 export const getGardevoirEmptyHandler = pokeGraphql.query("GetGardevoir", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 /** Scizor — GraphQL */
@@ -222,7 +222,7 @@ export const getScizorHandler = pokeGraphql.query("GetScizor", () =>
   )
 );
 export const getScizorEmptyHandler = pokeGraphql.query("GetScizor", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 /** Togekiss — GraphQL */
@@ -238,7 +238,7 @@ export const getTogekissHandler = pokeGraphql.query("GetTogekiss", () =>
   )
 );
 export const getTogekissEmptyHandler = pokeGraphql.query("GetTogekiss", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 // ---------------------------------------------------------------------------
@@ -250,7 +250,7 @@ export const getEeveeHandler = pokeGraphql.query("GetEevee", () =>
   mockJson(gqlPokemonResponse({ height: 3, id: 133, name: "eevee", types: ["normal"], weight: 65 }))
 );
 export const getEeveeEmptyHandler = pokeGraphql.query("GetEevee", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 /** Lapras — GraphQL */
@@ -266,7 +266,7 @@ export const getLaprasHandler = pokeGraphql.query("GetLapras", () =>
   )
 );
 export const getLaprasEmptyHandler = pokeGraphql.query("GetLapras", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 /** Alakazam — GraphQL */
@@ -276,7 +276,7 @@ export const getAlakazamHandler = pokeGraphql.query("GetAlakazam", () =>
   )
 );
 export const getAlakazamEmptyHandler = pokeGraphql.query("GetAlakazam", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 /** Arcanine — GraphQL */
@@ -286,7 +286,7 @@ export const getArcanineHandler = pokeGraphql.query("GetArcanine", () =>
   )
 );
 export const getArcanineEmptyHandler = pokeGraphql.query("GetArcanine", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 /** Steelix — GraphQL */
@@ -302,7 +302,7 @@ export const getSteelixHandler = pokeGraphql.query("GetSteelix", () =>
   )
 );
 export const getSteelixEmptyHandler = pokeGraphql.query("GetSteelix", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 /** Heracross — GraphQL */
@@ -318,7 +318,7 @@ export const getHeracrossHandler = pokeGraphql.query("GetHeracross", () =>
   )
 );
 export const getHeracrossEmptyHandler = pokeGraphql.query("GetHeracross", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 // ---------------------------------------------------------------------------
@@ -338,7 +338,7 @@ export const getRayquazaHandler = pokeGraphql.query("GetRayquaza", () =>
   )
 );
 export const getRayquazaEmptyHandler = pokeGraphql.query("GetRayquaza", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 /** Metagross — GraphQL */
@@ -354,7 +354,7 @@ export const getMetagrossHandler = pokeGraphql.query("GetMetagross", () =>
   )
 );
 export const getMetagrossEmptyHandler = pokeGraphql.query("GetMetagross", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 /** Milotic — GraphQL */
@@ -364,7 +364,7 @@ export const getMiloticHandler = pokeGraphql.query("GetMilotic", () =>
   )
 );
 export const getMiloticEmptyHandler = pokeGraphql.query("GetMilotic", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 /** Absol — GraphQL */
@@ -372,7 +372,7 @@ export const getAbsolHandler = pokeGraphql.query("GetAbsol", () =>
   mockJson(gqlPokemonResponse({ height: 12, id: 359, name: "absol", types: ["dark"], weight: 470 }))
 );
 export const getAbsolEmptyHandler = pokeGraphql.query("GetAbsol", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 /** Flygon — GraphQL */
@@ -388,7 +388,7 @@ export const getFlygonHandler = pokeGraphql.query("GetFlygon", () =>
   )
 );
 export const getFlygonEmptyHandler = pokeGraphql.query("GetFlygon", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 /** Aggron — GraphQL */
@@ -404,7 +404,7 @@ export const getAggronHandler = pokeGraphql.query("GetAggron", () =>
   )
 );
 export const getAggronEmptyHandler = pokeGraphql.query("GetAggron", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 // ---------------------------------------------------------------------------
@@ -457,7 +457,7 @@ export const getVolcaronaHandler = pokeGraphql.query("GetVolcarona", () =>
   )
 );
 export const getVolcaronaEmptyHandler = pokeGraphql.query("GetVolcarona", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 /** Hydreigon — GraphQL */
@@ -473,7 +473,7 @@ export const getHydreigonHandler = pokeGraphql.query("GetHydreigon", () =>
   )
 );
 export const getHydreigonEmptyHandler = pokeGraphql.query("GetHydreigon", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 /** Chandelure — GraphQL */
@@ -489,7 +489,7 @@ export const getChandelureHandler = pokeGraphql.query("GetChandelure", () =>
   )
 );
 export const getChandelureEmptyHandler = pokeGraphql.query("GetChandelure", () =>
-  mockJson({ data: { pokemon_v2_pokemon: [] } })
+  mockJson({ data: { pokemon: [] } })
 );
 
 // ---------------------------------------------------------------------------

@@ -23,27 +23,25 @@ const swrFetcher = (url: string): Promise<RestPokemonResponse> => fetchPokemonJs
 // --- GraphQL queries ---
 
 const GARDEVOIR_QUERY =
-  "query GetGardevoir { pokemon_v2_pokemon(where: { id: { _eq: 282 } }) { id name height weight pokemon_v2_pokemontypes { pokemon_v2_type { name } } pokemon_v2_pokemonsprites { sprites } } }";
+  "query GetGardevoir { pokemon(where: { id: { _eq: 282 } }) { id name height weight pokemontypes { type { name } } pokemonsprites { sprites } } }";
 
 const SCIZOR_QUERY =
-  "query GetScizor { pokemon_v2_pokemon(where: { id: { _eq: 212 } }) { id name height weight pokemon_v2_pokemontypes { pokemon_v2_type { name } } pokemon_v2_pokemonsprites { sprites } } }";
+  "query GetScizor { pokemon(where: { id: { _eq: 212 } }) { id name height weight pokemontypes { type { name } } pokemonsprites { sprites } } }";
 
 const TOGEKISS_QUERY =
-  "query GetTogekiss { pokemon_v2_pokemon(where: { id: { _eq: 468 } }) { id name height weight pokemon_v2_pokemontypes { pokemon_v2_type { name } } pokemon_v2_pokemonsprites { sprites } } }";
+  "query GetTogekiss { pokemon(where: { id: { _eq: 468 } }) { id name height weight pokemontypes { type { name } } pokemonsprites { sprites } } }";
 
 // --- GraphQL fetcher ---
 
-const gqlSwrFetcher = async (
-  key: string
-): Promise<{ data: { pokemon_v2_pokemon: GraphQLPokemon[] } }> => {
+const gqlSwrFetcher = async (key: string): Promise<{ data: { pokemon: GraphQLPokemon[] } }> => {
   const [, operationName, query] = key.split("|");
-  const res = await playgroundFetch("https://beta.pokeapi.co/graphql/v1beta", {
+  const res = await playgroundFetch("https://graphql.pokeapi.co/v1beta2", {
     body: JSON.stringify({ operationName, query }),
     headers: { "Content-Type": "application/json" },
     method: "POST",
   });
   return res.json() as Promise<{
-    data: { pokemon_v2_pokemon: GraphQLPokemon[] };
+    data: { pokemon: GraphQLPokemon[] };
   }>;
 };
 
@@ -115,17 +113,17 @@ const BlazikenCard = () => {
 // --- GraphQL Cards ---
 
 const GardevoirCard = () => {
-  const { data, error, isLoading, mutate } = useSWR<
-    { data: { pokemon_v2_pokemon: GraphQLPokemon[] } },
-    Error
-  >(`gql|GetGardevoir|${GARDEVOIR_QUERY}`, gqlSwrFetcher);
+  const { data, error, isLoading, mutate } = useSWR<{ data: { pokemon: GraphQLPokemon[] } }, Error>(
+    `gql|GetGardevoir|${GARDEVOIR_QUERY}`,
+    gqlSwrFetcher
+  );
   const handleRefetch = useCallback(() => {
     void mutate();
   }, [mutate]);
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(data?.data?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(data?.data?.pokemon?.[0])}
       error={error?.message ?? null}
       library="swr"
       loading={isLoading}
@@ -136,17 +134,17 @@ const GardevoirCard = () => {
 };
 
 const ScizorCard = () => {
-  const { data, error, isLoading, mutate } = useSWR<
-    { data: { pokemon_v2_pokemon: GraphQLPokemon[] } },
-    Error
-  >(`gql|GetScizor|${SCIZOR_QUERY}`, gqlSwrFetcher);
+  const { data, error, isLoading, mutate } = useSWR<{ data: { pokemon: GraphQLPokemon[] } }, Error>(
+    `gql|GetScizor|${SCIZOR_QUERY}`,
+    gqlSwrFetcher
+  );
   const handleRefetch = useCallback(() => {
     void mutate();
   }, [mutate]);
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(data?.data?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(data?.data?.pokemon?.[0])}
       error={error?.message ?? null}
       library="swr"
       loading={isLoading}
@@ -157,17 +155,17 @@ const ScizorCard = () => {
 };
 
 const TogekissCard = () => {
-  const { data, error, isLoading, mutate } = useSWR<
-    { data: { pokemon_v2_pokemon: GraphQLPokemon[] } },
-    Error
-  >(`gql|GetTogekiss|${TOGEKISS_QUERY}`, gqlSwrFetcher);
+  const { data, error, isLoading, mutate } = useSWR<{ data: { pokemon: GraphQLPokemon[] } }, Error>(
+    `gql|GetTogekiss|${TOGEKISS_QUERY}`,
+    gqlSwrFetcher
+  );
   const handleRefetch = useCallback(() => {
     void mutate();
   }, [mutate]);
   return (
     <PokemonCard
       badge={GRAPHQL_BADGE}
-      data={mapGraphQLPokemon(data?.data?.pokemon_v2_pokemon?.[0])}
+      data={mapGraphQLPokemon(data?.data?.pokemon?.[0])}
       error={error?.message ?? null}
       library="swr"
       loading={isLoading}
@@ -184,7 +182,7 @@ import { registerRestMocks, registerGraphqlMocks } from "@mugenlabs/msw-devtools
 import { http, HttpResponse } from "msw";
 import { graphql } from "msw/graphql";
 
-const api = graphql.link("https://beta.pokeapi.co/graphql/v1beta");
+const api = graphql.link("https://graphql.pokeapi.co/v1beta2");
 
 registerRestMocks(
   { handler: http.get("https://pokeapi.co/api/v2/pokemon/445", () => HttpResponse.json({ ... })) },
@@ -201,7 +199,7 @@ const { data, mutate } = useSWR(url, (url) => fetch(url).then(r => r.json()));
 
 // GraphQL
 const { data } = useSWR("gql|GetGardevoir", async () => {
-  const res = await fetch("https://beta.pokeapi.co/graphql/v1beta", {
+  const res = await fetch("https://graphql.pokeapi.co/v1beta2", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ query: "query GetGardevoir { ... }" }),
