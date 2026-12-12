@@ -91,6 +91,23 @@ describe("mockStore - setCustomJsonOverride", () => {
     useMockStore.getState().setCustomJsonOverride("GetUser", null);
     expect(useMockStore.getState().operations.GetUser.customJsonOverride).toBeNull();
   });
+
+  it("records the variant the override is written for", () => {
+    resetStore();
+    useMockStore.getState().setCustomJsonOverride("GetUser", '{"test":true}', "error");
+    expect(useMockStore.getState().operations.GetUser.customJsonOverrideVariantId).toBe("error");
+  });
+
+  it("forgets that variant when the override is cleared or another variant is selected", () => {
+    resetStore();
+    useMockStore.getState().setCustomJsonOverride("GetUser", '{"test":true}', "error");
+    useMockStore.getState().setCustomJsonOverride("GetUser", null, "error");
+    expect(useMockStore.getState().operations.GetUser.customJsonOverrideVariantId).toBeUndefined();
+
+    useMockStore.getState().setCustomJsonOverride("GetUser", '{"test":true}', "error");
+    useMockStore.getState().setActiveVariant("GetUser", "success");
+    expect(useMockStore.getState().operations.GetUser.customJsonOverrideVariantId).toBeUndefined();
+  });
 });
 
 describe("mockStore - setDelay", () => {

@@ -1,4 +1,4 @@
-import { isJsonResponse } from "#/msw/create-handler";
+import { readJsonForEditor } from "#/msw/create-handler";
 import type { GraphqlHandlerLike, RestHandlerLike } from "#/msw/msw-internals";
 import {
   getGraphQLEndpoint,
@@ -23,6 +23,7 @@ import type {
   RestMockDescriptor,
 } from "./types";
 import { resolveActiveVariant } from "./types";
+import { dedupeVariantIds, variantIdFor } from "./variant-ids";
 
 // ---------------------------------------------------------------------------
 // MockRegistry — singleton that stores all registered descriptors
@@ -125,34 +126,6 @@ const toGraphQLOperationType = (operationType: unknown): GraphQLOperationType =>
   return operationType === "all" ? "operation" : "query";
 };
 
-const slugify = (value: string): string =>
-  value
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/gu, "-")
-    .replaceAll(/^-+|-+$/gu, "") || "variant";
-
-/** Small, dependency-free string hash (djb2 xor), rendered in base 36. */
-const hashString = (value: string): string => {
-  let hash = 5381;
-  for (let i = 0; i < value.length; i += 1) {
-    // biome-ignore lint/suspicious/noBitwiseOperators: intentional 32-bit hash arithmetic
-    hash = ((hash * 33) ^ value.charCodeAt(i)) >>> 0;
-  }
-  return hash.toString(36);
-};
-
-/**
- * A variant id that survives reordering: the label when one was given,
- * otherwise a hash of the handler's resolver source.
- */
-const variantIdFor = (
-  handler: GraphqlHandlerLike | RestHandlerLike,
-  label: string | undefined
-): string =>
-  label === undefined
-    ? `handler-${hashString(getHandlerResolver(handler).toString())}`
-    : slugify(label);
-
 /** Normalise a HandlerVariantInput into a HandlerVariant with id and label. */
 const normaliseVariant = <H extends GraphqlHandlerLike | RestHandlerLike>(
   input: HandlerVariantInput<H>,
@@ -167,7 +140,9 @@ const normaliseVariant = <H extends GraphqlHandlerLike | RestHandlerLike>(
     !isMswRequestHandler(input);
 
   const handler = isObject ? (input as { handler: H; label?: string }).handler : (input as H);
-  const label = isObject ? (input as { handler: H; label?: string }).label : undefined;
+  const given = isObject ? (input as { handler: H; label?: string }).label : undefined;
+  // A blank label would show as an empty option, so it counts as no label.
+  const label = given?.trim() === "" ? undefined : given;
 
   const options = getHandlerOptions(handler);
 
@@ -179,14 +154,24 @@ const normaliseVariant = <H extends GraphqlHandlerLike | RestHandlerLike>(
   };
 };
 
-/** Suffix duplicate ids within one operation so every variant stays selectable. */
-const dedupeVariantIds = (variants: HandlerVariant[]): HandlerVariant[] => {
-  const seen = new Map<string, number>();
-  return variants.map((variant) => {
-    const count = seen.get(variant.id) ?? 0;
-    seen.set(variant.id, count + 1);
-    return count === 0 ? variant : { ...variant, id: `${variant.id}-${count + 1}` };
-  });
+/**
+ * Variants that share an id (the same label, labels that differ only in
+ * characters the id leaves out, the same bare handler) or a displayed label
+ * can only be told apart by their order, so reordering them moves a saved
+ * selection. They still work, so this warns instead of throwing.
+ */
+const warnAboutTwins = (variants: HandlerVariant[]): void => {
+  const twins = variants.filter((variant, index) =>
+    variants.some(
+      (other, otherIndex) =>
+        otherIndex < index && (other.id === variant.id || other.label === variant.label)
+    )
+  );
+  if (twins.length > 0) {
+    console.warn(
+      `msw-devtools: "${variants[0].handler.info.header}" has variants that are told apart only by their order (${twins.map((twin) => `"${twin.label}"`).join(", ")}). Give each variant a distinct \`label\` so a saved selection survives reordering.`
+    );
+  }
 };
 
 /** Extract the list of handlers from a mock def that has either `handler` or `variants`. */
@@ -195,7 +180,9 @@ const extractVariants = <H extends GraphqlHandlerLike | RestHandlerLike>(def: {
   variants?: HandlerVariantInput<H>[];
 }): HandlerVariant[] => {
   if (def.variants && def.variants.length > 0) {
-    return dedupeVariantIds(def.variants.map((v, i) => normaliseVariant(v, i)));
+    const variants = def.variants.map((v, i) => normaliseVariant(v, i));
+    warnAboutTwins(variants);
+    return dedupeVariantIds(variants);
   }
   if (def.handler) {
     return [normaliseVariant(def.handler, 0)];
@@ -243,14 +230,11 @@ const eagerCaptureDefaultResponses = async (
       try {
         const resolver = getHandlerResolver(variant.handler);
         const response = await resolver({});
-        if (!(response && isJsonResponse(response))) {
-          return;
-        }
-        const body = await response.clone().json();
-        if (!hasCapturedResponse(descriptor.operationName)) {
+        const json = response instanceof Response ? await readJsonForEditor(response) : undefined;
+        if (json && !hasCapturedResponse(descriptor.operationName)) {
           useMockStore
             .getState()
-            .setCapturedResponse(descriptor.operationName, JSON.stringify(body, null, 2));
+            .setCapturedResponse(descriptor.operationName, JSON.stringify(json.value, null, 2));
         }
       } catch {
         // Handler may require request context — skip silently

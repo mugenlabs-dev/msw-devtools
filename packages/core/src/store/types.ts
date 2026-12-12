@@ -11,6 +11,12 @@ export interface OperationMockConfig {
   customHeaders: string | null;
   /** Custom JSON body override. null = use handler response. */
   customJsonOverride: string | null;
+  /**
+   * Id of the variant the JSON override was written for. The override is not
+   * applied while another variant answers. Unset for an override saved by a
+   * version that did not record it; such an override applies to any variant.
+   */
+  customJsonOverrideVariantId?: string | undefined;
   /** Response delay in milliseconds. 0 = no delay. */
   delay: number;
   enabled: boolean;
@@ -38,7 +44,8 @@ export interface MockStoreState {
   setActiveVariant: (operationName: string, variantId: string) => void;
   setCapturedResponse: (operationName: string, json: string) => void;
   setCustomHeaders: (operationName: string, headers: string | null) => void;
-  setCustomJsonOverride: (operationName: string, json: string | null) => void;
+  /** `variantId` is the variant the override is written for: the one that answers now. */
+  setCustomJsonOverride: (operationName: string, json: string | null, variantId?: string) => void;
   setDelay: (operationName: string, delay: number) => void;
   setEnabled: (operationName: string, enabled: boolean) => void;
   setErrorOverride: (operationName: string, override: ErrorOverride) => void;

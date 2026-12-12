@@ -20,8 +20,8 @@ A [TanStack DevTools](https://tanstack.com/devtools) plugin for managing [MSW](h
 
 - **Toggle Mocks** -- Enable or disable individual mock handlers on the fly
 - **Switch Variants** -- Swap between response variants (success, error, empty, custom)
-- **Live Overrides** -- Edit JSON response bodies, status codes, headers, and delays in real time. Header overrides are merged into the handler's own headers. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched
-- **LIVE Tracking** -- See which operations have been intercepted by MSW on the current page. The list resets when the page (pathname) changes, not on query-string or history-state updates
+- **Live Overrides** -- Edit JSON response bodies, status codes, headers, and delays in real time. Header overrides are merged into the handler's own headers. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched. An override changes only what it names, and network errors and `passthrough()` answers are never overridden
+- **LIVE Tracking** -- See which operations have been intercepted by MSW on the current page. The list resets when the page (pathname) changes, not on query-string or history-state updates. An operation is LIVE whether its mock is on or off, and what was requested since your last click or key press is kept across a page change, so a route loader's requests keep their badge
 - **Filter & Sort** -- Filter by type (REST/GraphQL), status (enabled/live), and sort alphabetically
 - **Auto Refetch** -- Adapters for TanStack Query, SWR, URQL, Apollo Client, and RTK Query trigger automatic refetches when mock config changes (Axios has no cache to invalidate -- use `useMockRefetch` instead)
 - **Persisted State** -- All settings (enabled mocks, variants, overrides, filters) persist across page refreshes, including for mocks registered later by lazily loaded routes, and stay in sync across open tabs
@@ -345,6 +345,15 @@ registerGraphqlMocks({
 });
 ```
 
+Each variant gets an id of its own, derived from its label (or from the handler when it has none), so a saved selection survives reloads and reordering. Give variants distinct labels: variants with the same label are told apart by their order. The devtools log a console warning when two variants of an operation can only be told apart that way.
+
+A JSON override belongs to the variant it was written for. Selecting another variant clears it, and when its variant is renamed or removed in code, so that the first variant answers, the override is no longer applied.
+
+Two things to know about how variants run:
+
+- `{ once: true }` is read from the first variant and applies to the operation as a whole: the operation answers one request, whichever variant is selected, and later requests go to the next matching handler or the network. A request that arrives while the mock is switched off counts as that one request, and the mock stays used up until it is registered again: stopping and starting the worker, or registering other mocks, does not renew it. `once` on any other variant is ignored.
+- In a browser, registering a mock calls the selected variant's resolver once, without a request, to fill the JSON editor before the first real request. A resolver that needs the request throws and is skipped. Keep side effects out of resolvers, or expect them to run at registration.
+
 ## API Reference
 
 The API is the same on MSW 2 and MSW 3. Only your MSW imports differ: on MSW 3, `graphql` comes from `msw/graphql` and only has `link`. `WorkerOptions.onUnhandledRequest` keeps its name on both majors; on MSW 3 it is applied as `onUnhandledFrame`. Always `await stopWorker()`, since MSW 3 stops the worker asynchronously.
@@ -359,7 +368,7 @@ The API is the same on MSW 2 and MSW 3. Only your MSW imports differ: on MSW 3, 
 | `createMswDevToolsPlugin(options?)` | Create the TanStack DevTools plugin config object. |
 | `useMockRefetch(operation, refetch)` | React hook that auto-refetches when mock config changes for a specific operation. Accepts an `OperationHandle` (recommended) or a raw operation-name string. |
 | `startWorker(options?)` | Manually start the MSW service worker. |
-| `stopWorker()` | Stop the worker and detach the devtools from it. Registered mocks and persisted config are kept. |
+| `stopWorker()` | Stop the worker and detach the devtools from it. Registered mocks and persisted config are kept; the LIVE list is emptied. |
 | `getWorker()` | Get the current MSW `SetupWorker` instance (or `null`). |
 | `mockRegistry` | Singleton registry instance (subscribe, get, unregister). |
 | `useMockStore` | Zustand store hook for mock operation state. |
@@ -408,6 +417,13 @@ Full documentation and live playground (MSW 3 at `/playground`, MSW 2 at `/msw2/
 ## Upgrading
 
 The [changelog](https://github.com/mugenlabs-dev/msw-devtools/blob/main/packages/core/CHANGELOG.md) lists every change. The ones that can need action:
+
+### 0.11
+
+- A resolver that returns nothing leaves the request to the next matching MSW handler, as in plain MSW, instead of sending it to the network.
+- `stopWorker()` empties the LIVE list, and a JSON override on a response that is not JSON sets `content-type: application/json`.
+- Variants whose label has no ASCII letter or digit get ids of their own, so a saved selection of one falls back to the first variant once.
+- A handler registered with `{ once: true }` stays used up across `stopWorker()` and `startWorker()` and when other mocks register later, as in plain MSW. Before, each of those gave it one more answer.
 
 ### 0.9
 

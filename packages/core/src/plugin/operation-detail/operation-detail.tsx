@@ -3,7 +3,7 @@ import { MousePointerClick } from "#/plugin/icons";
 import { JsonEditor } from "#/plugin/json-editor";
 import { focusableInputStyle, theme } from "#/plugin/theme";
 import { mockRegistry } from "#/registry/registry";
-import { resolveActiveVariant } from "#/registry/types";
+import { jsonOverrideFor, resolveActiveVariant } from "#/registry/types";
 import { MAX_DELAY_MS, useMockStore } from "#/store/store";
 import { ErrorOverrideSelector } from "./error-override-selector";
 import { HeadersEditor } from "./headers-editor";
@@ -21,15 +21,19 @@ const OperationDetailInner = ({ operationName }: { operationName: string }) => {
 
   const descriptor = mockRegistry.get(operationName);
 
+  const activeVariant = descriptor && resolveActiveVariant(descriptor, config?.activeVariantId);
+  const jsonOverride = config ? jsonOverrideFor(config, activeVariant) : null;
+  const hasJsonOverride = jsonOverride != null && jsonOverride !== "";
+
   const jsonValue = useMemo(() => {
-    if (config?.customJsonOverride != null && config.customJsonOverride !== "") {
-      return config.customJsonOverride;
+    if (hasJsonOverride) {
+      return jsonOverride;
     }
     if (capturedData != null) {
       return capturedData;
     }
     return "// Waiting for first request...";
-  }, [config?.customJsonOverride, capturedData]);
+  }, [hasJsonOverride, jsonOverride, capturedData]);
 
   if (descriptor == null || config == null) {
     return null;
@@ -75,9 +79,7 @@ const OperationDetailInner = ({ operationName }: { operationName: string }) => {
         }}
       >
         <VariantSelector
-          activeVariantId={
-            resolveActiveVariant(descriptor, config.activeVariantId)?.id ?? config.activeVariantId
-          }
+          activeVariantId={activeVariant?.id ?? config.activeVariantId}
           onVariantChange={handlers.handleVariantChange}
           operationName={operationName}
           variants={descriptor.variants}
@@ -157,7 +159,7 @@ const OperationDetailInner = ({ operationName }: { operationName: string }) => {
         {/* JSON Editor */}
         {!derived.isErrorOverrideActive && (
           <JsonEditor
-            hasOverride={config.customJsonOverride != null && config.customJsonOverride !== ""}
+            hasOverride={hasJsonOverride}
             onChange={handlers.handleJsonChange}
             onReset={handlers.handleReset}
             value={jsonValue}

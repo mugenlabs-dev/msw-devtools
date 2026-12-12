@@ -1,4 +1,5 @@
 import type { GraphqlHandlerLike, HandlerOptions, RestHandlerLike } from "#/msw/msw-internals";
+import type { OperationMockConfig } from "#/store/types";
 
 // ---------------------------------------------------------------------------
 // Handler Variant — wraps a user-provided MSW handler as a selectable variant
@@ -165,6 +166,20 @@ export const resolveActiveVariant = (
   activeVariantId: string | undefined
 ): HandlerVariant | undefined =>
   descriptor.variants.find((v) => v.id === activeVariantId) ?? descriptor.variants[0];
+
+/**
+ * The JSON override to apply while `variant` answers. An override written for
+ * another variant is left out: when the selected variant is renamed or removed
+ * the first variant answers, and a body edited for the old one is not its own.
+ */
+export const jsonOverrideFor = (
+  config: OperationMockConfig,
+  variant: HandlerVariant | undefined
+): string | null =>
+  config.customJsonOverrideVariantId === undefined ||
+  config.customJsonOverrideVariantId === variant?.id
+    ? config.customJsonOverride
+    : null;
 
 export const isGraphQLDescriptor = (d: MockOperationDescriptor): d is GraphQLMockDescriptor =>
   d.type === "graphql";

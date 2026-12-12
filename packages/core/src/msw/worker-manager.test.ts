@@ -27,6 +27,7 @@ vi.mock("msw/browser", () => ({ setupWorker: setupWorkerMock }));
 vi.mock("./operation-tracker", () => ({
   setupOperationTracker: setupTrackerMock,
   teardownOperationTracker: teardownTrackerMock,
+  trackOperationRequest: vi.fn(),
 }));
 
 describe("worker-manager - startWorker", () => {
@@ -99,6 +100,36 @@ describe("worker-manager - startWorker", () => {
     expect(resetHandlersMock).toHaveBeenCalledTimes(1);
     expect(resetHandlersMock.mock.calls[0]).toHaveLength(1);
     expect(store.getState().operations["GET /late"]).toBeDefined();
+  });
+
+  it("keeps a mock's installed handler when another mock registers and across a restart", async () => {
+    const descriptor = (operationName: string, path: string) => ({
+      method: "get" as const,
+      operationName,
+      path,
+      type: "rest" as const,
+      variants: [
+        { handler: http.get(path, () => HttpResponse.json({})), id: "variant-0", label: "Default" },
+      ],
+    });
+    registry.register(descriptor("GET /first", "http://localhost/first"));
+    await startWorkerFn();
+    const [first] = setupWorkerMock.mock.calls[0] ?? [];
+    expect(first).toBeDefined();
+
+    // A handler's own state (`once` being used up) lives on the handler, so
+    // the same one stays installed.
+    registry.register(descriptor("GET /second", "http://localhost/second"));
+    expect(resetHandlersMock.mock.calls[0]?.[0]).toBe(first);
+
+    stopMock.mockResolvedValue(undefined);
+    await stopWorkerFn();
+    await startWorkerFn();
+    expect(setupWorkerMock.mock.calls[1]?.[0]).toBe(first);
+
+    // Registering the mock again is a new registration, with a handler of its own.
+    registry.register(descriptor("GET /first", "http://localhost/first"));
+    expect(resetHandlersMock.mock.calls.at(-1)?.[0]).not.toBe(first);
   });
 
   it("keeps handlers the app added with worker.use() when mocks are registered later", async () => {
@@ -178,6 +209,15 @@ describe("worker-manager - startWorker", () => {
     await startWorkerFn();
     expect(setupWorkerMock).toHaveBeenCalledTimes(2);
     expect(store.getState().workerStatus).toBe("active");
+  });
+
+  it("empties the LIVE list when the worker stops", async () => {
+    await startWorkerFn();
+    store.getState().markOperationSeen("GET /api/todos");
+
+    await stopWorkerFn();
+
+    expect(store.getState().seenOperations.size).toBe(0);
   });
 
   it("waits for an in-flight start before stopping", async () => {

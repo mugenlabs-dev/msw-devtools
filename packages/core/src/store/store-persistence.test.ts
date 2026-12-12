@@ -38,24 +38,38 @@ describe("sanitizePersistedState", () => {
     expect(result.collapsedGroups).toStrictEqual(["Users", "Auth"]);
   });
 
-  it("normalises operation configs and migrates legacy values", () => {
+  it("normalises operation configs and keeps a saved variant id as it is", () => {
     const result = sanitize(
       {
         operations: {
           Broken: null,
           Legacy: { activeVariantId: "success", enabled: true },
-          Partial: { delay: -5, errorOverride: 418, statusCode: "500" },
+          Partial: {
+            delay: -5,
+            customJsonOverrideVariantId: 7,
+            errorOverride: 418,
+            statusCode: "500",
+          },
+          Written: { customJsonOverride: "{}", customJsonOverrideVariantId: "error" },
         },
       },
       fallback
     );
     expect(result.operations.Broken).toStrictEqual(defaults);
+    // The pre-variant "success" id is no variant's id, so it resolves to the
+    // first variant when read. A variant labelled "Success" has this id too,
+    // and rewriting it lost that selection on every reload.
     expect(result.operations.Legacy).toStrictEqual({
       ...defaults,
-      activeVariantId: "variant-0",
+      activeVariantId: "success",
       enabled: true,
     });
     expect(result.operations.Partial).toStrictEqual(defaults);
+    expect(result.operations.Written).toStrictEqual({
+      ...defaults,
+      customJsonOverride: "{}",
+      customJsonOverrideVariantId: "error",
+    });
   });
 });
 

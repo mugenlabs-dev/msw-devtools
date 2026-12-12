@@ -239,7 +239,56 @@ describe("operation handles", () => {
       expect(new Set(after)).toStrictEqual(new Set(before));
     });
 
+    it.each([
+      {
+        name: "the same label",
+        twin: '"same!"',
+        variants: [
+          { handler: success, label: "Same" },
+          { handler: empty, label: "same!" },
+        ],
+      },
+      {
+        name: "labels that differ only in an accent",
+        twin: '"Caf"',
+        variants: [
+          { handler: success, label: "Café" },
+          { handler: empty, label: "Caf" },
+        ],
+      },
+      {
+        name: "the same bare handler twice",
+        twin: '"Variant 2"',
+        variants: [success, success],
+      },
+      {
+        name: "a label that an unlabelled variant is shown under",
+        twin: '"Variant 2"',
+        variants: [{ handler: success, label: "Variant 2" }, empty],
+      },
+    ])("warns about variants told apart only by their order: $name", ({ twin, variants }) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      registerRest({ operationName: "GET twins", variants });
+
+      expect(warn).toHaveBeenCalledOnce();
+      expect(warn.mock.calls[0]?.[0]).toContain("GET https://api.example.com/items");
+      expect(warn.mock.calls[0]?.[0]).toContain(twin);
+      warn.mockRestore();
+    });
+
+    it("does not warn about variants with labels of their own", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      registerRest({
+        operationName: "GET distinct",
+        variants: [success, { handler: empty, label: "Empty" }, { handler: empty, label: "Error" }],
+      });
+
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
+    });
+
     it("suffixes duplicate ids within one operation", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
       const { mockRegistry } = await import("./registry");
       registerRest({
         operationName: "GET dupes",
@@ -252,6 +301,7 @@ describe("operation handles", () => {
         "same",
         "same-2",
       ]);
+      warn.mockRestore();
     });
   });
 

@@ -1,10 +1,16 @@
 import type { RequestHandler } from "msw";
 import { delay, HttpResponse, http, passthrough } from "msw";
 import type { HandlerVariant, MockOperationDescriptor } from "#/registry/types";
-import { isGraphQLDescriptor, isRestDescriptor, resolveActiveVariant } from "#/registry/types";
+import {
+  isGraphQLDescriptor,
+  isRestDescriptor,
+  jsonOverrideFor,
+  resolveActiveVariant,
+} from "#/registry/types";
 import { useMockStore } from "#/store/store";
 import type { ErrorOverride, OperationMockConfig } from "#/store/types";
 import { createGraphqlHandlerFrom, getHandlerResolver, isGraphqlHandler } from "./msw-internals";
+import { trackOperationRequest } from "./operation-tracker";
 
 // ---------------------------------------------------------------------------
 // Generic error responses
@@ -45,8 +51,11 @@ const resolveStatusOverride = (statusCode: number | null): number | null =>
     : null;
 
 // ---------------------------------------------------------------------------
-// Response capture — lazily store the handler's response for the JSON editor
+// Response capture — store the handler's JSON body for the editor
 // ---------------------------------------------------------------------------
+
+/** The editor is not fed bodies past this size; reading for it stops there. */
+const MAX_CAPTURED_BYTES = 5 * 1024 * 1024;
 
 /**
  * Only JSON bodies are read. Reading any other body (a stream, server-sent
@@ -57,36 +66,123 @@ export const isJsonResponse = (response: Response): boolean => {
   return contentType.includes("application/json") || contentType.includes("+json");
 };
 
-/** Fire-and-forget: the response is returned without waiting for the capture. */
-const captureResponseBody = (operationName: string, response: Response): void => {
-  if (!isJsonResponse(response)) {
-    return;
+const parseChunks = (chunks: Uint8Array[], size: number): { value: unknown } | undefined => {
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
   }
-  response
-    .clone()
-    .json()
-    .then((body: unknown) => {
-      useMockStore.getState().setCapturedResponse(operationName, JSON.stringify(body, null, 2));
-    })
+  try {
+    return { value: JSON.parse(new TextDecoder().decode(bytes)) };
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Reads a JSON body for the editor and uses the body up. Resolves to undefined
+ * when the body is not JSON or is longer than the editor is fed; reading stops
+ * at that size, so a stream that never ends is not read forever.
+ */
+export const readJsonForEditor = async (
+  response: Response
+): Promise<{ value: unknown } | undefined> => {
+  if (!(response.body && isJsonResponse(response))) {
+    return undefined;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    // biome-ignore lint/performance/noAwaitInLoops: a stream is read one chunk after the other
+    const { done, value } = await reader.read();
+    if (done) {
+      return parseChunks(chunks, size);
+    }
+    size += value.byteLength;
+    if (size > MAX_CAPTURED_BYTES) {
+      await reader.cancel();
+      return undefined;
+    }
+    chunks.push(value);
+  }
+};
+
+const storeCaptured = (operationName: string, json: { value: unknown } | undefined): void => {
+  if (json) {
+    useMockStore.getState().setCapturedResponse(operationName, JSON.stringify(json.value, null, 2));
+  }
+};
+
+/** Fire-and-forget capture of a body the client will not receive. */
+const captureUnsentBody = (operationName: string, response: Response): void => {
+  readJsonForEditor(response)
+    .then((json) => storeCaptured(operationName, json))
     .catch(() => {
-      // Invalid JSON — skip capture
+      // The handler's stream failed — skip capture
     });
 };
 
+/**
+ * The handler's body, to pass on to the client. A JSON body is copied for the
+ * editor as the client reads it: nothing is read ahead of the client, and a
+ * cancel by the client reaches the handler's stream, so a streamed response
+ * behaves as it does without the devtools.
+ */
+const bodyToPassOn = (operationName: string, response: Response): ReadableStream | null => {
+  if (!(response.body && isJsonResponse(response))) {
+    return response.body;
+  }
+  let chunks: Uint8Array[] | null = [];
+  let size = 0;
+  const copy = new TransformStream<Uint8Array, Uint8Array>({
+    flush: () => {
+      if (chunks) {
+        storeCaptured(operationName, parseChunks(chunks, size));
+      }
+    },
+    transform: (chunk, controller) => {
+      size += chunk.byteLength;
+      if (size > MAX_CAPTURED_BYTES) {
+        chunks = null;
+      }
+      chunks?.push(chunk);
+      controller.enqueue(chunk);
+    },
+  });
+  return response.body.pipeThrough(copy);
+};
+
 // ---------------------------------------------------------------------------
-// Override application — mutate the handler response with user overrides
+// Override application — each override changes only what it names
 // ---------------------------------------------------------------------------
 
-const readJsonBody = async (
-  response: Response
-): Promise<{ body: unknown; isJson: true } | { body: null; isJson: false }> => {
-  if (!isJsonResponse(response)) {
-    return { body: null, isJson: false };
+/**
+ * A copy of the headers, entry by entry. `new Headers(headers)` can miss a
+ * header the platform added itself (the content type of a string body), and
+ * `set` would keep only the last of several `Set-Cookie` headers.
+ */
+const copyHeaders = (source: Headers): Headers => {
+  const headers = new Headers();
+  source.forEach((value, name) => {
+    headers.append(name, value);
+  });
+  return headers;
+};
+
+/** Headers that describe the body's bytes, so they go when the body does. */
+const ENTITY_HEADERS = ["content-length", "content-encoding", "transfer-encoding"];
+
+/** A JSON override that parses, as `{ value }`; null when none is set or it is not JSON. */
+const parseJsonOverride = (json: string | null): { value: unknown } | null => {
+  if (json == null || json === "") {
+    return null;
   }
   try {
-    return { body: await response.clone().json(), isJson: true };
+    return { value: JSON.parse(json) };
   } catch {
-    return { body: null, isJson: false };
+    return null;
   }
 };
 
@@ -96,86 +192,146 @@ const readJsonBody = async (
  * JSON or an invalid header name or value is skipped rather than turning the
  * mocked response into a 500.
  */
-const applyHeaderOverrides = (headers: Headers, customHeaders: string): void => {
-  let overrides: unknown;
-  try {
-    overrides = JSON.parse(customHeaders);
-  } catch {
-    return;
-  }
+const applyHeaderOverrides = (headers: Headers, customHeaders: string | null): void => {
+  const overrides = parseJsonOverride(customHeaders)?.value;
   if (typeof overrides !== "object" || overrides === null || Array.isArray(overrides)) {
     return;
   }
-  for (const [key, value] of Object.entries(overrides)) {
+  for (const [name, value] of Object.entries(overrides)) {
     try {
-      headers.set(key, String(value));
+      // Tried on a throwaway first. MSW notes a header on the object before the
+      // platform checks it, so a refused header tried on the response's own
+      // headers would still break the response.
+      new Headers().set(name, String(value));
     } catch {
-      // Invalid header name or value — skip it
+      continue;
     }
+    headers.set(name, String(value));
   }
 };
 
-const applyOverrides = async (
+/**
+ * The JSON override as a response. Written by hand: `HttpResponse.json` on
+ * MSW 2.0 replaces a JSON content type of the handler's own, such as
+ * `application/problem+json`.
+ */
+const jsonResponse = (value: unknown, init: ResponseInit & { headers: Headers }): Response => {
+  if (!init.headers.has("content-type")) {
+    init.headers.set("content-type", "application/json");
+  }
+  return new HttpResponse(JSON.stringify(value), init);
+};
+
+/**
+ * Applies the panel's status, header and JSON overrides to the handler's
+ * response. Without a JSON override the body is passed on as the same bytes,
+ * with the headers that describe it; a status that cannot carry a body
+ * (204, 205, 304) empties it.
+ */
+const applyOverrides = (
+  operationName: string,
   original: Response,
   config: OperationMockConfig
-): Promise<Response> => {
-  const hasJsonOverride = config.customJsonOverride != null && config.customJsonOverride !== "";
+): Response => {
+  // A network error has no status, headers or body to override, and a
+  // passthrough is the handler handing the request to the network.
+  if (original.type === "error" || original.headers.get("x-msw-intention") === "passthrough") {
+    return original;
+  }
+  const jsonOverride = parseJsonOverride(config.customJsonOverride);
   const hasHeaderOverride = config.customHeaders != null && config.customHeaders !== "";
   const statusOverride = resolveStatusOverride(config.statusCode);
 
-  // If nothing to override, return as-is
-  if (!(hasJsonOverride || statusOverride != null || hasHeaderOverride)) {
-    return original;
+  if (!(jsonOverride || statusOverride != null || hasHeaderOverride)) {
+    // Nothing to override: the handler's own response, unless its JSON body
+    // has to be copied for the editor on the way.
+    return original.body && isJsonResponse(original)
+      ? new HttpResponse(bodyToPassOn(operationName, original), {
+          headers: copyHeaders(original.headers),
+          status: original.status,
+          statusText: original.statusText,
+        })
+      : original;
   }
 
-  // Resolve the body: a valid JSON override wins, otherwise fall back to the
-  // handler's own body. Non-JSON bodies (text, HTML, binary) are passed through
-  // untouched rather than being re-serialised as `null`.
-  let body: unknown;
-  let hasJsonBody = false;
-  if (hasJsonOverride) {
-    try {
-      body = JSON.parse(config.customJsonOverride as string);
-      hasJsonBody = true;
-    } catch {
-      // Invalid override JSON — fall through to the original body
-    }
-  }
-  if (!hasJsonBody) {
-    ({ body, isJson: hasJsonBody } = await readJsonBody(original));
-  }
-
-  // Resolve status
   const status = statusOverride ?? original.status;
+  const isEmptied = statusOverride != null && NULL_BODY_STATUS_CODES.has(statusOverride);
+  const isReplaced = jsonOverride !== null && !NULL_BODY_STATUS_CODES.has(status);
 
-  // Resolve headers. Skip entity headers that describe the original payload —
-  // the body is re-serialized below, so stale content-length/content-encoding/
-  // transfer-encoding would misdescribe it.
-  const headers = new Headers();
-  original.headers.forEach((value, key) => {
-    const lowerKey = key.toLowerCase();
-    if (
-      lowerKey === "content-length" ||
-      lowerKey === "content-encoding" ||
-      lowerKey === "transfer-encoding"
-    ) {
-      return;
+  const headers = copyHeaders(original.headers);
+  if (isEmptied || isReplaced) {
+    for (const name of ENTITY_HEADERS) {
+      headers.delete(name);
     }
-    headers.set(key, value);
-  });
-  if (hasHeaderOverride) {
-    applyHeaderOverrides(headers, config.customHeaders as string);
   }
-
-  if (NULL_BODY_STATUS_CODES.has(status)) {
-    return new HttpResponse(null, { headers, status });
+  if (isReplaced && !isJsonResponse(original)) {
+    // The new body is JSON, so it is described as JSON.
+    headers.delete("content-type");
   }
+  applyHeaderOverrides(headers, config.customHeaders);
 
-  if (!hasJsonBody) {
-    return new HttpResponse(original.clone().body, { headers, status });
+  // The handler's own status text stays with the handler's own status.
+  const init =
+    statusOverride == null
+      ? { headers, status, statusText: original.statusText }
+      : { headers, status };
+
+  if (isEmptied) {
+    captureUnsentBody(operationName, original);
+    return new HttpResponse(null, init);
   }
+  if (isReplaced) {
+    captureUnsentBody(operationName, original);
+    return jsonResponse(jsonOverride.value, init);
+  }
+  return new HttpResponse(bodyToPassOn(operationName, original), init);
+};
 
-  return HttpResponse.json(body as Record<string, unknown>, { headers, status });
+// ---------------------------------------------------------------------------
+// Generator resolvers — one yielded response per request
+// ---------------------------------------------------------------------------
+
+interface ResolverIteration {
+  iterator: AsyncIterator<unknown> | Iterator<unknown>;
+  /** The last response the generator gave, repeated once it is done. */
+  last?: Response;
+}
+
+/**
+ * MSW keeps a generator resolver's iterator on the handler it belongs to. The
+ * devtools calls the resolver itself, so it keeps the iterator the same way,
+ * per variant handler.
+ */
+const iterations = new WeakMap<object, ResolverIteration>();
+
+const isIterable = (value: unknown): value is AsyncIterable<unknown> | Iterable<unknown> =>
+  typeof value === "object" &&
+  value !== null &&
+  (Symbol.iterator in value || Symbol.asyncIterator in value);
+
+/** Calls the variant's resolver the way MSW does, generator resolvers included. */
+const callResolver = async (
+  variant: HandlerVariant,
+  info: unknown
+): Promise<Response | undefined> => {
+  let iteration = iterations.get(variant.handler);
+  if (!iteration) {
+    const result: unknown = await getHandlerResolver(variant.handler)(info);
+    if (!isIterable(result)) {
+      return result as Response | undefined;
+    }
+    iteration = {
+      iterator:
+        Symbol.iterator in result ? result[Symbol.iterator]() : result[Symbol.asyncIterator](),
+    };
+    iterations.set(variant.handler, iteration);
+  }
+  const { done, value } = await iteration.iterator.next();
+  const next = (await value) as Response | undefined;
+  if (next) {
+    iteration.last = next.clone();
+  }
+  return done ? iteration.last?.clone() : next;
 };
 
 // ---------------------------------------------------------------------------
@@ -186,6 +342,10 @@ const resolveAndRespond = async (
   descriptor: MockOperationDescriptor,
   resolverInfo: unknown
 ): Promise<Response | undefined> => {
+  // MSW only calls this resolver for the handler it picked, so this is where
+  // a request is known to belong to this operation, switched on or not.
+  trackOperationRequest(descriptor.operationName, (resolverInfo as { request: Request }).request);
+
   const config = useMockStore.getState().operations[descriptor.operationName];
   if (!config?.enabled) {
     return passthrough() as unknown as Response;
@@ -215,18 +375,19 @@ const resolveAndRespond = async (
   }
 
   // Call the user's handler resolver
-  const resolver = getHandlerResolver(variant.handler);
-  const response = await resolver(resolverInfo);
+  const response = await callResolver(variant, resolverInfo);
 
+  // No response: the handler leaves the request to the next handler, as it
+  // does without the devtools.
   if (!response) {
-    return passthrough() as unknown as Response;
+    return undefined;
   }
 
-  // Capture response body for JSON editor
-  captureResponseBody(descriptor.operationName, response);
-
   // Apply user overrides (custom JSON, status code, headers)
-  return applyOverrides(response, config);
+  return applyOverrides(descriptor.operationName, response, {
+    ...config,
+    customJsonOverride: jsonOverrideFor(config, variant),
+  });
 };
 
 // ---------------------------------------------------------------------------
@@ -284,4 +445,21 @@ export const createDynamicHandler = (descriptor: MockOperationDescriptor): Dynam
   throw new Error(
     `Unknown descriptor type for operation: ${(descriptor as MockOperationDescriptor).operationName}`
   );
+};
+
+const installed = new WeakMap<MockOperationDescriptor, DynamicHandler>();
+
+/**
+ * The handler the worker installs for a descriptor: the same one for as long
+ * as the descriptor is registered. A handler's own state (`once` being used
+ * up) then lasts across a restart and across other mocks registering, as it
+ * does for a handler handed to plain MSW.
+ */
+export const installedHandlerFor = (descriptor: MockOperationDescriptor): DynamicHandler => {
+  let handler = installed.get(descriptor);
+  if (!handler) {
+    handler = createDynamicHandler(descriptor);
+    installed.set(descriptor, handler);
+  }
+  return handler;
 };

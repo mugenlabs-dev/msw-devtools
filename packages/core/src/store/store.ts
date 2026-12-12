@@ -38,22 +38,25 @@ const isOneOf = <T>(options: readonly T[], value: unknown): value is T =>
 
 /**
  * Coerce a persisted operation config into a valid {@link OperationMockConfig},
- * dropping fields with the wrong shape and migrating legacy values.
+ * dropping fields with the wrong shape.
  */
 const sanitizeOperationConfig = (value: unknown): OperationMockConfig => {
   if (!isRecord(value)) {
     return { ...defaultConfig };
   }
-  const activeVariantId =
-    typeof value.activeVariantId === "string"
-      ? value.activeVariantId
-      : defaultConfig.activeVariantId;
   return {
-    // Migrate the pre-variant "success" id to the first variant
-    activeVariantId: activeVariantId === "success" ? "variant-0" : activeVariantId,
+    // An id no variant has (the pre-variant "success" included) resolves to
+    // the first variant when it is read, so it is kept as it was saved.
+    activeVariantId:
+      typeof value.activeVariantId === "string"
+        ? value.activeVariantId
+        : defaultConfig.activeVariantId,
     customHeaders: typeof value.customHeaders === "string" ? value.customHeaders : null,
     customJsonOverride:
       typeof value.customJsonOverride === "string" ? value.customJsonOverride : null,
+    ...(typeof value.customJsonOverrideVariantId === "string"
+      ? { customJsonOverrideVariantId: value.customJsonOverrideVariantId }
+      : {}),
     delay: typeof value.delay === "number" ? clampDelay(value.delay) : defaultConfig.delay,
     enabled: typeof value.enabled === "boolean" ? value.enabled : defaultConfig.enabled,
     errorOverride: isOneOf(ERROR_OVERRIDES, value.errorOverride) ? value.errorOverride : null,
@@ -216,6 +219,7 @@ export const useMockStore = create<MockStoreState>()(
             activeVariantId: variantId,
             customHeaders: null,
             customJsonOverride: null,
+            customJsonOverrideVariantId: undefined,
             errorOverride: null,
             statusCode: null,
           });
@@ -233,8 +237,11 @@ export const useMockStore = create<MockStoreState>()(
           updateOperation(set, operationName, { customHeaders: headers });
         },
 
-        setCustomJsonOverride: (operationName, json) => {
-          updateOperation(set, operationName, { customJsonOverride: json });
+        setCustomJsonOverride: (operationName, json, variantId) => {
+          updateOperation(set, operationName, {
+            customJsonOverride: json,
+            customJsonOverrideVariantId: json === null ? undefined : variantId,
+          });
         },
 
         setDelay: (operationName, delayMs) => {

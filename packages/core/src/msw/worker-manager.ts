@@ -3,7 +3,7 @@ import type { SetupWorker } from "msw/browser";
 import { mockRegistry } from "#/registry/registry";
 import { useMockStore } from "#/store/store";
 
-import { createDynamicHandler } from "./create-handler";
+import { installedHandlerFor } from "./create-handler";
 import { setupOperationTracker, teardownOperationTracker } from "./operation-tracker";
 
 let worker: SetupWorker | null = null;
@@ -27,7 +27,7 @@ export interface WorkerOptions {
 const initializeWorker = async (options?: WorkerOptions): Promise<SetupWorker> => {
   const { setupWorker } = await import("msw/browser");
   const descriptors = mockRegistry.getAll();
-  const handlers = descriptors.map(createDynamicHandler);
+  const handlers = descriptors.map(installedHandlerFor);
   devtoolsHandlers = new Set(handlers);
 
   const instance = setupWorker(...handlers);
@@ -48,16 +48,16 @@ const initializeWorker = async (options?: WorkerOptions): Promise<SetupWorker> =
   return instance;
 };
 
-const syncAndTrack = (instance: SetupWorker): void => {
+const syncAndTrack = (): void => {
   const descriptors = mockRegistry.getAll();
   useMockStore.getState().syncWithRegistry(descriptors.map((d) => d.operationName));
-  setupOperationTracker(instance);
+  setupOperationTracker();
 };
 
-const activateWorker = (instance: SetupWorker): void => {
+const activateWorker = (): void => {
   started = true;
   useMockStore.getState().setWorkerStatus("active");
-  syncAndTrack(instance);
+  syncAndTrack();
   // Mocks registered after start (route-level or code-split registrations)
   // need their handlers installed on the running worker too.
   unsubscribeFromRegistry?.();
@@ -80,8 +80,7 @@ export const startWorker = (options?: WorkerOptions): Promise<SetupWorker> => {
     return Promise.resolve(worker);
   }
 
-  // Reuse the in-flight start so concurrent callers don't each create a worker
-  // and attach duplicate `request:start` listeners.
+  // Reuse the in-flight start so concurrent callers don't each create a worker.
   if (starting) {
     return starting;
   }
@@ -92,7 +91,7 @@ export const startWorker = (options?: WorkerOptions): Promise<SetupWorker> => {
       useMockStore.getState().setWorkerStatus("starting");
       const instance = await initializeWorker(options);
       worker = instance;
-      activateWorker(instance);
+      activateWorker();
       return instance;
     } catch (caughtError: unknown) {
       useMockStore.getState().setWorkerStatus("error");
@@ -111,8 +110,10 @@ export const getWorker = (): SetupWorker | null => worker;
 /**
  * Stops the MSW service worker started by {@link startWorker} and tears down
  * everything the devtools attached to it: the registry subscription, the
- * request tracker and the SPA navigation patch. Registered mocks and persisted
- * configuration are kept, so a later `startWorker()` picks up where it left off.
+ * request tracker and the SPA navigation patch. The LIVE list is emptied,
+ * since nothing is intercepted while the worker is stopped. Registered mocks
+ * and persisted configuration are kept, so a later `startWorker()` picks up
+ * where it left off.
  */
 export const stopWorker = async (): Promise<void> => {
   if (starting) {
@@ -126,6 +127,8 @@ export const stopWorker = async (): Promise<void> => {
   await worker?.stop();
   worker = null;
   started = false;
+  // Nothing is intercepted from here on, so no operation is LIVE.
+  useMockStore.getState().clearSeenOperations();
   useMockStore.getState().setWorkerStatus("idle");
 };
 
@@ -142,7 +145,7 @@ export const refreshHandlers = (): void => {
   // put those back in front of the devtools handlers, in the same order.
   const appHandlers = worker.listHandlers().filter((handler) => !devtoolsHandlers.has(handler));
   const descriptors = mockRegistry.getAll();
-  const handlers = descriptors.map(createDynamicHandler);
+  const handlers = descriptors.map(installedHandlerFor);
   devtoolsHandlers = new Set(handlers);
   worker.resetHandlers(...handlers);
   if (appHandlers.length > 0) {

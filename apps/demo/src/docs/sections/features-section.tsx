@@ -128,7 +128,7 @@ const FEATURES: {
   {
     demo: LiveTrackingDemo,
     description:
-      "Every intercepted request is tracked in real time. Operations that are actively being called on the current page get a LIVE badge, so you can see at a glance which handlers are actually in use.",
+      "Every intercepted request is tracked in real time. Operations that are actively being called on the current page get a LIVE badge, whether their mock is on or off, so you can see at a glance which handlers are actually in use.",
     icon: (rowRef) => <AnimatedFeatureIcon icon={RadioIcon} rowRef={rowRef} />,
     title: "LIVE Tracking",
   },

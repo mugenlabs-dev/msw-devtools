@@ -272,6 +272,33 @@ describe("createDynamicHandler", () => {
       await expect(response?.json()).resolves.toStrictEqual({ users: [] });
     });
 
+    it("applies an override written for the variant that answers", async () => {
+      const descriptor = restDescriptor();
+      configure(descriptor.operationName, {
+        customJsonOverride: '{"users":[]}',
+        customJsonOverrideVariantId: "variant-0",
+      });
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      await expect(response?.json()).resolves.toStrictEqual({ users: [] });
+    });
+
+    it("leaves out an override written for a variant that no longer answers", async () => {
+      const descriptor = restDescriptor();
+      configure(descriptor.operationName, {
+        activeVariantId: "renamed-since",
+        customJsonOverride: '{"users":[]}',
+        customJsonOverrideVariantId: "renamed-since",
+        statusCode: 201,
+      });
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(response?.status).toBe(201);
+      await expect(response?.json()).resolves.toStrictEqual({ users: [1, 2] });
+    });
+
     it("falls back to the handler body when the override is not valid JSON", async () => {
       const descriptor = restDescriptor();
       configure(descriptor.operationName, { customJsonOverride: "{not json" });
@@ -378,6 +405,45 @@ describe("createDynamicHandler", () => {
       // MSW represents passthrough as a 302 to the "mswjs.io/passthrough" sentinel.
       expect(response?.headers.get("x-msw-intention")).toBe("passthrough");
     });
+
+    it("passes through when the operation has no saved configuration", async () => {
+      const response = await run(createDynamicHandler(restDescriptor()), restRequest());
+
+      expect(response?.headers.get("x-msw-intention")).toBe("passthrough");
+    });
+
+    it("passes through when the operation has no variants", async () => {
+      const descriptor = restDescriptor({ variants: [] });
+      configure(descriptor.operationName);
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(response?.headers.get("x-msw-intention")).toBe("passthrough");
+    });
+  });
+
+  describe("descriptors that cannot be served", () => {
+    it("refuses a GraphQL operation with no variants", () => {
+      expect(() => createDynamicHandler(graphqlDescriptor({ variants: [] }))).toThrow(
+        'GraphQL operation "GetPancham" needs a GraphQL handler variant'
+      );
+    });
+
+    it("refuses a GraphQL operation whose variant is a REST handler", () => {
+      const descriptor = graphqlDescriptor({ variants: restDescriptor().variants });
+
+      expect(() => createDynamicHandler(descriptor)).toThrow(
+        'GraphQL operation "GetPancham" needs a GraphQL handler variant'
+      );
+    });
+
+    it("refuses a descriptor that is neither REST nor GraphQL", () => {
+      const descriptor = { ...restDescriptor(), type: "soap" } as unknown as RestMockDescriptor;
+
+      expect(() => createDynamicHandler(descriptor)).toThrow(
+        "Unknown descriptor type for operation: GET /api/users"
+      );
+    });
   });
 
   describe("non-JSON and streaming responses", () => {
@@ -404,6 +470,24 @@ describe("createDynamicHandler", () => {
         ],
       });
 
+    it("hands a non-JSON response on as the very object the handler returned", async () => {
+      const original = HttpResponse.text("hello");
+      const descriptor = restDescriptor({
+        variants: [
+          {
+            handler: http.get("http://localhost/api/users", () => original),
+            id: "variant-0",
+            label: "Default",
+          },
+        ],
+      });
+      configure(descriptor.operationName, {});
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(response).toBe(original);
+    });
+
     it("returns a never-ending stream without waiting for it to finish", async () => {
       const descriptor = neverEndingStream();
       configure(descriptor.operationName);
@@ -429,8 +513,9 @@ describe("createDynamicHandler", () => {
       const descriptor = restDescriptor();
       configure(descriptor.operationName);
 
-      await run(createDynamicHandler(descriptor), restRequest());
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      // The body is copied for the editor as the client reads it.
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+      await response?.text();
 
       const captured = useMockStore.getState().capturedResponseData.get(descriptor.operationName);
       expect(JSON.parse(captured ?? "null")).toStrictEqual({ users: [1, 2] });

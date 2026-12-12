@@ -1,7 +1,16 @@
 import { useCallback } from "react";
 import { dispatchMockUpdate } from "#/adapter/event-bus";
+import { mockRegistry } from "#/registry/registry";
+import { resolveActiveVariant } from "#/registry/types";
 import { useMockStore } from "#/store/store";
 import type { ErrorOverride } from "#/store/types";
+
+/** Id of the variant that answers for the operation right now. */
+const answeringVariantId = (operationName: string): string | undefined => {
+  const descriptor = mockRegistry.get(operationName);
+  const config = useMockStore.getState().operations[operationName];
+  return descriptor && resolveActiveVariant(descriptor, config?.activeVariantId)?.id;
+};
 
 export const useToggleAndVariantHandlers = (operationName: string) => {
   const setActiveVariant = useMockStore((s) => s.setActiveVariant);
@@ -45,7 +54,7 @@ export const useFieldHandlers = (operationName: string) => {
 
   const handleJsonChange = useCallback(
     (json: string) => {
-      setCustomJsonOverride(operationName, json);
+      setCustomJsonOverride(operationName, json, answeringVariantId(operationName));
       dispatchMockUpdate(operationName, "json-override");
     },
     [operationName, setCustomJsonOverride]
