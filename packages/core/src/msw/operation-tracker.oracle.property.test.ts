@@ -519,7 +519,7 @@ const modelNavigation = (world: World, step: Navigation): Expectation => {
   }
   const isBack = step.how === "back";
   const waiting = world.pending ?? new Set<string>();
-  // Decision by Yago Gonzalez, 2026-12-12: a badge goes when its request "is
+  // Project decision, 2026-12-12: a badge goes when its request "is
   // not in the new page". What the app requested since the press is the new
   // page's; a back has the URL changed before anything can be requested.
   const kept = isBack ? [] : [...waiting].toSorted();
@@ -617,7 +617,7 @@ const model = (plan: History, trace: readonly Observation[]): Expectation[] => {
       world.beforeLastPress = new Set();
       world.stayed = new Set();
       world.live = new Set();
-      // Decision by Yago Gonzalez, 2026-12-12: a stopped worker leaves the list empty.
+      // Project decision, 2026-12-12: a stopped worker leaves the list empty.
       return { ...quiet("stop", true, states), owes: [] };
     }
     if (step.kind === "start") {
@@ -1461,7 +1461,7 @@ oracleProperty<History, Expectation[]>({
   id: "live-badge-equals-interception",
   law: {
     authority:
-      'README, Features: "See which operations have been intercepted by MSW on the current page." Decision by Yago Gonzalez, 2026-12-11: only the operation whose handler takes the request is LIVE, a switched-off operation included, and nothing is recorded for a request no registered handler takes.',
+      'README, Features: "See which operations have been intercepted by MSW on the current page." Project decision, 2026-12-11: only the operation whose handler takes the request is LIVE, a switched-off operation included, and nothing is recorded for a request no registered handler takes.',
     limits:
       "Document navigations are not driven. Handler paths, regexes and request URLs come from fixed vocabularies. One handler per operation: variants are not varied.",
     statement:
@@ -1494,7 +1494,7 @@ oracleProperty<History, Expectation[]>({
   id: "live-tracking-leaves-mocking-untouched",
   law: {
     authority:
-      'README: "Register your existing MSW handlers, then toggle, customize, and inspect them from a visual panel -- no changes to your handler code required." Decision by Yago Gonzalez, 2026-12-11: a handler that plain MSW answers with must still answer once the devtools tracks it.',
+      'README: "Register your existing MSW handlers, then toggle, customize, and inspect them from a visual panel -- no changes to your handler code required." Project decision, 2026-12-11: a handler that plain MSW answers with must still answer once the devtools tracks it.',
     limits:
       "Only which handler answers is compared, not the response it builds. No answer is owed for a request that a switched-off operation takes.",
     statement:
@@ -1563,7 +1563,7 @@ oracleProperty<History, Expectation[]>({
   id: "live-page-change-keeps-navigation-requests",
   law: {
     authority:
-      'README, Features: "The list resets when the page (pathname) changes, not on query-string or history-state updates". Decision by Yago Gonzalez, 2026-12-12: "if navigating out of the current page, the LIVE badge should disappear if said request is not in the new page", and requests the new page makes before the URL changes must keep their badge ("Fix it"). The rule for which requests those are (everything requested since the last press, for a pushState or replaceState) was proposed by the implementer and approved by Yago Gonzalez on 2026-12-12, with its edge cases: one press covers one page change, a back or forward move empties the list, and so does a page change with no press.',
+      'README, Features: "The list resets when the page (pathname) changes, not on query-string or history-state updates". Project decision, 2026-12-12: "if navigating out of the current page, the LIVE badge should disappear if said request is not in the new page", and requests the new page makes before the URL changes must keep their badge ("Fix it"). The rule for which requests those are (everything requested since the last press, for a pushState or replaceState) was decided on 2026-12-12, with its edge cases: one press covers one page change, a back or forward move empties the list, and so does a page change with no press.',
     limits:
       'Navigations are pushState, replaceState and back; forward, hash-only changes and full page loads are not driven. A press is a pointerdown or a keydown; the tracker cannot know which press started a move. The "Clear seen" button is not driven.',
     statement:
@@ -1604,7 +1604,7 @@ oracleProperty<History, Expectation[]>({
   id: "live-stopping-empties-the-list",
   law: {
     authority:
-      'stopWorker JSDoc: it "tears down everything the devtools attached to it: the registry subscription, the request tracker and the SPA navigation patch". Decision by Yago Gonzalez, 2026-12-12: when the worker is stopped the LIVE list is emptied ("Empty").',
+      'stopWorker JSDoc: it "tears down everything the devtools attached to it: the registry subscription, the request tracker and the SPA navigation patch". Project decision, 2026-12-12: when the worker is stopped the LIVE list is emptied ("Empty").',
     limits:
       "Only listeners added to window are counted, by wrapping addEventListener and removeEventListener for the length of a run. The registry subscription is not observed. A stop while startWorker() is still pending is not driven.",
     statement:
@@ -1637,7 +1637,7 @@ oracleProperty<History, Expectation[]>({
   id: "live-tracking-never-throws",
   law: {
     authority:
-      "Decision by Yago Gonzalez, 2026-12-11: tracking must not throw for any request. The tracker's own code catches a URL it cannot parse and a body that is not JSON.",
+      "Project decision, 2026-12-11: tracking must not throw for any request. The tracker's own code catches a URL it cannot parse and a body that is not JSON.",
     limits:
       "Bodies are the eight kinds in BODIES: no streams, form data or binary. Errors that MSW swallows without changing the answer are not seen.",
     statement:

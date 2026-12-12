@@ -1673,7 +1673,7 @@ oracleProperty<History, Expectation[]>({
   id: "response-no-override-no-change",
   law: {
     authority:
-      'README: "Register your existing MSW handlers, then toggle, customize, and inspect them from a visual panel -- no changes to your handler code required." README, Features: "Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". Proposed by the implementer on 2026-12-12 and approved by Yago Gonzalez the same day.',
+      'README: "Register your existing MSW handlers, then toggle, customize, and inspect them from a visual panel -- no changes to your handler code required." README, Features: "Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched".',
     limits:
       "Handlers come from the fixed shapes in SHAPES. One variant, or the second of two of the same shape; which id a variant gets is the variant-id oracle's. Delays are not judged. A thrown error's body is not compared, only its status. Nothing is owed for a generator resolver that plain MSW of the installed version does not run (an async generator, or one that yields nothing, on MSW 2.0).",
     statement:
@@ -1740,7 +1740,7 @@ oracleProperty<History, Expectation[]>({
   id: "response-override-changes-only-what-it-names",
   law: {
     authority:
-      'README, Features: "Edit JSON response bodies, status codes, headers, and delays in real time. Header overrides are merged into the handler\'s own headers. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". Proposed by the implementer on 2026-12-12 and approved by Yago Gonzalez the same day. Decision by Yago Gonzalez, 2026-12-12: a JSON override is dropped when the variant it was written for is gone.',
+      'README, Features: "Edit JSON response bodies, status codes, headers, and delays in real time. Header overrides are merged into the handler\'s own headers. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". Project decision, 2026-12-12: a JSON override is dropped when the variant it was written for is gone.',
     limits:
       "Overrides come from fixed lists. One variant, or the second of two of the same shape. The status text is not judged once the status is overridden. A header cannot be removed by an override. Delays are not judged. The new body of an answer to a HEAD request is not judged: the platform drops it and MSW 2.0 delivers it.",
     statement:
@@ -1783,7 +1783,7 @@ oracleProperty<History, Expectation[]>({
   id: "response-error-override-replaces-the-answer",
   law: {
     authority:
-      'OperationMockConfig.errorOverride JSDoc: "When set, the handler resolver is NOT called — a generic error is returned instead." ErrorOverride JSDoc: "a common HTTP error status or a network failure". Approved by Yago Gonzalez, 2026-12-12.',
+      'OperationMockConfig.errorOverride JSDoc: "When set, the handler resolver is NOT called — a generic error is returned instead." ErrorOverride JSDoc: "a common HTTP error status or a network failure".',
     limits:
       "Only the status and the body of the error answer are judged, not its headers, and for a HEAD request only the status. The body has the same shape for REST and GraphQL operations.",
     statement:
@@ -1833,7 +1833,7 @@ oracleProperty<History, Expectation[]>({
   id: "response-editor-is-given-the-handlers-json",
   law: {
     authority:
-      'README, Features: "Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". The limit of 5 MB is the implementer\'s. Proposed by the implementer on 2026-12-12 and approved by Yago Gonzalez the same day.',
+      'README, Features: "Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". The limit of 5 MB is not in the README; the code sets it.',
     limits:
       "What registering a mock gives the editor is not judged, only what a request gives it. The limit is driven at exactly 5 MB and at one byte more. A HEAD request is driven with a handler that has no body. Nothing is owed for a generator resolver that plain MSW of the installed version does not run.",
     statement:
@@ -1872,7 +1872,7 @@ oracleProperty<History, Expectation[]>({
   id: "response-switched-off-mock-goes-to-the-network",
   law: {
     authority:
-      'Docs site, Features, Toggle Mocks: "Disabled handlers pass requests straight through to the real network, so you can test real vs. mocked responses side by side". README, Features: "Enable or disable individual mock handlers on the fly". Proposed by the implementer on 2026-12-12 and approved by Yago Gonzalez the same day.',
+      'Docs site, Features, Toggle Mocks: "Disabled handlers pass requests straight through to the real network, so you can test real vs. mocked responses side by side". README, Features: "Enable or disable individual mock handlers on the fly".',
     limits:
       "The network is a port nothing listens on, so a request left to it fails; what a real server would answer is not driven. A handler registered with `once` takes its first request only, and the rest are held to plain MSW's answer.",
     statement:
@@ -1910,7 +1910,7 @@ oracleProperty<History, Expectation[]>({
   id: "response-request-marks-the-operation-live",
   law: {
     authority:
-      'README, Features: "See which operations have been intercepted by MSW on the current page"; "An operation is LIVE whether its mock is on or off". Decision by Yago Gonzalez, 2026-12-11: only the operation whose handler takes the request is LIVE, a switched-off operation included. This is the first law of the LIVE tracking oracle, held here over every configuration and kind of resolver, which that oracle does not vary.',
+      'README, Features: "See which operations have been intercepted by MSW on the current page"; "An operation is LIVE whether its mock is on or off". Project decision, 2026-12-11: only the operation whose handler takes the request is LIVE, a switched-off operation included. This is the first law of the LIVE tracking oracle, held here over every configuration and kind of resolver, which that oracle does not vary.',
     limits:
       "One operation on one page. Which of several operations is marked, a request no handler takes, page changes and stopping are the LIVE tracking oracle's. A handler registered with `once` is handed its first request only. A document navigation is not driven.",
     statement:

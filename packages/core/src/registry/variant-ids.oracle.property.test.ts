@@ -693,7 +693,7 @@ oracleProperty<History, Expectation>({
   id: "variant-every-variant-can-be-selected",
   law: {
     authority:
-      'HandlerVariant.id JSDoc: "Stable identifier for this variant". dedupeVariantIds JSDoc: "so every variant stays selectable". Proposed by the implementer on 2026-12-12 and approved by Yago Gonzalez the same day.',
+      'HandlerVariant.id JSDoc: "Stable identifier for this variant". dedupeVariantIds JSDoc: "so every variant stays selectable".',
     limits:
       "Labels come from a fixed vocabulary; bare handlers from three resolver sources. Bare handlers with one resolver answer alike, so which of them answered is not told apart: only that their ids differ.",
     statement:
@@ -773,7 +773,7 @@ oracleProperty<History, Expectation>({
     authority:
       'HandlerVariant.id JSDoc: the id is "derived from the label when one was given (e.g. "not-found-empty"), otherwise from the handler\'s resolver, so reordering variants does not change which one a persisted selection points at".',
     limits:
-      "No claim for a selected variant that shares its label name, or its resolver source, with another: such twins are told apart by their order alone, and registering them logs a warning (decision by Yago Gonzalez, 2026-12-12; the warning is held by unit tests, not here). Labels count as one name when they give one id: the same words, or words that differ only in letters the id leaves out (`Café` and `Caf`, `Ошибка 1` and `1`).",
+      "No claim for a selected variant that shares its label name, or its resolver source, with another: such twins are told apart by their order alone, and registering them logs a warning (project decision, 2026-12-12; the warning is held by unit tests, not here). Labels count as one name when they give one id: the same words, or words that differ only in letters the id leaves out (`Café` and `Caf`, `Ошибка 1` and `1`).",
     statement:
       "For every list of variants and every reordering of it, when the selected variant's label name (or, for a bare handler, its resolver source) is the only one of its kind in the list, a page load that registers the reordered list is answered by that variant.",
   },
@@ -803,7 +803,7 @@ oracleProperty<History, Expectation>({
   id: "variant-id-is-spelled-as-before",
   law: {
     authority:
-      'HandlerVariant.id JSDoc: "derived from the label when one was given (e.g. "not-found-empty"), otherwise from the handler\'s resolver". README, Migration: "Variant ids are derived from the variant label (or the handler) instead of the position, so a saved variant selection may fall back to the first variant once." A saved selection is this text, so a new version must spell it the same way. Proposed by the implementer on 2026-12-12 and approved by Yago Gonzalez the same day.',
+      'HandlerVariant.id JSDoc: "derived from the label when one was given (e.g. "not-found-empty"), otherwise from the handler\'s resolver". README, Migration: "Variant ids are derived from the variant label (or the handler) instead of the position, so a saved variant selection may fall back to the first variant once." A saved selection is this text, so a new version must spell it the same way.',
     limits:
       "Ids are written out by hand for the labels of the vocabulary and for one bare handler with fixed source text. No claim for a third variant of one name, for twins among bare handlers, for a blank label, or for a label that spells the store's unset id. The ids of labels with no Latin letter or digit are new in this version.",
     statement:
