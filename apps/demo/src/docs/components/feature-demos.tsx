@@ -518,7 +518,7 @@ export const ResponseSchemaDemo = () => {
     <div ref={ref}>
       <DemoShell caption={step.caption}>
         <div
-          className={`rounded-md border bg-[#161616] px-2.5 py-2 leading-relaxed transition-colors duration-300 ${step.issue ? "border-[#fbbf24]/60" : "border-transparent"}`}
+          className={`rounded-md border bg-[#161616] px-2.5 py-2 leading-relaxed transition-colors duration-300 ${step.issue ? "border-[oklch(86.1%_0.173_91.9)]" : "border-transparent"}`}
         >
           <div className="text-[#8b8b8b]">{"{"}</div>
           <div className="pl-3 text-[#8b8b8b]">
@@ -536,11 +536,17 @@ export const ResponseSchemaDemo = () => {
           </div>
           <div className="text-[#8b8b8b]">{"}"}</div>
         </div>
+        {/* The plugin's own list: same colours, weights and wording as `SchemaIssueList`. */}
         <div
-          className={`px-1 text-[10px] text-[#fbbf24] transition-opacity duration-300 ${step.issue ? "opacity-100" : "opacity-0"}`}
+          className={`flex flex-col gap-0.5 rounded border border-[color-mix(in_oklch,oklch(86.1%_0.173_91.9)_35%,transparent)] bg-[color-mix(in_oklch,oklch(34%_0.05_108.8)_45%,oklch(23.5%_0_0))] px-2 py-1.5 font-sans text-[10px] transition-opacity duration-300 ${step.issue ? "opacity-100" : "opacity-0"}`}
         >
-          <div>Doesn&apos;t match the schema (1). Still served as written.</div>
-          <div className="text-[#d4a72c]">id · expected number, received string</div>
+          <span className="font-semibold text-[oklch(86.1%_0.173_91.9)]">
+            Doesn&apos;t match the schema (1). Still served as written.
+          </span>
+          <span className="flex gap-2 text-[oklch(90.7%_0_0)]">
+            <code className="font-mono whitespace-nowrap text-[oklch(86.1%_0.173_91.9)]">id</code>
+            <span>Invalid input: expected number, received string</span>
+          </span>
         </div>
       </DemoShell>
     </div>
