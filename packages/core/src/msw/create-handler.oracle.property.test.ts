@@ -52,6 +52,14 @@
  * "When set, the handler resolver is NOT called — a generic error is returned
  * instead."
  *
+ * Reset all puts a mock back: for every handler, configuration and request,
+ * once Reset all is pressed the mock answers as it does with nothing set, and
+ * the panel's list shows no mark on it. The variant that is selected and the
+ * switch stay as they were. README, Features: "The list marks each mock you
+ * have changed (status, delay, body, headers, forced error), and **Reset all**
+ * puts a mock back". When this breaks, a mock that reads as untouched in the
+ * panel still answers with an edit.
+ *
  * The editor is given the handler's JSON: once the client has read the answer,
  * the editor holds the JSON value of the body the handler answered with, when
  * that body is described as JSON, parses, and is at most 5 MB, whether or not
@@ -70,7 +78,10 @@
  * with the devtools, saves the configuration through the store's actions and
  * sends the same requests, with MSW's Node server and real `fetch` both times.
  *
- * Limits. Delays are not judged here; unit tests hold them. What registering
+ * Limits. How long a delayed answer takes is not judged here; unit tests hold
+ * it. A delay is set only before a Reset all, where one left behind is seen
+ * as its mark. Reset all is the store's action; the button, and the event it
+ * sends to adapters, are held by unit and browser tests. What registering
  * a mock gives the editor is not judged, only what a request gives it.
  * Handlers come from the fixed shapes below; overrides from fixed lists. The
  * status text is not judged once the status is overridden, and `content-length`
@@ -87,7 +98,10 @@ import fc from "fast-check";
 import { HttpResponse, http, passthrough } from "msw";
 import { setupServer } from "msw/node";
 import { vi } from "vitest";
+import { getOverrideMarks } from "#/plugin/operation-list/utils";
 import { mockRegistry, registerGraphqlMocks, registerRestMocks } from "#/registry/registry";
+import type { MockOperationDescriptor } from "#/registry/types";
+import { resolveActiveVariant } from "#/registry/types";
 import { useMockStore } from "#/store/store";
 import type { ErrorOverride } from "#/store/types";
 import { graphql } from "#/test-utils/graphql";
@@ -508,6 +522,8 @@ const JSON_OVERRIDES = ['{"a":2}', "null", "0", '"x"', "[1,2]", "{bad", ""] as c
 const ERRORS = [401, 404, 429, 500, "networkError"] as const;
 
 interface History {
+  /** True when a delay is set as well. Only before a Reset all: see the limits. */
+  delayed: boolean;
   error: ErrorOverride;
   headers: string | null;
   json: string | null;
@@ -515,6 +531,8 @@ interface History {
   on: boolean;
   /** How many times the same request is sent. */
   requests: number;
+  /** True when Reset all is pressed once the configuration is saved, before the requests. */
+  reset: boolean;
   /**
    * Which variant answers: the only one, or the second of two that is selected
    * in the panel. The first of the two is the same shape with counters of its
@@ -541,26 +559,38 @@ const maybe = <T>(values: readonly T[], weight = 2): fc.Arbitrary<T | null> =>
     { arbitrary: fc.constantFrom(...values), weight }
   );
 
-const historyArbitrary: fc.Arbitrary<History> = fc.record({
-  error: maybe<ErrorOverride>(ERRORS, 1),
-  headers: maybe(HEADER_OVERRIDES),
-  json: maybe(JSON_OVERRIDES),
-  on: fc.oneof(
-    { arbitrary: fc.constant(true), weight: 6 },
-    { arbitrary: fc.constant(false), weight: 1 }
-  ),
-  requests: fc.constantFrom(1, 2, 3),
-  selected: fc.oneof(
-    { arbitrary: fc.constant("only" as const), weight: 3 },
-    { arbitrary: fc.constant("second" as const), weight: 1 }
-  ),
-  shape: fc.constantFrom(...SHAPE_NAMES),
-  status: maybe(STATUSES),
-  writtenFor: fc.oneof(
-    { arbitrary: fc.constant(null), weight: 4 },
-    { arbitrary: fc.constantFrom("this" as const, "another" as const), weight: 1 }
-  ),
-});
+/**
+ * Built from primitive leaves, so a constructed history can be taken back and
+ * shrunk. Reset all, and the delay before it, are fixed per set of histories.
+ */
+const historiesWith = (delayed: fc.Arbitrary<boolean>, reset: boolean): fc.Arbitrary<History> =>
+  fc.record({
+    delayed,
+    error: maybe<ErrorOverride>(ERRORS, 1),
+    headers: maybe(HEADER_OVERRIDES),
+    json: maybe(JSON_OVERRIDES),
+    on: fc.oneof(
+      { arbitrary: fc.constant(true), weight: 6 },
+      { arbitrary: fc.constant(false), weight: 1 }
+    ),
+    requests: fc.constantFrom(1, 2, 3),
+    reset: fc.constant(reset),
+    selected: fc.oneof(
+      { arbitrary: fc.constant("only" as const), weight: 3 },
+      { arbitrary: fc.constant("second" as const), weight: 1 }
+    ),
+    shape: fc.constantFrom(...SHAPE_NAMES),
+    status: maybe(STATUSES),
+    writtenFor: fc.oneof(
+      { arbitrary: fc.constant(null), weight: 4 },
+      { arbitrary: fc.constantFrom("this" as const, "another" as const), weight: 1 }
+    ),
+  });
+
+const historyArbitrary = historiesWith(fc.constant(false), false);
+
+/** The same configurations, with or without a delay, and Reset all pressed on each. */
+const resetArbitrary = historiesWith(fc.boolean(), true);
 
 // ---------------------------------------------------------------------------
 // The model: the referee's answer, with the configuration applied to it
@@ -754,6 +784,14 @@ const overridden = (plan: History, plain: Answer): Omit<Expectation, "editor"> =
 const hasOverride = (plan: History): boolean =>
   plan.status !== null || plan.headers !== null || jsonOf(plan) !== null;
 
+/**
+ * The history as the handler is owed to see it. README: "**Reset all** puts a
+ * mock back": nothing the panel set is left. The selected variant and the
+ * switch are not Reset all's.
+ */
+const inForce = (plan: History): History =>
+  plan.reset ? { ...plan, error: null, headers: null, json: null, status: null } : plan;
+
 const valueAt = (trace: readonly Observation[], checkpoint: string): unknown =>
   trace.find((observation) => observation.checkpoint === checkpoint)?.value;
 
@@ -783,11 +821,12 @@ const model = (plan: History, trace: readonly Observation[]): Expectation[] => {
   const first = valueAt(trace, "plain:0") as Answer | undefined;
   const unjudged =
     (SHAPES[plan.shape] as Shape).plainMayRefuse === true && first?.outcome === "network-error";
+  const config = inForce(plan);
   return Array.from({ length: plan.requests }, (_, index): Expectation => {
     const plain = valueAt(trace, `plain:${index}`) as Answer;
     return {
-      ...answerOwed(plan, plain, index),
-      editor: givenToEditor(plan, plain, index),
+      ...answerOwed(config, plain, index),
+      editor: givenToEditor(config, plain, index),
       ...(unjudged ? { unjudged } : {}),
     };
   });
@@ -821,6 +860,13 @@ const OVER_LIMIT = "a JSON body one byte over the editor's limit";
 const KEPT_STREAM = "an override keeps a JSON stream longer than the limit from the client";
 const FOR_ANOTHER = "a JSON override written for a variant that no longer answers";
 const SECOND_SELECTED = "the second of two variants answers, with a JSON override written for it";
+
+const RESET_OVERRIDES = "Reset all after a status, header or JSON override";
+const RESET_ERROR = "Reset all after an error override";
+const RESET_DELAY = "Reset all after a delay";
+const RESET_OFF = "Reset all on a switched-off mock";
+const RESET_SECOND = "Reset all on the second of two variants";
+const RESET_NOTHING = "Reset all with nothing set";
 
 const BODY_SHAPES: ShapeName[] = ["json", "json-as-written", "text", "binary", "gzip", "stream"];
 const JSON_SHAPES: ShapeName[] = ["json", "json-as-written", "problem-json", "echo", "graphql"];
@@ -891,18 +937,34 @@ const reachedForEditor = (plan: History): (string | false)[] =>
       ]
     : [];
 
+const reachedByReset = (plan: History): (string | false)[] => {
+  const set = plan.status !== null || plan.headers !== null || plan.json !== null;
+  return [
+    set && RESET_OVERRIDES,
+    plan.error !== null && RESET_ERROR,
+    plan.delayed && RESET_DELAY,
+    !plan.on && RESET_OFF,
+    plan.selected === "second" && RESET_SECOND,
+    !(set || plan.delayed) && plan.error === null && RESET_NOTHING,
+  ];
+};
+
+const reachedWithoutReset = (plan: History): (string | false)[] => [
+  ...reachedBy(plan),
+  ...reachedForEditor(plan),
+  plan.on && plan.writtenFor === "another" && parsed(plan.json) !== null && FOR_ANOTHER,
+  plan.on &&
+    plan.error === null &&
+    plan.selected === "second" &&
+    plan.writtenFor === "this" &&
+    parsed(plan.json) !== null &&
+    SECOND_SELECTED,
+];
+
 const reached = (plan: History): string[] =>
-  [
-    ...reachedBy(plan),
-    ...reachedForEditor(plan),
-    plan.on && plan.writtenFor === "another" && parsed(plan.json) !== null && FOR_ANOTHER,
-    plan.on &&
-      plan.error === null &&
-      plan.selected === "second" &&
-      plan.writtenFor === "this" &&
-      parsed(plan.json) !== null &&
-      SECOND_SELECTED,
-  ].filter((state) => state !== false);
+  (plan.reset ? reachedByReset(plan) : reachedWithoutReset(plan)).filter(
+    (state) => state !== false
+  );
 
 // ---------------------------------------------------------------------------
 // The driver: the referee's run, then the same requests through the devtools
@@ -1015,7 +1077,9 @@ const run = async (
   prefix: string
 ): Promise<void> => {
   const shape: Shape = SHAPES[plan.shape];
-  const keptFromClient = prefix === "dev" && plan.on && plan.error === null && givesNewBody(plan);
+  const config = inForce(plan);
+  const keptFromClient =
+    prefix === "dev" && config.on && config.error === null && givesNewBody(config);
   const patience = (): number => {
     if (keptFromClient) {
       return KEPT_STREAM_WAIT_MS;
@@ -1062,6 +1126,19 @@ const writtenForId = (plan: History, answering: string | undefined): string | un
   return plan.writtenFor === "this" ? answering : undefined;
 };
 
+/** Long enough to be a delay, short enough not to slow a run where one is left behind. */
+const DELAY_MS = 20;
+
+/** The labels of the marks the panel's list shows on the mock. */
+const marksOf = (descriptor: MockOperationDescriptor): string[] => {
+  const config = useMockStore.getState().operations[OPERATION];
+  if (config === undefined) {
+    return [];
+  }
+  const variant = resolveActiveVariant(descriptor, config.activeVariantId);
+  return getOverrideMarks(config, variant).map((mark) => mark.label);
+};
+
 /** Registers the mock, configures it, and sends the requests; resolves to what it threw. */
 const throughDevtools = async (
   shape: Shape,
@@ -1090,7 +1167,16 @@ const throughDevtools = async (
     store.setCustomHeaders(OPERATION, plan.headers);
     store.setCustomJsonOverride(OPERATION, plan.json, writtenForId(plan, answering));
     store.setErrorOverride(OPERATION, plan.error);
+    if (plan.delayed) {
+      store.setDelay(OPERATION, DELAY_MS);
+    }
+    if (plan.reset) {
+      store.resetOverrides(OPERATION);
+    }
     if (descriptor) {
+      if (plan.reset) {
+        observe("reset:marks", marksOf(descriptor));
+      }
       // What registering itself gives the editor is not a request's doing.
       await turns(() => false);
       store.clearSeenOperations();
@@ -1312,6 +1398,33 @@ const checkOff = (
         ),
       ]);
 
+const RESET = "Reset all puts a mock back";
+
+const checkReset = (
+  plan: History,
+  trace: readonly Observation[],
+  expected: Expectation[]
+): Verdict =>
+  plan.reset
+    ? firstVerdict([
+        ...answerVerdicts(
+          RESET,
+          "Reset all was pressed and the answer is not the one the mock gives with nothing set",
+          plan,
+          trace,
+          expected
+        ),
+        unselectedVerdict(RESET, trace),
+        differs(
+          "reset:marks",
+          RESET,
+          valueAt(trace, "reset:marks"),
+          [],
+          "Reset all was pressed and the list still marks the mock as changed"
+        ),
+      ])
+    : pass;
+
 const checkEditor = (
   plan: History,
   trace: readonly Observation[],
@@ -1346,10 +1459,12 @@ const checkEditor = (
 // ---------------------------------------------------------------------------
 
 const UNSET = {
+  delayed: false,
   error: null,
   headers: null,
   json: null,
   on: true,
+  reset: false,
   selected: "only",
   status: null,
   writtenFor: null,
@@ -1615,6 +1730,65 @@ const histories = {
   ],
 };
 
+const resetHistories = {
+  arbitrary: resetArbitrary,
+  constructed: [
+    {
+      build: (): History =>
+        one("json", { headers: '{"x-a":"9"}', json: '{"a":2}', reset: true, status: 404 }),
+      enters: [RESET_OVERRIDES],
+      name: "Reset all after a status, header and JSON override",
+    },
+    {
+      build: (): History => one("json", { error: 500, reset: true }),
+      enters: [RESET_ERROR],
+      name: "Reset all after a 500 error override",
+    },
+    {
+      build: (): History => one("text", { delayed: true, reset: true }),
+      enters: [RESET_DELAY],
+      name: "Reset all after a delay",
+    },
+    {
+      build: (): History => one("json", { on: false, reset: true, status: 404 }),
+      enters: [RESET_OFF],
+      name: "Reset all on a switched-off mock",
+    },
+    {
+      build: (): History =>
+        one("json", { json: '{"a":2}', reset: true, selected: "second", writtenFor: "this" }),
+      enters: [RESET_SECOND],
+      name: "Reset all on the second of two variants",
+    },
+    {
+      build: (): History => one("json", { reset: true }),
+      enters: [RESET_NOTHING],
+      name: "Reset all with nothing set",
+    },
+  ],
+  fixed: [
+    {
+      history: one("stream", { delayed: true, error: "networkError", reset: true, status: 204 }),
+      name: "Reset all after a network error override, a 204 and a delay on a stream",
+    },
+    {
+      history: one("json", { json: '{"a":2}', reset: true, writtenFor: "another" }),
+      name: "Reset all after a JSON override written for a variant that is gone",
+    },
+    {
+      history: one("network-error", { reset: true, status: 404 }),
+      name: "Reset all on a handler that gives no response of its own",
+    },
+    {
+      history: one("json", { json: "{bad", requests: 2, reset: true }),
+      name: "Reset all after a JSON override that does not parse, asked twice",
+    },
+  ],
+  fixedSeeds: [20_261_213],
+  runs: 60,
+  states: [RESET_OVERRIDES, RESET_ERROR, RESET_DELAY, RESET_OFF, RESET_SECOND, RESET_NOTHING],
+};
+
 /** Rewrites one field of an observed answer, or returns undefined when it is absent. */
 const rewrite = (
   trace: readonly Observation[],
@@ -1838,6 +2012,50 @@ oracleProperty<History, Expectation[]>({
       "What registering a mock gives the editor is not judged, only what a request gives it. The limit is driven at exactly 5 MB and at one byte more. A HEAD request is driven with a handler that has no body. Nothing is owed for a generator resolver that plain MSW of the installed version does not run.",
     statement:
       "For every handler, configuration and request of a switched-on mock, once the client has read the answer the editor holds the JSON value of the body the handler answered with, printed with two-space indentation, when that body is described as JSON, parses as JSON and is at most 5 MB long, whether or not an override kept the body from the client; the request gives the editor nothing when the body is anything else, when the client cancelled its read, when the handler gave no response of its own, or when an error override is set; and a stream that an override keeps from the client is cancelled once more than 5 MB of it has been read.",
+  },
+  model,
+  owns: ["src/msw/create-handler.ts"],
+  reached,
+});
+
+oracleProperty<History, Expectation[]>({
+  calibrations: [
+    {
+      corrupt: (trace) => rewrite(trace, "dev:0", (answer) => ({ ...answer, status: 404 })),
+      history: { constructed: "Reset all after a status, header and JSON override" },
+      law: RESET,
+      name: "a status override that outlives Reset all",
+    },
+    {
+      corrupt: (trace) => rewrite(trace, "dev:0", () => ({ outcome: "response", status: 500 })),
+      history: { constructed: "Reset all after a 500 error override" },
+      law: RESET,
+      name: "an error override that outlives Reset all",
+    },
+    {
+      corrupt: (trace) => replaceAt(trace, "reset:marks", [`${DELAY_MS} ms`]),
+      history: { constructed: "Reset all after a delay" },
+      law: RESET,
+      name: "a delay that outlives Reset all",
+    },
+    {
+      corrupt: (trace) => replaceAt(trace, "dev:unselected-calls", 1),
+      history: { constructed: "Reset all on the second of two variants" },
+      law: RESET,
+      name: "a Reset all that changes which variant answers",
+    },
+  ],
+  check: checkReset,
+  driver,
+  histories: resetHistories,
+  id: "response-reset-all-puts-a-mock-back",
+  law: {
+    authority:
+      'README, Features: "The list marks each mock you have changed (status, delay, body, headers, forced error), and **Reset all** puts a mock back". Project decision, 2026-12-13: Reset all is held as a law of its own.',
+    limits:
+      "Reset all is the store's `resetOverrides` action; the button, and the event it sends to adapters, are not driven. The delay is one fixed length, and how long an answer takes is not judged: a delay left behind is seen as its mark. Handlers and overrides come from the same fixed lists as the other laws. A handler registered with `once` takes its first request only.",
+    statement:
+      "For every handler, every mix of a status, header, JSON and error override and a delay, and every sequence of requests: once Reset all is pressed, a switched-on mock answers each request as plain MSW answers it with the handler of the selected variant, a switched-off mock still leaves each request to the network, no other variant is asked, and the panel's list shows no mark on the mock.",
   },
   model,
   owns: ["src/msw/create-handler.ts"],
