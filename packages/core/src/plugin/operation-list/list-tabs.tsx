@@ -78,7 +78,7 @@ const Tab = ({
           background: isHighlighted ? theme.colors.warningBg : theme.colors.border,
           borderRadius: theme.radius.pill,
           color: isHighlighted ? theme.colors.warning : theme.colors.textLabel,
-          fontSize: theme.fontSize.xs,
+          fontSize: theme.fontSize.md,
           fontVariantNumeric: "tabular-nums",
           fontWeight: 600,
           lineHeight: "15px",

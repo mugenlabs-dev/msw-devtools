@@ -17,21 +17,21 @@ test.describe("Mock Toggling", () => {
     await openDevToolsPanel(page);
   });
 
-  test("All On enables all mocks", async ({ page }) => {
-    await page.locator("button").filter({ hasText: "All Off" }).click();
-    await expect(page.locator(`text=0/${TOTAL_OPERATIONS} active`).first()).toBeVisible({
+  test("All on enables all mocks", async ({ page }) => {
+    await page.locator("button").filter({ hasText: "All off" }).click();
+    await expect(page.locator(`text=0/${TOTAL_OPERATIONS} on`).first()).toBeVisible({
       timeout: 5000,
     });
 
-    await page.locator("button").filter({ hasText: "All On" }).click();
+    await page.locator("button").filter({ hasText: "All on" }).click();
     await expect(
-      page.locator(`text=${TOTAL_OPERATIONS}/${TOTAL_OPERATIONS} active`).first()
+      page.locator(`text=${TOTAL_OPERATIONS}/${TOTAL_OPERATIONS} on`).first()
     ).toBeVisible({ timeout: 5000 });
   });
 
-  test("All Off disables all mocks", async ({ page }) => {
-    await page.locator("button").filter({ hasText: "All Off" }).click();
-    await expect(page.locator(`text=0/${TOTAL_OPERATIONS} active`).first()).toBeVisible({
+  test("All off disables all mocks", async ({ page }) => {
+    await page.locator("button").filter({ hasText: "All off" }).click();
+    await expect(page.locator(`text=0/${TOTAL_OPERATIONS} on`).first()).toBeVisible({
       timeout: 5000,
     });
   });
@@ -48,14 +48,14 @@ test.describe("Mock Toggling", () => {
     await rowToggle.click();
     await expect(rowToggle).toHaveAttribute("aria-pressed", "false");
     await expect(
-      page.locator(`text=${TOTAL_OPERATIONS - 1}/${TOTAL_OPERATIONS} active`).first()
+      page.locator(`text=${TOTAL_OPERATIONS - 1}/${TOTAL_OPERATIONS} on`).first()
     ).toBeVisible({ timeout: 5000 });
 
     // Re-enable
     await rowToggle.click();
     await expect(rowToggle).toHaveAttribute("aria-pressed", "true");
     await expect(
-      page.locator(`text=${TOTAL_OPERATIONS}/${TOTAL_OPERATIONS} active`).first()
+      page.locator(`text=${TOTAL_OPERATIONS}/${TOTAL_OPERATIONS} on`).first()
     ).toBeVisible({ timeout: 5000 });
   });
 });

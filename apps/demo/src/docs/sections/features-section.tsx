@@ -137,7 +137,7 @@ const FEATURES: {
   {
     demo: FilterSortDemo,
     description:
-      'As your mock list grows, use built-in filtering and sorting to quickly find handlers by name, HTTP method, or status. Filter by "live" to see only the operations active on the current page.',
+      'As your mock list grows, type part of a name to find a mock, or filter the list by type or state. Filter by "live" to see only the operations active on the current page, or by "edited" to see only the mocks you have changed in the panel.',
     icon: (rowRef) => <AnimatedFeatureIcon icon={SlidersHorizontalIcon} rowRef={rowRef} />,
     title: "Filter & Sort",
   },

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { startWorker } from "#/msw/worker-manager";
-
+import { ChevronDown } from "./icons";
 import { OperationDetail } from "./operation-detail";
 import { OperationList } from "./operation-list";
 import type { ListTab } from "./operation-list/types";
 import { ensurePluginStyles } from "./plugin-styles";
-import { theme } from "./theme";
+import { focusableInputStyle, theme } from "./theme";
 import { UnmockedDetail } from "./unmocked";
+import { useIsNarrow } from "./use-is-narrow";
 
 export const MswDevToolsPlugin = () => {
   const [selectedOperation, setSelectedOperation] = useState<string | null>(null);
@@ -22,7 +23,25 @@ export const MswDevToolsPlugin = () => {
 
   const clearSelectedOperation = useCallback(() => {
     setSelectedOperation(null);
+    setIsDetailOpen(false);
   }, []);
+
+  // In a narrow panel the list and the detail take turns.
+  const { isNarrow, ref } = useIsNarrow<HTMLDivElement>();
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const selectOperation = useCallback((operationName: string) => {
+    setSelectedOperation(operationName);
+    setIsDetailOpen(true);
+  }, []);
+  const selectUnmocked = useCallback((key: string) => {
+    setSelectedUnmocked(key);
+    setIsDetailOpen(true);
+  }, []);
+  const backToList = useCallback(() => {
+    setIsDetailOpen(false);
+  }, []);
+  const isListShown = !(isNarrow && isDetailOpen);
+  const isDetailShown = !isNarrow || isDetailOpen;
 
   useEffect(() => {
     ensurePluginStyles();
@@ -31,30 +50,65 @@ export const MswDevToolsPlugin = () => {
     });
   }, []);
 
+  const detail =
+    tab === "mocks" ? (
+      <OperationDetail onDeleted={clearSelectedOperation} operationName={selectedOperation} />
+    ) : (
+      <UnmockedDetail onMocked={showNewMock} requestKey={selectedUnmocked} />
+    );
+
   return (
     <div
+      ref={ref}
       style={{
         background: theme.colors.background,
         color: theme.colors.textPrimary,
         display: "flex",
+        flexDirection: isNarrow ? "column" : "row",
         fontFamily: theme.fontFamily.sans,
         height: "100%",
         overflow: "clip",
       }}
     >
-      <OperationList
-        onSelectOperation={setSelectedOperation}
-        onSelectUnmocked={setSelectedUnmocked}
-        onTabChange={setTab}
-        selectedOperation={selectedOperation}
-        selectedUnmocked={selectedUnmocked}
-        tab={tab}
-      />
-      {tab === "mocks" ? (
-        <OperationDetail onDeleted={clearSelectedOperation} operationName={selectedOperation} />
+      {isListShown ? (
+        <OperationList
+          isFullWidth={isNarrow}
+          onSelectOperation={selectOperation}
+          onSelectUnmocked={selectUnmocked}
+          onTabChange={setTab}
+          selectedOperation={selectedOperation}
+          selectedUnmocked={selectedUnmocked}
+          tab={tab}
+        />
       ) : (
-        <UnmockedDetail onMocked={showNewMock} requestKey={selectedUnmocked} />
+        <button
+          data-msw-dt-input=""
+          data-testid="back-to-list"
+          onClick={backToList}
+          style={{
+            alignItems: "center",
+            background: theme.colors.surface,
+            border: "none",
+            borderBottom: `1px solid ${theme.colors.border}`,
+            color: theme.colors.textPrimary,
+            cursor: "pointer",
+            display: "flex",
+            flexShrink: 0,
+            fontSize: theme.fontSize.md,
+            gap: theme.spacing.sm,
+            ...focusableInputStyle,
+            padding: `${theme.spacing.md} ${theme.spacing.xl}`,
+            textAlign: "left",
+          }}
+          type="button"
+        >
+          <span style={{ display: "inline-flex", transform: "rotate(90deg)" }}>
+            <ChevronDown color={theme.colors.textSecondary} size={12} />
+          </span>
+          {tab === "mocks" ? "Mocks" : "Unmocked"}
+        </button>
       )}
+      {isDetailShown ? detail : null}
     </div>
   );
 };

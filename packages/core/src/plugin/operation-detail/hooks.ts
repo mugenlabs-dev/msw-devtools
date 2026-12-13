@@ -97,6 +97,7 @@ export const useFieldHandlers = (operationName: string) => {
 export const useHeaderAndResetHandlers = (operationName: string) => {
   const setCustomHeaders = useMockStore((s) => s.setCustomHeaders);
   const setCustomJsonOverride = useMockStore((s) => s.setCustomJsonOverride);
+  const resetOverrides = useMockStore((s) => s.resetOverrides);
 
   const handleHeadersChange = useCallback(
     (headers: string | null) => {
@@ -116,7 +117,12 @@ export const useHeaderAndResetHandlers = (operationName: string) => {
     dispatchMockUpdate(operationName, "json-override");
   }, [operationName, setCustomJsonOverride]);
 
-  return { handleHeadersChange, handleHeadersReset, handleReset };
+  const handleResetAll = useCallback(() => {
+    resetOverrides(operationName);
+    dispatchMockUpdate(operationName, "reset");
+  }, [operationName, resetOverrides]);
+
+  return { handleHeadersChange, handleHeadersReset, handleReset, handleResetAll };
 };
 
 export const useDetailHandlers = (operationName: string) => {

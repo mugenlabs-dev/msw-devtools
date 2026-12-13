@@ -23,8 +23,8 @@ export const Default: Story = {
   play: async ({ canvas, userEvent, step }) => {
     await step("Verify initial render", async () => {
       await canvas.findByText("MSW Active");
-      await canvas.findByText("0/7 active");
-      await expect(canvas.getByRole("button", { name: "all" })).toBeInTheDocument();
+      await canvas.findByText("0/7 on");
+      await expect(canvas.getByRole("button", { name: "All" })).toBeInTheDocument();
       await expect(canvas.getByText("GET /api/users")).toBeInTheDocument();
       await expect(canvas.getByText("POST /api/users")).toBeInTheDocument();
       await expect(canvas.getByText("DELETE /api/users/:id")).toBeInTheDocument();
@@ -49,10 +49,12 @@ export const Default: Story = {
         .find((r) => r.getAttribute("aria-label") === "GET /api/users") as HTMLElement;
       await userEvent.click(row);
       const toggle = await canvas.findByRole("button", { name: "Toggle mock" });
-      await expect(toggle).toHaveTextContent("Passthrough");
+      await expect(toggle).toHaveAttribute("aria-pressed", "false");
+      await expect(canvas.getByTestId("mock-state")).toHaveTextContent("Off, real answer");
       await userEvent.click(toggle);
-      await expect(toggle).toHaveTextContent("Mocked");
-      await expect(canvas.getByText("1/7 active")).toBeInTheDocument();
+      await expect(toggle).toHaveAttribute("aria-pressed", "true");
+      await expect(canvas.getByTestId("mock-state")).toHaveTextContent("On");
+      await expect(canvas.getByText("1/7 on")).toBeInTheDocument();
     });
     await step("Select and set error override", async () => {
       const row = canvas
@@ -62,17 +64,17 @@ export const Default: Story = {
       await canvas.findByRole("button", { name: "Toggle mock" });
       await userEvent.click(canvas.getByRole("button", { name: "Set error override to 500" }));
       await waitFor(() => {
-        expect(canvas.getByText("Error override active: 500")).toBeInTheDocument();
+        expect(canvas.getByText(/Answering with error 500\./u)).toBeInTheDocument();
       });
     });
     await step("Enable all mocks", async () => {
-      await userEvent.click(canvas.getByText("All On"));
+      await userEvent.click(canvas.getByText("All on"));
       await waitFor(() => {
-        expect(canvas.getByText("7/7 active")).toBeInTheDocument();
+        expect(canvas.getByText("7/7 on")).toBeInTheDocument();
       });
     });
     await step("Filter REST operations", async () => {
-      await userEvent.click(canvas.getByRole("button", { name: "rest" }));
+      await userEvent.click(canvas.getByRole("button", { name: "REST" }));
       await waitFor(() => {
         expect(canvas.queryByText("GetUsers")).not.toBeInTheDocument();
       });
@@ -80,7 +82,7 @@ export const Default: Story = {
       await expect(canvas.getAllByText("GET /api/users").length).toBeGreaterThan(0);
     });
     await step("Filter GraphQL operations", async () => {
-      await userEvent.click(canvas.getByRole("button", { name: "graphql" }));
+      await userEvent.click(canvas.getByRole("button", { name: "GraphQL" }));
       await waitFor(() => {
         // Only GraphQL operation rows should remain in the list
         expect(canvas.getAllByTestId("operation-row")).toHaveLength(2);
@@ -89,7 +91,7 @@ export const Default: Story = {
       await expect(canvas.getAllByText("CreateUser").length).toBeGreaterThan(0);
     });
     await step("Toggle grouping off", async () => {
-      await userEvent.click(canvas.getByRole("button", { name: "all" }));
+      await userEvent.click(canvas.getByRole("button", { name: "All" }));
       await waitFor(() => {
         expect(canvas.getAllByTestId("operation-row")).toHaveLength(7);
       });
@@ -110,7 +112,7 @@ export const AllMocksEnabled: Story = {
   name: "All Mocks Enabled",
   play: async ({ canvas, step }) => {
     await step("Verify all mocks enabled", async () => {
-      await canvas.findByText("7/7 active");
+      await canvas.findByText("7/7 on");
     });
   },
 };
@@ -121,7 +123,7 @@ export const EmptyState: Story = {
   play: async ({ canvas, step }) => {
     await step("Verify empty state", async () => {
       await canvas.findByText("MSW Active");
-      await canvas.findByText("0/0 active");
+      await canvas.findByText("0/0 on");
       await expect(canvas.queryAllByTestId("operation-row")).toHaveLength(0);
     });
   },
@@ -146,9 +148,13 @@ export const MockAnUnmockedRequest: Story = {
         "true"
       );
       await expect(canvas.getByRole("tab", { name: "Unmocked 2" })).toBeInTheDocument();
-      await expect(canvas.getByRole("button", { name: "Toggle mock" })).toHaveTextContent("Mocked");
+      await expect(canvas.getByRole("button", { name: "Toggle mock" })).toHaveAttribute(
+        "aria-pressed",
+        "true"
+      );
+      await expect(canvas.getByTestId("mock-state")).toHaveTextContent("On");
       await expect(canvas.getByText("Created in the panel")).toBeInTheDocument();
-      await expect(canvas.getByText("1/8 active")).toBeInTheDocument();
+      await expect(canvas.getByText("1/8 on")).toBeInTheDocument();
     });
     await step("The new mock starts with the captured answer", async () => {
       await waitFor(() => {
@@ -167,6 +173,44 @@ export const MockAnUnmockedRequest: Story = {
       await userEvent.click(canvas.getByRole("button", { name: "GET /api/users" }));
       await canvas.findByRole("button", { name: "Toggle mock" });
       await expect(canvas.queryByRole("button", { name: "Delete mock" })).not.toBeInTheDocument();
+    });
+  },
+};
+
+export const NarrowPanel: Story = {
+  decorators: [
+    withMockSeed({ operations: buildOperations(allDescriptors, enabledConfig) }),
+    (Story) => (
+      <div style={{ height: "100%", width: "420px" }}>
+        <Story />
+      </div>
+    ),
+  ],
+  name: "Narrow Panel: List And Detail Take Turns",
+  play: async ({ canvas, userEvent, step }) => {
+    await step("The list is shown alone, as wide as the panel", async () => {
+      await canvas.findByText("7/7 on");
+      await waitFor(() =>
+        expect(canvas.getByText("MSW Active").parentElement?.getBoundingClientRect().width).toBe(
+          420
+        )
+      );
+      await expect(canvas.queryByText("Select an operation to configure")).not.toBeInTheDocument();
+    });
+    await step("Choosing a mock shows its detail in place of the list", async () => {
+      const row = canvas
+        .getAllByTestId("operation-row")
+        .find((r) => r.textContent?.includes("GET /api/products")) as HTMLElement;
+      await userEvent.click(within(row).getByRole("button", { name: "GET /api/products" }));
+      await canvas.findByRole("button", { name: "Toggle mock" });
+      await expect(canvas.queryByText("MSW Active")).not.toBeInTheDocument();
+      const toggle = canvas.getByRole("button", { name: "Toggle mock" }).getBoundingClientRect();
+      await expect(toggle.right).toBeLessThanOrEqual(420);
+    });
+    await step("The back button returns to the list", async () => {
+      await userEvent.click(canvas.getByTestId("back-to-list"));
+      await canvas.findByText("MSW Active");
+      await expect(canvas.queryByRole("button", { name: "Toggle mock" })).not.toBeInTheDocument();
     });
   },
 };

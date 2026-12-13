@@ -197,6 +197,51 @@ describe("mockStore - workerStatus", () => {
     useMockStore.getState().setWorkerStatus("error");
     expect(useMockStore.getState().workerStatus).toBe("error");
   });
+
+  it("keeps why the worker did not start, and only with the error status", () => {
+    resetStore();
+    expect(useMockStore.getState().workerError).toBeNull();
+
+    useMockStore.getState().setWorkerStatus("error", "script not found");
+    expect(useMockStore.getState().workerError).toBe("script not found");
+
+    useMockStore.getState().setWorkerStatus("error");
+    expect(useMockStore.getState().workerError).toBeNull();
+
+    useMockStore.getState().setWorkerStatus("error", "script not found");
+    useMockStore.getState().setWorkerStatus("starting");
+    expect(useMockStore.getState().workerError).toBeNull();
+
+    // A reason given with another status is not kept.
+    useMockStore.getState().setWorkerStatus("active", "stale");
+    expect(useMockStore.getState().workerError).toBeNull();
+  });
+});
+
+describe("mockStore - resetOverrides", () => {
+  it("puts back the delay, status, headers, body and error, and keeps the rest", () => {
+    resetStore();
+    const store = useMockStore.getState();
+    store.setEnabled("GetUser", true);
+    store.setActiveVariant("GetUser", "empty");
+    store.setDelay("GetUser", 1500);
+    store.setStatusCode("GetUser", 503);
+    store.setCustomHeaders("GetUser", '{"x-test":"1"}');
+    store.setCustomJsonOverride("GetUser", '{"id":1}', "empty");
+    store.setErrorOverride("GetUser", 404);
+    store.setDelay("Other", 200);
+
+    useMockStore.getState().resetOverrides("GetUser");
+
+    expect(useMockStore.getState().operations.GetUser).toStrictEqual({
+      ...defaultConfig,
+      activeVariantId: "empty",
+      customJsonOverrideVariantId: undefined,
+      enabled: true,
+    });
+    // Another mock is left alone.
+    expect(useMockStore.getState().operations.Other?.delay).toBe(200);
+  });
 });
 
 describe("mockStore - seenOperations", () => {

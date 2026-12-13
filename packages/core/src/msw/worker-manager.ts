@@ -107,7 +107,12 @@ export const startWorker = (options?: WorkerOptions): Promise<SetupWorker> => {
       activateWorker();
       return instance;
     } catch (caughtError: unknown) {
-      useMockStore.getState().setWorkerStatus("error");
+      useMockStore
+        .getState()
+        .setWorkerStatus(
+          "error",
+          caughtError instanceof Error ? caughtError.message : String(caughtError)
+        );
       throw caughtError;
     } finally {
       starting = null;

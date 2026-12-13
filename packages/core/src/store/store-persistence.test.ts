@@ -34,6 +34,10 @@ describe("sanitizePersistedState", () => {
     expect(result).toStrictEqual(fallback);
   });
 
+  it("keeps a saved edited filter", () => {
+    expect(sanitize({ filter: "edited" }, fallback).filter).toBe("edited");
+  });
+
   it("keeps only string entries in collapsedGroups", () => {
     const result = sanitize({ collapsedGroups: ["Users", 1, null, "Auth"] }, fallback);
     expect(result.collapsedGroups).toStrictEqual(["Users", "Auth"]);

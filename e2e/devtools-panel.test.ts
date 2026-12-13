@@ -51,12 +51,12 @@ test.describe("DevTools Panel", () => {
 
   test("shows active/enabled count", async ({ page }) => {
     await expect(
-      page.getByText(new RegExp(`\\d+/${TOTAL_OPERATIONS} active`, "u")).first()
+      page.getByText(new RegExp(`\\d+/${TOTAL_OPERATIONS} on`, "u")).first()
     ).toBeVisible();
   });
 
-  test("has All On and All Off buttons", async ({ page }) => {
-    await expect(page.locator("button").filter({ hasText: "All On" })).toBeVisible();
-    await expect(page.locator("button").filter({ hasText: "All Off" })).toBeVisible();
+  test("has All on and All off buttons", async ({ page }) => {
+    await expect(page.locator("button").filter({ hasText: "All on" })).toBeVisible();
+    await expect(page.locator("button").filter({ hasText: "All off" })).toBeVisible();
   });
 });

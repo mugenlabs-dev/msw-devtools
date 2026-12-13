@@ -1,5 +1,5 @@
 import type { MockOperationDescriptor } from "#/registry/types";
-import type { FilterOption, SortOption, WorkerStatus } from "#/store/types";
+import type { FilterOption, OperationMockConfig, SortOption, WorkerStatus } from "#/store/types";
 
 export type { FilterOption, SortOption } from "#/store/types";
 
@@ -7,6 +7,8 @@ export type { FilterOption, SortOption } from "#/store/types";
 export type ListTab = "mocks" | "unmocked";
 
 export interface OperationListProps {
+  /** Set when the list is shown alone, in a narrow panel. */
+  isFullWidth?: boolean;
   onSelectOperation: (operationName: string) => void;
   /** Called with the key of a request in the unmocked list. */
   onSelectUnmocked: (key: string) => void;
@@ -29,6 +31,8 @@ export interface OperationRowProps {
   isErrorVariant: boolean | undefined;
   isSeen: boolean;
   isSelected: boolean;
+  /** What the panel has changed on the mock. */
+  marks: readonly OverrideMark[];
   /** Stable across renders, so memoised rows only re-render when their own data changes. */
   onSelect: (operationName: string) => void;
   /** Called with the operation and its new enabled state. */
@@ -36,42 +40,51 @@ export interface OperationRowProps {
   variantLabel: string | undefined;
 }
 
+/** Something the panel has changed on a mock, as a short label for its row. */
+export interface OverrideMark {
+  label: string;
+  /** Said in full: a label can be only a number. */
+  title: string;
+  tone: "changed" | "error";
+}
+
 export interface GroupedOperationListProps {
   descriptors: MockOperationDescriptor[];
   grouped: boolean;
   onSelectOperation: (operationName: string) => void;
-  operations: Record<
-    string,
-    { activeVariantId: string; enabled: boolean; errorOverride?: unknown }
-  >;
+  operations: Record<string, OperationMockConfig>;
   seenOperations: Set<string>;
   selectedOperation: string | null;
   setEnabled: (operationName: string, enabled: boolean) => void;
 }
 
 export interface WorkerStatusBarProps {
-  status: { bg: string; color: string; label: string };
-  workerStatus: WorkerStatus;
-}
-
-export interface ControlsBarProps {
   descriptorCount: number;
   enabledCount: number;
   onDisableAll: () => void;
   onEnableAll: () => void;
+  status: { bg: string; color: string; label: string };
+  /** Why the worker did not start. */
+  workerError: string | null;
+  workerStatus: WorkerStatus;
 }
 
 export interface FilterButtonProps {
   isActive: boolean;
+  label: string;
   onClick: () => void;
-  opt: string;
 }
 
 export interface FilterSortBarProps {
+  /** How many mocks the panel has changed. Shown on the Edited filter. */
+  editedCount: number;
   filter: FilterOption;
   isGrouped: boolean;
   onFilterChange: (opt: FilterOption) => void;
   onGroupToggle: () => void;
+  onSearchChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onSortChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
+  /** Text typed into "Find a mock". */
+  search: string;
   sort: SortOption;
 }

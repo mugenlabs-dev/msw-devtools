@@ -78,8 +78,8 @@ export const expectAllOffReturnsLive = async (
   await openDevToolsPanel(page);
   await expect(page.locator("h3", { hasText: "fixture-charizard" })).toHaveCount(1);
 
-  await page.getByRole("button", { name: "All Off" }).click();
-  await expect(page.getByText(`0/${TOTAL_OPERATIONS} active`).first()).toBeVisible();
+  await page.getByRole("button", { name: "All off" }).click();
+  await expect(page.getByText(`0/${TOTAL_OPERATIONS} on`).first()).toBeVisible();
   await expect(page.locator("h3", { hasText: "fixture-charizard" })).toHaveCount(0);
 
   // Every mock is off now, so any Charizard response from here on came from the network.
@@ -99,19 +99,19 @@ export const expectAllOffReturnsLive = async (
 export const LIVE_CHARIZARD_SPRITE =
   "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/6.png";
 
-/** Demo mock Charizard uses the shiny asset as `front_default` so All On is visible. */
+/** Demo mock Charizard uses the shiny asset as `front_default` so All on is visible. */
 export const MOCK_CHARIZARD_SPRITE =
   "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/6.png";
 
 /**
- * All On, refetch Charizard, All Off, refetch again.
+ * All on, refetch Charizard, All off, refetch again.
  * The rendered `img[data-sprite="default"]` src has to move from the mock shiny
  * file to PokeAPI's normal sprite. A network body that contains `abilities` can
  * pass while this src stays on the mock.
  *
  * Seed mocks before load so readiness does not wait on live GraphQL. Force the
  * Playwright live stand-in even when E2E_LIVE_POKEAPI=1: if the live GraphQL
- * host is down, a mocks-off cold load never reaches six cards, and All Off
+ * host is down, a mocks-off cold load never reaches six cards, and All off
  * would leave GraphQL cards empty. The assertion stays on the on-screen
  * sprite `src` (MOCK_CHARIZARD_SPRITE → LIVE_CHARIZARD_SPRITE).
  */
@@ -139,9 +139,9 @@ export const expectAllOffShowsLiveCharizardSprite = async (
     await waitForDemoReady(page);
     await openDevToolsPanel(page);
 
-    await page.getByRole("button", { name: "All On" }).click();
+    await page.getByRole("button", { name: "All on" }).click();
     await expect(
-      page.getByText(`${TOTAL_OPERATIONS}/${TOTAL_OPERATIONS} active`).first()
+      page.getByText(`${TOTAL_OPERATIONS}/${TOTAL_OPERATIONS} on`).first()
     ).toBeVisible();
 
     const card = page
@@ -153,8 +153,8 @@ export const expectAllOffShowsLiveCharizardSprite = async (
     await expect(sprite).toHaveAttribute("src", MOCK_CHARIZARD_SPRITE);
 
     const errorsBeforeOff = consoleErrors.length;
-    await page.getByRole("button", { name: "All Off" }).click();
-    await expect(page.getByText(`0/${TOTAL_OPERATIONS} active`).first()).toBeVisible();
+    await page.getByRole("button", { name: "All off" }).click();
+    await expect(page.getByText(`0/${TOTAL_OPERATIONS} on`).first()).toBeVisible();
 
     await card.getByRole("button", { name: "Refetch" }).click();
     await expect(sprite).toHaveAttribute("src", LIVE_CHARIZARD_SPRITE);
@@ -172,7 +172,7 @@ export const expectAllOffShowsLiveCharizardSprite = async (
     }
 
     const newErrors = consoleErrors.slice(errorsBeforeOff);
-    expect(newErrors, `console errors after All Off: ${newErrors.join(" | ")}`).toEqual([]);
+    expect(newErrors, `console errors after All off: ${newErrors.join(" | ")}`).toEqual([]);
   } finally {
     page.off("console", onConsole);
     page.off("pageerror", onPageError);

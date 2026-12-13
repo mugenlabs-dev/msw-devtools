@@ -5,6 +5,7 @@ import {
   allDescriptors,
   allUnmockedRequests,
   buildOperations,
+  delayedConfig,
   enabledConfig,
   unmockedBerry,
 } from "#/plugin/__stories__/fixtures";
@@ -39,8 +40,8 @@ export const Default: Story = {
   play: async ({ canvas, userEvent, step, args }) => {
     await step("Verify initial render", async () => {
       await canvas.findByText("MSW Active");
-      await canvas.findByText("0/7 active");
-      await expect(canvas.getByRole("button", { name: "all" })).toBeInTheDocument();
+      await canvas.findByText("0/7 on");
+      await expect(canvas.getByRole("button", { name: "All" })).toBeInTheDocument();
       await expect(canvas.getAllByTestId("operation-row")).toHaveLength(7);
     });
     await step("Select operation", async () => {
@@ -53,23 +54,23 @@ export const Default: Story = {
       await expect(toggle).toHaveAttribute("aria-pressed", "false");
       await userEvent.click(toggle);
       await expect(toggle).toHaveAttribute("aria-pressed", "true");
-      await expect(canvas.getByText("1/7 active")).toBeInTheDocument();
+      await expect(canvas.getByText("1/7 on")).toBeInTheDocument();
     });
     await step("Enable all mocks", async () => {
-      await userEvent.click(canvas.getByText("All On"));
+      await userEvent.click(canvas.getByText("All on"));
       await waitFor(() => {
-        expect(canvas.getByText("7/7 active")).toBeInTheDocument();
+        expect(canvas.getByText("7/7 on")).toBeInTheDocument();
       });
     });
     await step("Filter to REST", async () => {
-      await userEvent.click(canvas.getByRole("button", { name: "rest" }));
+      await userEvent.click(canvas.getByRole("button", { name: "REST" }));
       await waitFor(() => {
         expect(canvas.getAllByTestId("operation-row")).toHaveLength(5);
       });
       await expect(canvas.queryByText("GetUsers")).not.toBeInTheDocument();
     });
     await step("Filter to GraphQL", async () => {
-      await userEvent.click(canvas.getByRole("button", { name: "graphql" }));
+      await userEvent.click(canvas.getByRole("button", { name: "GraphQL" }));
       await waitFor(() => {
         expect(canvas.getAllByTestId("operation-row")).toHaveLength(2);
       });
@@ -84,8 +85,12 @@ export const Empty: Story = {
   play: async ({ canvas, step }) => {
     await step("Verify empty state", async () => {
       await canvas.findByText("MSW Active");
-      await canvas.findByText("0/0 active");
+      await canvas.findByText("0/0 on");
       await expect(canvas.queryAllByTestId("operation-row")).toHaveLength(0);
+      await expect(canvas.getByTestId("empty-list")).toHaveTextContent(
+        "No mocks are registered yet."
+      );
+      await expect(canvas.queryByRole("button", { name: "Show all" })).not.toBeInTheDocument();
     });
   },
 };
@@ -98,7 +103,7 @@ export const AllEnabled: Story = {
   ],
   play: async ({ canvas, step }) => {
     await step("Verify all enabled", async () => {
-      await canvas.findByText("7/7 active");
+      await canvas.findByText("7/7 on");
       const toggles = canvas.getAllByRole("button", { name: /Toggle .* mock/u });
       for (const toggle of toggles) {
         await expect(toggle).toHaveAttribute("aria-pressed", "true");
@@ -128,7 +133,7 @@ export const WithSelection: Story = {
   decorators: [withMockSeed()],
   play: async ({ canvas, step }) => {
     await step("Verify selection highlight", async () => {
-      await canvas.findByText("0/7 active");
+      await canvas.findByText("0/7 on");
       const selectButton = canvas.getByRole("button", { name: "GET /api/users" });
       await expect(selectButton).toHaveAttribute("aria-current", "true");
       const selectedRow = selectButton.closest("[data-testid='operation-row']") as HTMLElement;
@@ -174,7 +179,12 @@ export const UnmockedTab: Story = {
       );
       await expect(canvas.getAllByTestId("unmocked-row")).toHaveLength(3);
       await expect(canvas.queryByTestId("operation-row")).not.toBeInTheDocument();
-      await expect(canvas.queryByText("All On")).not.toBeInTheDocument();
+      // The mocks' own tools go with the mocks. The status bar, with All on and All off, stays.
+      await expect(
+        canvas.queryByRole("searchbox", { name: "Find a mock" })
+      ).not.toBeInTheDocument();
+      await expect(canvas.queryByRole("button", { name: "Edited" })).not.toBeInTheDocument();
+      await expect(canvas.getByRole("button", { name: "All on" })).toBeInTheDocument();
       await expect(canvas.getByRole("tabpanel", { name: "Unmocked 3" })).toBeInTheDocument();
     });
     await step("Marks the selected request", async () => {
@@ -196,6 +206,43 @@ export const UnmockedTab: Story = {
       });
       await expect(canvas.getByRole("tab", { name: "Unmocked 0" })).toBeInTheDocument();
       await expect(canvas.getByText("0 requests with no mock")).toBeInTheDocument();
+    });
+  },
+};
+
+export const FindAndFilter: Story = {
+  decorators: [
+    withMockSeed({
+      operations: {
+        ...buildOperations(allDescriptors, enabledConfig),
+        "GET /api/orders": { ...delayedConfig },
+      },
+    }),
+  ],
+  name: "Find A Mock, Edited Filter, No Match",
+  play: async ({ canvas, userEvent, step }) => {
+    const search = await canvas.findByRole("searchbox", { name: "Find a mock" });
+    await step("Typing keeps the mocks whose name or path has the text", async () => {
+      await userEvent.type(search, "PRODUCT");
+      await waitFor(() => expect(canvas.getAllByTestId("operation-row")).toHaveLength(1));
+      await expect(canvas.getByText("GET /api/products")).toBeInTheDocument();
+    });
+    await step("Text that matches nothing says so, and Show all brings the list back", async () => {
+      await userEvent.type(search, "zzz");
+      await expect(await canvas.findByTestId("empty-list")).toHaveTextContent("No mock matches.");
+      await userEvent.click(canvas.getByRole("button", { name: "Show all" }));
+      await waitFor(() =>
+        expect(canvas.getAllByTestId("operation-row")).toHaveLength(allDescriptors.length)
+      );
+      await expect(search).toHaveValue("");
+    });
+    await step("The Edited filter lists the one mock changed in the panel", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Edited 1" }));
+      await waitFor(() => expect(canvas.getAllByTestId("operation-row")).toHaveLength(1));
+      await expect(canvas.getByText("GET /api/orders")).toBeInTheDocument();
+      await expect(canvas.getByTestId("override-mark")).toHaveTextContent(
+        `${delayedConfig.delay} ms`
+      );
     });
   },
 };

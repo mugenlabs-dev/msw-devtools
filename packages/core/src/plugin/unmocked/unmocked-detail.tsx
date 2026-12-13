@@ -81,7 +81,7 @@ const UnmockedDetailInner = ({
               background: badge.bg,
               borderRadius: theme.radius.md,
               color: badge.color,
-              fontSize: theme.fontSize.sm,
+              fontSize: theme.fontSize.md,
               fontWeight: 600,
               marginLeft: theme.spacing.lg,
               padding: `${theme.spacing.xs} ${theme.spacing.md}`,

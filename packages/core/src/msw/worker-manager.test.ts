@@ -191,6 +191,23 @@ describe("worker-manager - startWorker", () => {
     );
   });
 
+  it("keeps why the worker did not start, and forgets it on the next start", async () => {
+    startMock.mockRejectedValueOnce(new Error("script not found"));
+    await expect(startWorkerFn()).rejects.toThrow("script not found");
+    expect(store.getState().workerStatus).toBe("error");
+    expect(store.getState().workerError).toBe("script not found");
+
+    await startWorkerFn();
+    expect(store.getState().workerStatus).toBe("active");
+    expect(store.getState().workerError).toBeNull();
+  });
+
+  it("keeps a reason that was thrown as plain text", async () => {
+    startMock.mockRejectedValueOnce("blocked by the browser");
+    await expect(startWorkerFn()).rejects.toBe("blocked by the browser");
+    expect(store.getState().workerError).toBe("blocked by the browser");
+  });
+
   it("stops the worker, tears down tracking and allows a fresh start", async () => {
     stopMock.mockResolvedValue(undefined);
     await startWorkerFn();

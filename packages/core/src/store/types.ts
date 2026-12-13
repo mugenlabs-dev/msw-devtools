@@ -1,4 +1,5 @@
-export type FilterOption = "all" | "live" | "enabled" | "rest" | "graphql";
+/** `edited` lists the mocks with a delay, a status, headers, a body or an error set in the panel. */
+export type FilterOption = "all" | "live" | "enabled" | "edited" | "rest" | "graphql";
 export type SortOption = "default" | "a-z" | "z-a";
 
 /** Error override: a common HTTP error status or a network failure. */
@@ -89,6 +90,8 @@ export interface MockStoreState {
   /** Forgets a panel-made mock and the response captured for it. */
   removePanelMock: (operationName: string) => void;
   removeUnmockedRequest: (key: string) => void;
+  /** Puts back the delay, status, headers, body and error of a mock. Its variant and on/off state stay. */
+  resetOverrides: (operationName: string) => void;
   seenOperations: Set<string>;
   setActiveVariant: (operationName: string, variantId: string) => void;
   setCapturedResponse: (operationName: string, json: string) => void;
@@ -104,11 +107,14 @@ export interface MockStoreState {
   setStatusCode: (operationName: string, statusCode: number | null) => void;
   /** Records the real answer to a listed request. Does nothing for a request that is not listed. */
   setUnmockedResponse: (key: string, status: number | null, responseJson: string | null) => void;
-  setWorkerStatus: (status: WorkerStatus) => void;
+  /** `error` is why the worker did not start. It is kept only with the `error` status. */
+  setWorkerStatus: (status: WorkerStatus, error?: string) => void;
   sort: SortOption;
   syncWithRegistry: (operationNames: string[]) => void;
   toggleGroupCollapsed: (group: string) => void;
   /** Requests no handler took, oldest first, keyed by {@link UnmockedRequest.key}. Not persisted. */
   unmockedRequests: Map<string, UnmockedRequest>;
+  /** Why the worker did not start, while {@link MockStoreState.workerStatus} is `error`. */
+  workerError: string | null;
   workerStatus: WorkerStatus;
 }

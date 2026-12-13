@@ -17,7 +17,6 @@ export const StatusCodeInput = ({
 
   return (
     <>
-      <span style={{ color: theme.colors.border, margin: `0 ${theme.spacing.sm}` }}>|</span>
       <label
         htmlFor={`status-${operationName}`}
         style={{
@@ -44,7 +43,7 @@ export const StatusCodeInput = ({
           fontSize: theme.fontSize.base,
           ...focusableInputStyle,
           padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
-          width: "70px",
+          width: "64px",
         }}
         type="number"
         value={effectiveStatusCode}
@@ -59,10 +58,11 @@ export const StatusCodeInput = ({
             color: theme.colors.borderActive,
             cursor: "pointer",
             display: "inline-flex",
-            fontSize: theme.fontSize.sm,
+            fontSize: theme.fontSize.md,
             gap: theme.spacing.xs,
+            minHeight: "22px",
             opacity: resetHover.isHovered ? 0.7 : 1,
-            padding: 0,
+            padding: `0 ${theme.spacing.xs}`,
             transition: transition("opacity"),
           }}
           type="button"

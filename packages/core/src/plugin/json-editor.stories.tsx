@@ -51,8 +51,8 @@ export const Default: Story = {
       await expect(canvas.getByText("Response JSON")).toBeInTheDocument();
       const textarea = canvas.getByRole("textbox");
       await expect(textarea).toHaveValue('{"users": [{"id": 1, "name": "Alice"}]}');
-      await expect(canvas.queryByText("Reset to Default")).not.toBeInTheDocument();
-      await expect(canvas.queryByText("Response JSON (custom)")).not.toBeInTheDocument();
+      await expect(canvas.queryByText("Reset")).not.toBeInTheDocument();
+      await expect(canvas.queryByText("edited")).not.toBeInTheDocument();
       await expect(canvas.queryByText("Invalid JSON")).not.toBeInTheDocument();
     });
     await step("Type invalid JSON shows validation error", async () => {
@@ -88,13 +88,13 @@ export const WithCustomOverride: Story = {
   name: "Custom Override",
   play: async ({ canvas, userEvent, step, args }) => {
     await step("Verify custom override state", async () => {
-      await expect(canvas.getByText("Response JSON (custom)")).toBeInTheDocument();
-      await expect(canvas.getByText("Reset to Default")).toBeInTheDocument();
+      await expect(canvas.getByText("edited")).toBeInTheDocument();
+      await expect(canvas.getByText("Reset")).toBeInTheDocument();
       const textarea = canvas.getByRole("textbox");
       await expect(textarea).toHaveValue('{"custom": true}');
     });
     await step("Click reset triggers callback", async () => {
-      await userEvent.click(canvas.getByText("Reset to Default"));
+      await userEvent.click(canvas.getByText("Reset"));
       await expect(args.onReset).toHaveBeenCalledTimes(1);
     });
   },

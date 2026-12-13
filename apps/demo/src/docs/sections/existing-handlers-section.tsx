@@ -141,8 +141,8 @@ registerRestMocks({
 
     <TipBox>
       <strong className="text-text-primary">Tip:</strong> Error scenarios (401, 404, 429, 500,
-      Network Error) are handled by the Error Override UI in the devtools panel &mdash; no need to
-      create separate error variants.
+      network error) are handled by the error buttons next to the status in the devtools panel
+      &mdash; no need to create separate error variants.
     </TipBox>
   </section>
 );

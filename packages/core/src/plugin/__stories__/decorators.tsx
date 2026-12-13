@@ -58,6 +58,7 @@ export const withMockSeed = (options: MockSeedOptions = {}): Decorator => {
           seenOperations: new Set(),
           sort: "default",
           unmockedRequests: new Map(),
+          workerError: null,
           workerStatus: "idle",
         });
       };

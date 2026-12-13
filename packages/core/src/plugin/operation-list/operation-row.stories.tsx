@@ -17,6 +17,7 @@ const meta: Meta<typeof OperationRow> = {
     isErrorVariant: false,
     isSeen: false,
     isSelected: false,
+    marks: [],
     onSelect: fn(),
     onToggle: fn(),
     variantLabel: undefined,
@@ -45,6 +46,7 @@ export const Disabled: Story = {
         name: "Toggle GET /api/users mock",
       });
       await expect(toggle).toHaveAttribute("aria-pressed", "false");
+      await expect(canvas.queryByTestId("override-mark")).not.toBeInTheDocument();
     });
     await step("Click row triggers onSelect", async () => {
       await userEvent.click(canvas.getByRole("button", { name: restGetDescriptor.operationName }));
@@ -183,6 +185,34 @@ export const RestDelete: Story = {
       await expect(canvas.getByText("DELETE /api/users/:id")).toBeInTheDocument();
       await expect(canvas.getByText("rest")).toBeInTheDocument();
       await expect(canvas.getByText("DELETE")).toBeInTheDocument();
+    });
+  },
+};
+
+export const Edited: Story = {
+  args: {
+    isEnabled: true,
+    isErrorVariant: true,
+    marks: [
+      { label: "404", title: "Answers with error 404", tone: "error" },
+      { label: "1500 ms", title: "Delayed 1500 ms", tone: "changed" },
+      { label: "body", title: "Body edited", tone: "changed" },
+    ],
+    variantLabel: "Default",
+  },
+  name: "Edited In The Panel",
+  play: async ({ canvas, step }) => {
+    await step("The row lists what was changed", async () => {
+      const marks = canvas.getAllByTestId("override-mark");
+      await expect(marks.map((mark) => mark.textContent)).toEqual(["404", "1500 ms", "body"]);
+      await expect(marks[0]).toHaveAttribute("title", "Answers with error 404");
+    });
+    await step("The switch stays inside the 280px row", async () => {
+      const row = canvas.getByTestId("operation-row").getBoundingClientRect();
+      const toggle = canvas
+        .getByRole("button", { name: "Toggle GET /api/users mock" })
+        .getBoundingClientRect();
+      await expect(toggle.right).toBeLessThanOrEqual(row.right);
     });
   },
 };

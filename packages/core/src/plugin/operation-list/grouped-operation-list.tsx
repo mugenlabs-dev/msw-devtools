@@ -9,7 +9,7 @@ import { resolveActiveVariant } from "#/registry/types";
 import { useMockStore } from "#/store/store";
 import { OperationRow } from "./operation-row";
 import type { GroupedOperationListProps } from "./types";
-import { buildGroups } from "./utils";
+import { buildGroups, getOverrideMarks } from "./utils";
 
 const GroupHeader = ({
   count,
@@ -60,7 +60,7 @@ const GroupHeader = ({
       <span
         style={{
           color: theme.colors.textSecondary,
-          fontSize: theme.fontSize.sm,
+          fontSize: theme.fontSize.md,
           fontWeight: 600,
           letterSpacing: "0.5px",
           textTransform: "uppercase",
@@ -71,7 +71,7 @@ const GroupHeader = ({
       <span
         style={{
           color: theme.colors.textDimmed,
-          fontSize: theme.fontSize.xs,
+          fontSize: theme.fontSize.md,
           fontVariantNumeric: "tabular-nums",
           marginLeft: "auto",
         }}
@@ -126,6 +126,7 @@ export const GroupedOperationList = ({
           isSeen={seenOperations.has(descriptor.operationName)}
           isSelected={selectedOperation === descriptor.operationName}
           key={descriptor.operationName}
+          marks={config ? getOverrideMarks(config, variant) : []}
           onSelect={onSelectOperation}
           onToggle={handleToggle}
           variantLabel={isEnabled && variant ? variant.label : undefined}

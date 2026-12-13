@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 import { deletePanelMock, isPanelMock } from "#/msw/panel-mocks";
 import { MousePointerClick } from "#/plugin/icons";
 import { JsonEditor } from "#/plugin/json-editor";
+import { hasOverrides } from "#/plugin/operation-list/utils";
 import { focusableInputStyle, theme } from "#/plugin/theme";
 import { mockRegistry } from "#/registry/registry";
 import { jsonOverrideFor, resolveActiveVariant } from "#/registry/types";
@@ -14,6 +15,23 @@ import { StatusCodeInput } from "./status-code-input";
 import type { OperationDetailProps } from "./types";
 import { getDerivedState } from "./utils";
 import { VariantSelector } from "./variant-selector";
+
+/** The status, headers and body while a forced error answers in their place. */
+const NOT_SERVED_OPACITY = 0.5;
+
+const controlGroupStyle = {
+  alignItems: "center",
+  display: "flex",
+  gap: theme.spacing.lg,
+} as const;
+
+const controlLabelStyle = {
+  color: theme.colors.textSecondary,
+  fontSize: theme.fontSize.md,
+  fontWeight: 600,
+  textTransform: "uppercase",
+  whiteSpace: "nowrap",
+} as const;
 
 const OperationDetailInner = ({
   onDeleted,
@@ -42,11 +60,32 @@ const OperationDetailInner = ({
     return "// Waiting for first request...";
   }, [hasJsonOverride, jsonOverride, capturedData]);
 
+  const headersPanelId = useId();
+  // Edited headers are open, so an edit is never out of view, until the button says otherwise.
+  const [headersChoice, setHeadersChoice] = useState<boolean | null>(null);
+  const isHeadersOpen = headersChoice ?? config?.customHeaders != null;
+  const toggleHeaders = useCallback(() => {
+    setHeadersChoice(!isHeadersOpen);
+  }, [isHeadersOpen]);
+
+  // Counts resets: the editors are made again after one, so a keystroke that
+  // was still waiting to be saved cannot bring the old text back.
+  const [resetCount, setResetCount] = useState(0);
+  const { handleErrorOverrideChange, handleResetAll } = handlers;
+  const resetAll = useCallback(() => {
+    handleResetAll();
+    setResetCount((count) => count + 1);
+  }, [handleResetAll]);
+  const turnErrorOff = useCallback(() => {
+    handleErrorOverrideChange(null);
+  }, [handleErrorOverrideChange]);
+
   if (descriptor == null || config == null) {
     return null;
   }
 
   const derived = getDerivedState(descriptor, config);
+  const notServedOpacity = derived.isErrorOverrideActive ? NOT_SERVED_OPACITY : 1;
 
   return (
     <div
@@ -55,6 +94,8 @@ const OperationDetailInner = ({
         flex: 1,
         flexDirection: "column",
         minHeight: 0,
+        // Without it a long address makes the pane wider than the panel.
+        minWidth: 0,
       }}
     >
       {/* Sticky header — stays fixed at top of detail pane */}
@@ -75,6 +116,7 @@ const OperationDetailInner = ({
                 }
               : undefined
           }
+          onResetAll={hasOverrides(config, activeVariant) ? resetAll : undefined}
           onToggle={handlers.handleToggle}
           operationName={operationName}
           typeBadge={derived.typeBadge}
@@ -87,69 +129,23 @@ const OperationDetailInner = ({
           display: "flex",
           flex: 1,
           flexDirection: "column",
-          gap: theme.spacing.xl,
+          gap: theme.spacing.lg,
           overflow: "auto",
           overscrollBehavior: "contain",
           padding: theme.spacing.xl,
         }}
       >
-        <VariantSelector
-          activeVariantId={activeVariant?.id ?? config.activeVariantId}
-          onVariantChange={handlers.handleVariantChange}
-          operationName={operationName}
-          variants={descriptor.variants}
-        />
-
-        {/* Error Override */}
-        <ErrorOverrideSelector
-          onChange={handlers.handleErrorOverrideChange}
-          operationName={operationName}
-          value={config.errorOverride}
-        />
-
-        {/* Delay and Status row */}
+        {/* What is answered, on one line that wraps: status or error, delay, variant, headers. */}
         <div
           style={{
             alignItems: "center",
+            columnGap: theme.spacing.xl,
             display: "flex",
             flexWrap: "wrap",
-            gap: theme.spacing.lg,
+            rowGap: theme.spacing.md,
           }}
         >
-          <label
-            htmlFor={`delay-${operationName}`}
-            style={{
-              color: theme.colors.textSecondary,
-              fontSize: theme.fontSize.md,
-              fontWeight: 600,
-              textTransform: "uppercase",
-              whiteSpace: "nowrap",
-            }}
-          >
-            Delay
-          </label>
-          <input
-            data-msw-dt-input=""
-            id={`delay-${operationName}`}
-            max={MAX_DELAY_MS}
-            min={0}
-            onChange={handlers.handleDelayChange}
-            step={100}
-            style={{
-              background: theme.colors.surface,
-              border: `1px solid ${theme.colors.borderInput}`,
-              borderRadius: theme.radius.lg,
-              color: theme.colors.textPrimary,
-              fontSize: theme.fontSize.base,
-              ...focusableInputStyle,
-              padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
-              width: "70px",
-            }}
-            type="number"
-            value={config.delay}
-          />
-          <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.md }}>ms</span>
-          {!derived.isErrorOverrideActive && (
+          <div style={{ ...controlGroupStyle, opacity: notServedOpacity }}>
             <StatusCodeInput
               config={config}
               effectiveStatusCode={derived.effectiveStatusCode}
@@ -157,49 +153,146 @@ const OperationDetailInner = ({
               onStatusCodeReset={handlers.handleStatusCodeReset}
               operationName={operationName}
             />
-          )}
+          </div>
+
+          <ErrorOverrideSelector
+            onChange={handlers.handleErrorOverrideChange}
+            operationName={operationName}
+            value={config.errorOverride}
+          />
+
+          <div style={controlGroupStyle}>
+            <label htmlFor={`delay-${operationName}`} style={controlLabelStyle}>
+              Delay
+            </label>
+            <input
+              data-msw-dt-input=""
+              id={`delay-${operationName}`}
+              max={MAX_DELAY_MS}
+              min={0}
+              onChange={handlers.handleDelayChange}
+              step={100}
+              style={{
+                background: theme.colors.surface,
+                border: `1px solid ${config.delay > 0 ? theme.colors.borderActive : theme.colors.borderInput}`,
+                borderRadius: theme.radius.lg,
+                color: theme.colors.textPrimary,
+                fontSize: theme.fontSize.base,
+                ...focusableInputStyle,
+                padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
+                width: "64px",
+              }}
+              type="number"
+              value={config.delay}
+            />
+            <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.md }}>ms</span>
+          </div>
+
+          {/* With one variant there is nothing to choose. */}
+          {descriptor.variants.length > 1 ? (
+            <VariantSelector
+              activeVariantId={activeVariant?.id ?? config.activeVariantId}
+              onVariantChange={handlers.handleVariantChange}
+              operationName={operationName}
+              variants={descriptor.variants}
+            />
+          ) : null}
+
+          <button
+            aria-controls={headersPanelId}
+            aria-expanded={isHeadersOpen}
+            data-msw-dt-input=""
+            onClick={toggleHeaders}
+            style={{
+              background: isHeadersOpen ? theme.colors.accentBg : "transparent",
+              border: `1px solid ${derived.hasHeadersOverride ? theme.colors.borderActive : theme.colors.borderInput}`,
+              borderRadius: theme.radius.md,
+              color: isHeadersOpen ? theme.colors.accentLight : theme.colors.textSecondary,
+              cursor: "pointer",
+              fontSize: theme.fontSize.md,
+              ...focusableInputStyle,
+              padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
+            }}
+            type="button"
+          >
+            {derived.hasHeadersOverride ? "Headers (edited)" : "Headers"}
+          </button>
         </div>
 
-        {/* Headers editor */}
-        {!derived.isErrorOverrideActive && (
-          <HeadersEditor
-            effectiveHeaders={derived.effectiveHeaders}
-            hasHeadersOverride={derived.hasHeadersOverride}
-            onHeadersChange={handlers.handleHeadersChange}
-            onHeadersReset={handlers.handleHeadersReset}
-            operationName={operationName}
-          />
-        )}
+        {/* A forced error answers alone. The editors stay, so nothing typed in them is lost from view. */}
+        {derived.isErrorOverrideActive ? (
+          <div
+            data-testid="error-override-notice"
+            role="status"
+            style={{
+              alignItems: "center",
+              border: `1px solid ${theme.colors.error}`,
+              borderRadius: theme.radius.lg,
+              color: theme.colors.error,
+              display: "flex",
+              fontSize: theme.fontSize.md,
+              gap: theme.spacing.lg,
+              padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
+            }}
+          >
+            <span style={{ flex: 1 }}>
+              {config.errorOverride === "networkError"
+                ? "Answering with a network error."
+                : `Answering with error ${config.errorOverride}.`}{" "}
+              The status, headers and body below are not served.
+            </span>
+            <button
+              data-msw-dt-input=""
+              onClick={turnErrorOff}
+              style={{
+                background: "transparent",
+                border: `1px solid ${theme.colors.error}`,
+                borderRadius: theme.radius.md,
+                color: theme.colors.error,
+                cursor: "pointer",
+                flexShrink: 0,
+                fontSize: theme.fontSize.md,
+                ...focusableInputStyle,
+                padding: `${theme.spacing.xs} ${theme.spacing.lg}`,
+              }}
+              type="button"
+            >
+              Turn off
+            </button>
+          </div>
+        ) : null}
 
-        {/* JSON Editor */}
-        {!derived.isErrorOverrideActive && (
+        {isHeadersOpen ? (
+          <div id={headersPanelId} style={{ opacity: notServedOpacity }}>
+            <HeadersEditor
+              effectiveHeaders={derived.effectiveHeaders}
+              hasHeadersOverride={derived.hasHeadersOverride}
+              key={resetCount}
+              onHeadersChange={handlers.handleHeadersChange}
+              onHeadersReset={handlers.handleHeadersReset}
+              operationName={operationName}
+            />
+          </div>
+        ) : null}
+
+        <div
+          style={{
+            display: "flex",
+            flex: 1,
+            flexDirection: "column",
+            minHeight: 0,
+            opacity: notServedOpacity,
+          }}
+        >
           <JsonEditor
             hasOverride={hasJsonOverride}
+            key={resetCount}
             onChange={handlers.handleJsonChange}
             onReset={handlers.handleReset}
             schema={activeVariant?.schema}
             value={jsonValue}
           />
-        )}
-
-        {derived.isErrorOverrideActive ? (
-          <div
-            style={{
-              alignItems: "center",
-              border: `1px dashed ${theme.colors.error}`,
-              borderRadius: theme.radius.lg,
-              color: theme.colors.error,
-              display: "flex",
-              flex: 1,
-              fontSize: theme.fontSize.lg,
-              justifyContent: "center",
-            }}
-          >
-            {config.errorOverride === "networkError"
-              ? "Network error -- no response body"
-              : `Error override active: ${config.errorOverride}`}
-          </div>
-        ) : null}
+        </div>
       </div>
     </div>
   );

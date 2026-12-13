@@ -30,7 +30,14 @@ export const MAX_DELAY_MS = 60_000;
 const clampDelay = (delayMs: number): number =>
   Number.isFinite(delayMs) ? Math.min(Math.max(0, delayMs), MAX_DELAY_MS) : 0;
 
-const FILTER_OPTIONS: readonly FilterOption[] = ["all", "live", "enabled", "rest", "graphql"];
+const FILTER_OPTIONS: readonly FilterOption[] = [
+  "all",
+  "live",
+  "enabled",
+  "edited",
+  "rest",
+  "graphql",
+];
 const SORT_OPTIONS: readonly SortOption[] = ["default", "a-z", "z-a"];
 const ERROR_OVERRIDES: readonly ErrorOverride[] = [401, 404, 429, 500, "networkError", null];
 
@@ -319,6 +326,17 @@ export const useMockStore = create<MockStoreState>()(
           });
         },
 
+        resetOverrides: (operationName) => {
+          updateOperation(set, operationName, {
+            customHeaders: null,
+            customJsonOverride: null,
+            customJsonOverrideVariantId: undefined,
+            delay: 0,
+            errorOverride: null,
+            statusCode: null,
+          });
+        },
+
         seenOperations: new Set<string>(),
 
         setActiveVariant: (operationName, variantId) => {
@@ -391,8 +409,8 @@ export const useMockStore = create<MockStoreState>()(
           });
         },
 
-        setWorkerStatus: (workerStatus) => {
-          set({ workerStatus });
+        setWorkerStatus: (workerStatus, error) => {
+          set({ workerError: workerStatus === "error" ? (error ?? null) : null, workerStatus });
         },
 
         sort: "default" as SortOption,
@@ -428,6 +446,7 @@ export const useMockStore = create<MockStoreState>()(
 
         unmockedRequests: new Map(),
 
+        workerError: null,
         workerStatus: "idle",
       }),
       {

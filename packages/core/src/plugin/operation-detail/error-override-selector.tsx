@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { theme, transition } from "#/plugin/theme";
+import { focusableInputStyle, theme, transition } from "#/plugin/theme";
 import { useHover } from "#/plugin/use-hover";
 import type { ErrorOverride } from "#/store/types";
 
@@ -8,7 +8,7 @@ const ERROR_OPTIONS: { label: string; value: Exclude<ErrorOverride, null> }[] = 
   { label: "404", value: 404 },
   { label: "429", value: 429 },
   { label: "500", value: 500 },
-  { label: "Network Error", value: "networkError" },
+  { label: "Network error", value: "networkError" },
 ];
 
 interface ErrorOverrideSelectorProps {
@@ -39,6 +39,7 @@ const ErrorOptionButton = ({
     <button
       aria-label={`Set error override to ${label}`}
       aria-pressed={isActive}
+      data-msw-dt-input=""
       onClick={onClick}
       style={{
         background: bg,
@@ -48,6 +49,7 @@ const ErrorOptionButton = ({
         cursor: "pointer",
         fontSize: theme.fontSize.md,
         fontWeight: isActive ? 600 : 400,
+        ...focusableInputStyle,
         padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
         transition: [
           transition("background"),
@@ -80,43 +82,39 @@ export const ErrorOverrideSelector = ({
     <fieldset
       aria-label={`Error override for ${operationName}`}
       style={{
+        alignItems: "center",
         border: "none",
         display: "flex",
-        flexDirection: "column",
+        flexWrap: "wrap",
         gap: theme.spacing.sm,
         margin: 0,
+        minWidth: 0,
         padding: 0,
       }}
     >
-      <legend
+      {/* Not a legend: a legend cannot sit on the same line as the buttons. */}
+      <span
+        aria-hidden="true"
         style={{
           color: theme.colors.textSecondary,
           fontSize: theme.fontSize.md,
           fontWeight: 600,
-          padding: 0,
+          marginRight: theme.spacing.xs,
           textTransform: "uppercase",
         }}
       >
-        Error Override
-      </legend>
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          gap: theme.spacing.sm,
-        }}
-      >
-        {ERROR_OPTIONS.map((opt) => (
-          <ErrorOptionButton
-            isActive={value === opt.value}
-            key={opt.label}
-            label={opt.label}
-            onClick={() => {
-              handleClick(opt.value);
-            }}
-          />
-        ))}
-      </div>
+        Error
+      </span>
+      {ERROR_OPTIONS.map((opt) => (
+        <ErrorOptionButton
+          isActive={value === opt.value}
+          key={opt.label}
+          label={opt.label}
+          onClick={() => {
+            handleClick(opt.value);
+          }}
+        />
+      ))}
     </fieldset>
   );
 };

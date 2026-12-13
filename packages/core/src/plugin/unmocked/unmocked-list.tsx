@@ -87,7 +87,7 @@ const UnmockedRowComponent = ({
             alignItems: "center",
             color: theme.colors.textMuted,
             display: "flex",
-            fontSize: theme.fontSize.sm,
+            fontSize: theme.fontSize.md,
             gap: theme.spacing.sm,
           }}
         >
@@ -115,7 +115,7 @@ const UnmockedRowComponent = ({
           color: theme.colors.textSecondary,
           flexShrink: 0,
           fontFamily: theme.fontFamily.mono,
-          fontSize: theme.fontSize.sm,
+          fontSize: theme.fontSize.md,
           fontVariantNumeric: "tabular-nums",
         }}
         title={`Seen ${request.count} ${request.count === 1 ? "time" : "times"}`}
@@ -158,7 +158,7 @@ export const UnmockedList = ({ onClear, onSelect, requests, selectedKey }: Unmoc
               borderRadius: theme.radius.md,
               color: theme.colors.textSecondary,
               cursor: "pointer",
-              fontSize: theme.fontSize.sm,
+              fontSize: theme.fontSize.md,
               padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
               transition: transition("background"),
             }}

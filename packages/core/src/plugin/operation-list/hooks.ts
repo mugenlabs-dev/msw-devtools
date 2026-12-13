@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { dispatchMockUpdate } from "#/adapter/event-bus";
 import { ALL_OPERATIONS } from "#/adapter/types";
 import { mockRegistry } from "#/registry/registry";
@@ -21,6 +21,7 @@ export const useListStoreSelectors = () => ({
   seenOperations: useMockStore((s) => s.seenOperations),
   setEnabled: useMockStore((s) => s.setEnabled),
   unmockedRequests: useMockStore((s) => s.unmockedRequests),
+  workerError: useMockStore((s) => s.workerError),
   workerStatus: useMockStore((s) => s.workerStatus),
 });
 
@@ -31,6 +32,8 @@ export const useOperationListState = () => {
   const setFilter = useMockStore((s) => s.setFilter);
   const setSort = useMockStore((s) => s.setSort);
   const setIsGrouped = useMockStore((s) => s.setIsGrouped);
+  // The typed text is not saved: a reload starts with the whole list.
+  const [search, setSearch] = useState("");
 
   const handleSortChange = useCallback(
     (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -49,7 +52,26 @@ export const useOperationListState = () => {
     [setFilter]
   );
 
-  return { filter, handleFilterChange, handleGroupToggle, handleSortChange, isGrouped, sort };
+  const handleSearchChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearch(e.target.value);
+  }, []);
+
+  const handleShowAll = useCallback(() => {
+    setFilter("all");
+    setSearch("");
+  }, [setFilter]);
+
+  return {
+    filter,
+    handleFilterChange,
+    handleGroupToggle,
+    handleSearchChange,
+    handleShowAll,
+    handleSortChange,
+    isGrouped,
+    search,
+    sort,
+  };
 };
 
 export const useBulkActions = () => {

@@ -6,6 +6,7 @@ import { findSchemaIssues } from "#/registry/response-schema";
 
 import { AlertCircle, RotateCcw } from "./icons";
 import { JsonHighlight } from "./json-highlight";
+import { Mark } from "./mark";
 import { focusableInputStyle, theme, transition } from "./theme";
 import { useHover } from "./use-hover";
 
@@ -213,21 +214,22 @@ export const JsonEditor = ({ value, onChange, onReset, hasOverride, schema }: Js
         style={{
           alignItems: "center",
           display: "flex",
-          justifyContent: "space-between",
+          gap: theme.spacing.md,
         }}
       >
         <label
           htmlFor={textareaId}
           style={{
-            color: theme.colors.textLabel,
+            color: theme.colors.textSecondary,
             fontSize: theme.fontSize.md,
             fontWeight: 600,
             textTransform: "uppercase",
           }}
         >
-          Response JSON {hasOverride ? "(custom)" : null}
+          Response JSON
         </label>
-        <div style={{ display: "flex", gap: theme.spacing.md }}>
+        {hasOverride ? <Mark label="edited" /> : null}
+        <div style={{ display: "flex", gap: theme.spacing.md, marginLeft: "auto" }}>
           {!isValid && (
             <span
               style={{
@@ -257,13 +259,14 @@ export const JsonEditor = ({ value, onChange, onReset, hasOverride, schema }: Js
                 display: "inline-flex",
                 fontSize: theme.fontSize.md,
                 gap: theme.spacing.xs,
-                padding: `${theme.spacing.xs} ${theme.spacing.lg}`,
+                minHeight: "22px",
+                padding: `0 ${theme.spacing.lg}`,
                 transition: transition("background"),
               }}
               type="button"
               {...resetHover.hoverProps}
             >
-              <RotateCcw size={12} /> Reset to Default
+              <RotateCcw size={12} /> Reset
             </button>
           ) : null}
         </div>

@@ -22,11 +22,11 @@ A [TanStack DevTools](https://tanstack.com/devtools) plugin for managing [MSW](h
 
 - **Toggle Mocks** -- Enable or disable individual mock handlers on the fly
 - **Switch Variants** -- Swap between response variants (success, error, empty, custom)
-- **Live Overrides** -- Edit JSON response bodies, status codes, headers, and delays in real time. The JSON editor colours keys, strings, numbers and literals. Header overrides are merged into the handler's own headers. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched. An override changes only what it names, and network errors and `passthrough()` answers are never overridden
+- **Live Overrides** -- Edit JSON response bodies, status codes, headers, and delays in real time. The JSON editor colours keys, strings, numbers and literals. The list marks each mock you have changed (status, delay, body, headers, forced error), and **Reset all** puts a mock back. Header overrides are merged into the handler's own headers. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched. An override changes only what it names, and network errors and `passthrough()` answers are never overridden
 - **LIVE Tracking** -- See which operations have been intercepted by MSW on the current page. The list resets when the page (pathname) changes, not on query-string or history-state updates. An operation is LIVE whether its mock is on or off, and what was requested since your last click or key press is kept across a page change, so a route loader's requests keep their badge
 - **Unmocked Requests** -- A second tab lists the requests your app makes that no mock takes, with the real answer each one got. One click turns a request into a mock that starts with that answer, so an endpoint can be mocked and its edge cases tried before anyone has written a handler for it
 - **Response Schemas** -- Pass a zod, valibot or arktype schema (anything that implements [Standard Schema](https://standardschema.dev)) when you register a mock, and the JSON editor lists where an edited body no longer matches it
-- **Filter & Sort** -- Filter by type (REST/GraphQL), status (enabled/live), and sort alphabetically
+- **Find, Filter & Sort** -- Find a mock by its name or path, filter by type (REST/GraphQL) or state (on, live, edited in the panel), and sort alphabetically
 - **Auto Refetch** -- Adapters for TanStack Query, SWR, URQL, Apollo Client, and RTK Query trigger automatic refetches when mock config changes (Axios has no cache to invalidate -- use `useMockRefetch` instead)
 - **Persisted State** -- All settings (enabled mocks, variants, overrides, filters) and the mocks created in the panel persist across page refreshes, including for mocks registered later by lazily loaded routes, and stay in sync across open tabs
 
@@ -448,7 +448,7 @@ The API is the same on MSW 2 and MSW 3. Only your MSW imports differ: on MSW 3, 
 | `UnmockedRequest` | An entry of the unmocked list in the store -- `{ key, method, url, graphql, count, status, responseJson }` |
 | `PanelMock` | A mock created in the panel, as saved in the store -- `{ method, url, graphql, status, body }` |
 | `MswDevToolAdapter` | Interface for creating custom adapters |
-| `MockChangeType` | `"toggle" \| "variant" \| "json-override" \| "status-override" \| "headers-override" \| "delay-override" \| "error-override" \| "enable-all" \| "disable-all"` |
+| `MockChangeType` | `"toggle" \| "variant" \| "json-override" \| "status-override" \| "headers-override" \| "delay-override" \| "error-override" \| "reset" \| "enable-all" \| "disable-all"` |
 | `ALL_OPERATIONS` | Sentinel `operationName` (`"*"`) carried by bulk `enable-all` / `disable-all` events. Use `affectsOperation(event, name)` in custom adapters to match it. |
 | `WorkerOptions` | Configuration for `startWorker()` |
 | `MswDevToolsPluginOptions` | Configuration for `createMswDevToolsPlugin()` |

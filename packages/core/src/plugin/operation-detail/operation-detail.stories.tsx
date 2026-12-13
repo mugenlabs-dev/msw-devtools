@@ -4,11 +4,14 @@ import { withMockSeed } from "#/plugin/__stories__/decorators";
 import {
   allDescriptors,
   buildOperations,
+  customHeadersConfig,
   customJsonConfig,
+  delayedConfig,
   enabledConfig,
   errorOverrideConfig,
 } from "#/plugin/__stories__/fixtures";
 import { theme } from "#/plugin/theme";
+import { useMockStore } from "#/store/store";
 import { OperationDetail } from "./operation-detail";
 
 const meta: Meta<typeof OperationDetail> = {
@@ -57,9 +60,9 @@ export const RestEndpoint: Story = {
     await step("Verify REST endpoint detail", async () => {
       const toggle = await canvas.findByRole("button", { name: "Toggle mock" });
       await expect(toggle).toHaveAttribute("aria-pressed", "true");
-      await expect(toggle).toHaveTextContent("Mocked");
+      await expect(canvas.getByTestId("mock-state")).toHaveTextContent("On");
       await expect(canvas.getByText("Variant")).toBeInTheDocument();
-      await expect(canvas.getByText("Error Override")).toBeInTheDocument();
+      await expect(canvas.getByText("Error")).toBeInTheDocument();
       await expect(canvas.getByText("Delay")).toBeInTheDocument();
       await expect(canvas.getByText("Status")).toBeInTheDocument();
       await expect(canvas.getByText("Headers")).toBeInTheDocument();
@@ -67,18 +70,21 @@ export const RestEndpoint: Story = {
     });
     await step("Toggle operation off", async () => {
       const toggle = canvas.getByRole("button", { name: "Toggle mock" });
-      await expect(toggle).toHaveTextContent("Mocked");
+      await expect(toggle).toHaveAttribute("aria-pressed", "true");
+      await expect(canvas.getByTestId("mock-state")).toHaveTextContent("On");
       await userEvent.click(toggle);
-      await expect(toggle).toHaveTextContent("Passthrough");
+      await expect(toggle).toHaveAttribute("aria-pressed", "false");
+      await expect(canvas.getByTestId("mock-state")).toHaveTextContent("Off, real answer");
     });
     await step("Select error override", async () => {
       const errorBtn = canvas.getByRole("button", { name: "Set error override to 404" });
       await userEvent.click(errorBtn);
       await waitFor(() => {
-        expect(canvas.getByText("Error override active: 404")).toBeInTheDocument();
+        expect(canvas.getByText(/Answering with error 404\./u)).toBeInTheDocument();
       });
-      await expect(canvas.queryByText("Headers")).not.toBeInTheDocument();
-      await expect(canvas.queryByText("Response JSON")).not.toBeInTheDocument();
+      // The editors stay: the notice says they are not served.
+      await expect(canvas.getByLabelText("Status")).toBeVisible();
+      await expect(canvas.getByLabelText("Response JSON")).toBeVisible();
     });
     await step("Change variant", async () => {
       const select = await canvas.findByRole("combobox", { name: "Variant" });
@@ -100,13 +106,23 @@ export const WithErrorOverride: Story = {
     }),
   ],
   name: "Error Override Active",
-  play: async ({ canvas, step }) => {
+  play: async ({ canvas, userEvent, step }) => {
     await step("Verify error override state", async () => {
       await canvas.findByRole("button", { name: "Toggle mock" });
-      await expect(canvas.getByText("Error override active: 500")).toBeInTheDocument();
-      await expect(canvas.queryByText("Headers")).not.toBeInTheDocument();
-      await expect(canvas.queryByText("Response JSON")).not.toBeInTheDocument();
-      await expect(canvas.queryByText("Status")).not.toBeInTheDocument();
+      await expect(canvas.getByTestId("error-override-notice")).toHaveTextContent(
+        "Answering with error 500. The status, headers and body below are not served."
+      );
+    });
+    await step("The editors stay in view while the error answers", async () => {
+      await expect(canvas.getByLabelText("Status")).toBeVisible();
+      await expect(canvas.getByLabelText("Response JSON")).toBeVisible();
+    });
+    await step("Turn off puts the mock's own answer back", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Turn off" }));
+      await waitFor(() =>
+        expect(canvas.queryByTestId("error-override-notice")).not.toBeInTheDocument()
+      );
+      await expect(useMockStore.getState().operations["GET /api/users"]?.errorOverride).toBeNull();
     });
   },
 };
@@ -124,7 +140,7 @@ export const WithCustomJson: Story = {
   name: "Custom JSON Override",
   play: async ({ canvas, step }) => {
     await step("Verify custom JSON", async () => {
-      await canvas.findByText("Response JSON (custom)");
+      await canvas.findByText("edited");
       const textareas = canvas.getAllByRole("textbox");
       const jsonTextarea = textareas.find((t) =>
         (t as HTMLTextAreaElement).value?.includes('"custom"')
@@ -147,6 +163,76 @@ export const GraphQLEndpoint: Story = {
       await canvas.findByRole("button", { name: "Toggle mock" });
       await expect(canvas.getByText("GetUsers")).toBeInTheDocument();
       await expect(canvas.getByText("query")).toBeInTheDocument();
+    });
+  },
+};
+
+export const EditedThenReset: Story = {
+  args: { operationName: "GET /api/users" },
+  decorators: [
+    withMockSeed({
+      operations: {
+        ...buildOperations(allDescriptors, enabledConfig),
+        "GET /api/users": {
+          ...customJsonConfig,
+          customHeaders: customHeadersConfig.customHeaders,
+          delay: delayedConfig.delay,
+          statusCode: 503,
+        },
+      },
+    }),
+  ],
+  name: "Edited, Then Reset All",
+  play: async ({ canvas, userEvent, step }) => {
+    await step("Edited headers are open from the start", async () => {
+      await canvas.findByRole("button", { name: "Reset all" });
+      await expect(canvas.getByRole("button", { name: "Headers (edited)" })).toHaveAttribute(
+        "aria-expanded",
+        "true"
+      );
+      await expect(canvas.getByLabelText("Headers")).toBeVisible();
+    });
+    await step("Reset all puts everything back and goes away", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Reset all" }));
+      await waitFor(() =>
+        expect(canvas.queryByRole("button", { name: "Reset all" })).not.toBeInTheDocument()
+      );
+      await expect(useMockStore.getState().operations["GET /api/users"]).toMatchObject({
+        customHeaders: null,
+        customJsonOverride: null,
+        delay: 0,
+        enabled: true,
+        errorOverride: null,
+        statusCode: null,
+      });
+      await expect(canvas.getByLabelText("Delay")).toHaveValue(0);
+      await expect(canvas.queryByText("edited")).not.toBeInTheDocument();
+      await expect(canvas.getByRole("button", { name: "Headers" })).toBeInTheDocument();
+    });
+  },
+};
+
+export const HeadersBehindAButton: Story = {
+  args: { operationName: "GET /api/products" },
+  decorators: [withMockSeed({ operations: buildOperations(allDescriptors, enabledConfig) })],
+  name: "Headers Behind A Button, One Variant",
+  play: async ({ canvas, userEvent, step }) => {
+    await step("The body is in view and the headers are closed", async () => {
+      await canvas.findByRole("button", { name: "Toggle mock" });
+      await expect(canvas.getByLabelText("Response JSON")).toBeVisible();
+      await expect(canvas.queryByLabelText("Headers")).not.toBeInTheDocument();
+    });
+    await step("A mock with one variant has no variant choice", async () => {
+      await expect(canvas.queryByRole("combobox", { name: "Variant" })).not.toBeInTheDocument();
+    });
+    await step("The button opens and closes the headers", async () => {
+      const button = canvas.getByRole("button", { name: "Headers" });
+      await expect(button).toHaveAttribute("aria-expanded", "false");
+      await userEvent.click(button);
+      await expect(button).toHaveAttribute("aria-expanded", "true");
+      await expect(canvas.getByLabelText("Headers")).toBeVisible();
+      await userEvent.click(button);
+      await expect(canvas.queryByLabelText("Headers")).not.toBeInTheDocument();
     });
   },
 };

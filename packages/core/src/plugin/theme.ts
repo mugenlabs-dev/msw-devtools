@@ -86,7 +86,6 @@ export const theme = {
     base: "12px",
     lg: "13px",
     md: "11px",
-    sm: "10px",
     xl: "14px",
     xs: "9px",
   },

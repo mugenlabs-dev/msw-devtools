@@ -10,6 +10,8 @@ export interface OperationDetailHeaderProps {
   config: { enabled: boolean };
   /** Given for a mock created in the panel, which can be deleted from it. */
   onDelete?: (() => void) | undefined;
+  /** Given while the panel has changed something on the mock: puts all of it back. */
+  onResetAll?: (() => void) | undefined;
   onToggle: () => void;
   operationName: string;
   typeBadge: { bg: string; color: string; label: string };
