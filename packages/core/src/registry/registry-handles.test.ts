@@ -3,6 +3,7 @@ import type { graphql as mswGraphql } from "msw/graphql";
 import { graphql } from "#/test-utils/graphql";
 
 import type { registerGraphqlMocks, registerRestMocks } from "./registry";
+import type { ResponseSchema } from "./response-schema";
 
 type GraphQLQueryHandler = ReturnType<ReturnType<typeof mswGraphql.link>["query"]>;
 
@@ -356,6 +357,64 @@ describe("operation handles", () => {
 
       expect(warn).not.toHaveBeenCalled();
       warn.mockRestore();
+    });
+  });
+
+  describe("response schemas", () => {
+    const schemaNamed = (vendor: string): ResponseSchema => ({
+      "~standard": { validate: () => ({}), vendor, version: 1 },
+    });
+
+    it("gives the mock's schema to its single handler", async () => {
+      const { mockRegistry } = await import("./registry");
+      const schema = schemaNamed("user");
+
+      registerRest({ handler: http.get("/api/user", () => HttpResponse.json({})), schema });
+
+      expect(mockRegistry.get("GET /api/user")?.variants[0].schema).toBe(schema);
+    });
+
+    it("gives the mock's schema to every variant without one of its own", async () => {
+      const { mockRegistry } = await import("./registry");
+      const schema = schemaNamed("user");
+      const errorSchema = schemaNamed("error");
+
+      registerRest({
+        operationName: "GET User",
+        schema,
+        variants: [
+          http.get("/api/user", () => HttpResponse.json({ id: 1 })),
+          { handler: http.get("/api/user", () => HttpResponse.json({ id: 2 })), label: "Other" },
+          {
+            handler: http.get("/api/user", () => HttpResponse.json({ error: "gone" })),
+            label: "Gone",
+            schema: errorSchema,
+          },
+        ],
+      });
+
+      expect(mockRegistry.get("GET User")?.variants.map((variant) => variant.schema)).toStrictEqual(
+        [schema, schema, errorSchema]
+      );
+    });
+
+    it("keeps a schema given to one variant away from the others", async () => {
+      const { mockRegistry } = await import("./registry");
+      const schema = schemaNamed("user");
+
+      registerGraphql({
+        variants: [
+          { handler: graphql.query("GetUser", () => HttpResponse.json({ data: {} })), schema },
+          {
+            handler: graphql.query("GetUser", () => HttpResponse.json({ errors: [] })),
+            label: "Failed",
+          },
+        ],
+      });
+
+      const variants = mockRegistry.get("GetUser")?.variants ?? [];
+      expect(variants[0].schema).toBe(schema);
+      expect(variants[1]).not.toHaveProperty("schema");
     });
   });
 

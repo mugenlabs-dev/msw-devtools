@@ -5,11 +5,14 @@ import { useMockStore } from "#/store/store";
 
 import { installedHandlerFor } from "./create-handler";
 import { setupOperationTracker, teardownOperationTracker } from "./operation-tracker";
+import { restorePanelMocks } from "./panel-mocks";
+import { watchUnmockedRequests } from "./unmocked-requests";
 
 let worker: SetupWorker | null = null;
 let started = false;
 let starting: Promise<SetupWorker> | null = null;
 let unsubscribeFromRegistry: (() => void) | null = null;
+let stopWatchingUnmocked: (() => void) | null = null;
 /** Options of the call that started the worker, to spot later calls whose options are ignored. */
 let startOptions: WorkerOptions | undefined;
 /** The handlers the devtools installed, as opposed to ones the app added with `worker.use()`. */
@@ -31,6 +34,8 @@ const initializeWorker = async (options?: WorkerOptions): Promise<SetupWorker> =
   devtoolsHandlers = new Set(handlers);
 
   const instance = setupWorker(...handlers);
+  stopWatchingUnmocked?.();
+  stopWatchingUnmocked = watchUnmockedRequests(instance);
   const onUnhandled = options?.onUnhandledRequest ?? "bypass";
 
   // MSW 2 reads `onUnhandledRequest`; MSW 3 renamed it to `onUnhandledFrame`
@@ -61,7 +66,14 @@ const activateWorker = (): void => {
   // Mocks registered after start (route-level or code-split registrations)
   // need their handlers installed on the running worker too.
   unsubscribeFromRegistry?.();
-  unsubscribeFromRegistry = mockRegistry.subscribe(refreshHandlers);
+  const unsubscribeRefresh = mockRegistry.subscribe(refreshHandlers);
+  // A saved GraphQL mock made in the panel can only be built once the app has
+  // registered a GraphQL mock, which may happen after the worker started.
+  const unsubscribeRestore = mockRegistry.subscribe(restorePanelMocks);
+  unsubscribeFromRegistry = () => {
+    unsubscribeRefresh();
+    unsubscribeRestore();
+  };
 };
 
 const warnIfOptionsIgnored = (options: WorkerOptions | undefined): void => {
@@ -89,6 +101,7 @@ export const startWorker = (options?: WorkerOptions): Promise<SetupWorker> => {
   starting = (async () => {
     try {
       useMockStore.getState().setWorkerStatus("starting");
+      restorePanelMocks();
       const instance = await initializeWorker(options);
       worker = instance;
       activateWorker();
@@ -110,10 +123,10 @@ export const getWorker = (): SetupWorker | null => worker;
 /**
  * Stops the MSW service worker started by {@link startWorker} and tears down
  * everything the devtools attached to it: the registry subscription, the
- * request tracker and the SPA navigation patch. The LIVE list is emptied,
- * since nothing is intercepted while the worker is stopped. Registered mocks
- * and persisted configuration are kept, so a later `startWorker()` picks up
- * where it left off.
+ * request tracker and the SPA navigation patch. The LIVE list and the list of
+ * unmocked requests are emptied, since nothing is intercepted while the worker
+ * is stopped. Registered mocks and persisted configuration are kept, so a
+ * later `startWorker()` picks up where it left off.
  */
 export const stopWorker = async (): Promise<void> => {
   if (starting) {
@@ -123,12 +136,16 @@ export const stopWorker = async (): Promise<void> => {
   unsubscribeFromRegistry?.();
   unsubscribeFromRegistry = null;
   teardownOperationTracker();
+  stopWatchingUnmocked?.();
+  stopWatchingUnmocked = null;
   // MSW 3's stop() returns a Promise; MSW 2 returns void. Always await.
   await worker?.stop();
   worker = null;
   started = false;
-  // Nothing is intercepted from here on, so no operation is LIVE.
+  // Nothing is intercepted from here on, so no operation is LIVE and no
+  // request is seen going unmocked.
   useMockStore.getState().clearSeenOperations();
+  useMockStore.getState().clearUnmockedRequests();
   useMockStore.getState().setWorkerStatus("idle");
 };
 

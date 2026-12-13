@@ -8,6 +8,7 @@ import {
   isMswRequestHandler,
 } from "#/msw/msw-internals";
 import { useMockStore } from "#/store/store";
+import type { ResponseSchema } from "./response-schema";
 import type {
   GraphQLMockDescriptor,
   GraphQLOperationType,
@@ -139,8 +140,11 @@ const normaliseVariant = <H extends GraphqlHandlerLike | RestHandlerLike>(
     "handler" in input &&
     !isMswRequestHandler(input);
 
-  const handler = isObject ? (input as { handler: H; label?: string }).handler : (input as H);
-  const given = isObject ? (input as { handler: H; label?: string }).label : undefined;
+  const named = isObject
+    ? (input as { handler: H; label?: string; schema?: ResponseSchema })
+    : null;
+  const handler = named ? named.handler : (input as H);
+  const given = named?.label;
   // A blank label would show as an empty option, so it counts as no label.
   const label = given?.trim() === "" ? undefined : given;
 
@@ -151,6 +155,7 @@ const normaliseVariant = <H extends GraphqlHandlerLike | RestHandlerLike>(
     id: variantIdFor(handler, label),
     label: label ?? (index === 0 ? "Default" : `Variant ${index + 1}`),
     ...(options ? { options } : {}),
+    ...(named?.schema ? { schema: named.schema } : {}),
   };
 };
 
@@ -177,15 +182,19 @@ const warnAboutTwins = (variants: HandlerVariant[]): void => {
 /** Extract the list of handlers from a mock def that has either `handler` or `variants`. */
 const extractVariants = <H extends GraphqlHandlerLike | RestHandlerLike>(def: {
   handler?: H;
+  schema?: ResponseSchema;
   variants?: HandlerVariantInput<H>[];
 }): HandlerVariant[] => {
+  // The mock's schema is for every variant that does not bring its own.
+  const withSchema = (variant: HandlerVariant): HandlerVariant =>
+    def.schema && !variant.schema ? { ...variant, schema: def.schema } : variant;
   if (def.variants && def.variants.length > 0) {
-    const variants = def.variants.map((v, i) => normaliseVariant(v, i));
+    const variants = def.variants.map((v, i) => withSchema(normaliseVariant(v, i)));
     warnAboutTwins(variants);
     return dedupeVariantIds(variants);
   }
   if (def.handler) {
-    return [normaliseVariant(def.handler, 0)];
+    return [withSchema(normaliseVariant(def.handler, 0))];
   }
   throw new Error("msw-devtools: registerMock requires either `handler` or `variants`.");
 };

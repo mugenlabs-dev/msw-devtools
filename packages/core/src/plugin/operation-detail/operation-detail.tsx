@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { deletePanelMock, isPanelMock } from "#/msw/panel-mocks";
 import { MousePointerClick } from "#/plugin/icons";
 import { JsonEditor } from "#/plugin/json-editor";
 import { focusableInputStyle, theme } from "#/plugin/theme";
@@ -14,7 +15,13 @@ import type { OperationDetailProps } from "./types";
 import { getDerivedState } from "./utils";
 import { VariantSelector } from "./variant-selector";
 
-const OperationDetailInner = ({ operationName }: { operationName: string }) => {
+const OperationDetailInner = ({
+  onDeleted,
+  operationName,
+}: {
+  onDeleted: (() => void) | undefined;
+  operationName: string;
+}) => {
   const handlers = useDetailHandlers(operationName);
   const { config } = handlers;
   const capturedData = useMockStore((s) => s.capturedResponseData.get(operationName));
@@ -60,6 +67,14 @@ const OperationDetailInner = ({ operationName }: { operationName: string }) => {
       >
         <OperationDetailHeader
           config={config}
+          onDelete={
+            isPanelMock(operationName)
+              ? () => {
+                  deletePanelMock(operationName);
+                  onDeleted?.();
+                }
+              : undefined
+          }
           onToggle={handlers.handleToggle}
           operationName={operationName}
           typeBadge={derived.typeBadge}
@@ -162,6 +177,7 @@ const OperationDetailInner = ({ operationName }: { operationName: string }) => {
             hasOverride={hasJsonOverride}
             onChange={handlers.handleJsonChange}
             onReset={handlers.handleReset}
+            schema={activeVariant?.schema}
             value={jsonValue}
           />
         )}
@@ -189,7 +205,7 @@ const OperationDetailInner = ({ operationName }: { operationName: string }) => {
   );
 };
 
-export const OperationDetail = ({ operationName }: OperationDetailProps) => {
+export const OperationDetail = ({ onDeleted, operationName }: OperationDetailProps) => {
   if (operationName == null || operationName === "") {
     return (
       <div
@@ -212,5 +228,7 @@ export const OperationDetail = ({ operationName }: OperationDetailProps) => {
 
   // Remount per operation so editors with local, debounced state never carry
   // a pending or invalid edit from one operation over to the next.
-  return <OperationDetailInner key={operationName} operationName={operationName} />;
+  return (
+    <OperationDetailInner key={operationName} onDeleted={onDeleted} operationName={operationName} />
+  );
 };

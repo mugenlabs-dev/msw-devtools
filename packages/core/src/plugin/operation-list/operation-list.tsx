@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { theme } from "#/plugin/theme";
+import { UnmockedList } from "#/plugin/unmocked";
 import { ControlsBar } from "./controls-bar";
 import { FilterSortBar } from "./filter-sort-bar";
 import { GroupedOperationList } from "./grouped-operation-list";
@@ -9,11 +10,19 @@ import {
   useOperationListState,
   useRegistryDescriptors,
 } from "./hooks";
+import { ListTabs, listPanelId, listTabId } from "./list-tabs";
 import type { OperationListProps } from "./types";
 import { filterAndSortDescriptors, statusConfig } from "./utils";
 import { WorkerStatusBar } from "./worker-status-bar";
 
-export const OperationList = ({ selectedOperation, onSelectOperation }: OperationListProps) => {
+export const OperationList = ({
+  onSelectOperation,
+  onSelectUnmocked,
+  onTabChange,
+  selectedOperation,
+  selectedUnmocked,
+  tab,
+}: OperationListProps) => {
   const descriptors = useRegistryDescriptors();
   const store = useListStoreSelectors();
   const listState = useOperationListState();
@@ -61,31 +70,56 @@ export const OperationList = ({ selectedOperation, onSelectOperation }: Operatio
         workerStatus={store.workerStatus}
       />
 
-      <ControlsBar
-        descriptorCount={descriptors.length}
-        enabledCount={enabledCount}
-        onDisableAll={handleDisableAll}
-        onEnableAll={handleEnableAll}
+      <ListTabs
+        mockCount={descriptors.length}
+        onTabChange={onTabChange}
+        tab={tab}
+        unmockedCount={store.unmockedRequests.size}
       />
 
-      <FilterSortBar
-        filter={listState.filter}
-        isGrouped={listState.isGrouped}
-        onFilterChange={listState.handleFilterChange}
-        onGroupToggle={listState.handleGroupToggle}
-        onSortChange={listState.handleSortChange}
-        sort={listState.sort}
-      />
+      <div
+        aria-labelledby={listTabId(tab)}
+        id={listPanelId(tab)}
+        role="tabpanel"
+        style={{ display: "flex", flex: 1, flexDirection: "column", minHeight: 0 }}
+      >
+        {tab === "mocks" ? (
+          <>
+            <ControlsBar
+              descriptorCount={descriptors.length}
+              enabledCount={enabledCount}
+              onDisableAll={handleDisableAll}
+              onEnableAll={handleEnableAll}
+            />
 
-      <GroupedOperationList
-        descriptors={filteredDescriptors}
-        grouped={listState.isGrouped}
-        onSelectOperation={onSelectOperation}
-        operations={store.operations}
-        seenOperations={store.seenOperations}
-        selectedOperation={selectedOperation}
-        setEnabled={store.setEnabled}
-      />
+            <FilterSortBar
+              filter={listState.filter}
+              isGrouped={listState.isGrouped}
+              onFilterChange={listState.handleFilterChange}
+              onGroupToggle={listState.handleGroupToggle}
+              onSortChange={listState.handleSortChange}
+              sort={listState.sort}
+            />
+
+            <GroupedOperationList
+              descriptors={filteredDescriptors}
+              grouped={listState.isGrouped}
+              onSelectOperation={onSelectOperation}
+              operations={store.operations}
+              seenOperations={store.seenOperations}
+              selectedOperation={selectedOperation}
+              setEnabled={store.setEnabled}
+            />
+          </>
+        ) : (
+          <UnmockedList
+            onClear={store.clearUnmockedRequests}
+            onSelect={onSelectUnmocked}
+            requests={store.unmockedRequests}
+            selectedKey={selectedUnmocked}
+          />
+        )}
+      </div>
     </div>
   );
 };

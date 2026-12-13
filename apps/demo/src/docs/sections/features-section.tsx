@@ -1,4 +1,4 @@
-import { PenLine, Shuffle, ToggleRight } from "lucide-react";
+import { FileCheck, PenLine, Shuffle, ToggleRight, Unplug } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import { useEffect, useRef } from "react";
 
@@ -11,8 +11,10 @@ import {
   FilterSortDemo,
   LiveOverridesDemo,
   LiveTrackingDemo,
+  ResponseSchemaDemo,
   SwitchVariantsDemo,
   ToggleMocksDemo,
+  UnmockedRequestsDemo,
 } from "../components/feature-demos";
 
 const ICON_SIZE = 18;
@@ -145,6 +147,20 @@ const FEATURES: {
       "Register an adapter for your data-fetching library (TanStack Query, RTK Query, SWR, Apollo, URQL) and every mock change automatically invalidates the cache — your UI re-renders with fresh data without a page reload.",
     icon: (rowRef) => <AnimatedFeatureIcon icon={RefreshCWIcon} rowRef={rowRef} />,
     title: "Auto Refetch",
+  },
+  {
+    demo: UnmockedRequestsDemo,
+    description:
+      "Requests that no mock handles are listed in their own tab, with the real answer they got. Press Mock this request and one becomes a normal mock, filled with that answer and saved in the browser. Made for QA and for backends that are not ready: no code, no rebuild.",
+    icon: () => <Unplug className="size-[1cap]" size={ICON_SIZE} />,
+    title: "Unmocked Requests",
+  },
+  {
+    demo: ResponseSchemaDemo,
+    description:
+      "Pass a schema when you register a mock (zod, valibot, arktype or any other Standard Schema library) and the JSON editor lists every place an edited body stops matching it. It warns and does not block: the body is still served as written, so you can test invalid data on purpose.",
+    icon: () => <FileCheck className="size-[1cap]" size={ICON_SIZE} />,
+    title: "Response Schemas",
   },
 ];
 

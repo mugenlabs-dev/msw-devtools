@@ -1,7 +1,13 @@
 import { expect, test } from "@playwright/test";
 
 import { playgroundPersistenceKey } from "../apps/demo/src/playground-persistence";
-import { enableAllMocksViaStorage, openDevToolsPanel, waitForDemoReady } from "../e2e/helpers";
+import {
+  enableAllMocksViaStorage,
+  expectUnmockedRequestBecomesMock,
+  openDevToolsPanel,
+  selectOperation,
+  waitForDemoReady,
+} from "../e2e/helpers";
 import { stubLivePokeApi } from "../e2e/live-api-stub";
 
 const msw2Storage = { persistenceKey: playgroundPersistenceKey("2") };
@@ -54,6 +60,26 @@ test.describe("MSW 2 playground", () => {
     await expect(rowToggle).toHaveAttribute("aria-pressed", "false");
     await expect(page.locator("h3", { hasText: "Gengar" }).first()).toBeVisible();
     await expect(page.locator("h3", { hasText: "Charizard" }).first()).toBeVisible();
+  });
+
+  test("a request with no mock is listed, mocked from the panel, kept on reload and deleted", async ({
+    page,
+  }) => {
+    await expectUnmockedRequestBecomesMock(page, { ...msw2Storage, path: "./fetch" });
+  });
+
+  test("a body that does not match its schema is listed, and is still served", async ({ page }) => {
+    await enableAllMocksViaStorage(page, msw2Storage);
+    await page.goto("./query");
+    await waitForDemoReady(page);
+    await openDevToolsPanel(page);
+    await selectOperation(page, "GET Gengar");
+    await expect(page.getByTestId("schema-issues")).toHaveCount(0);
+
+    await page.locator("textarea").last().fill('{"name":"gengar-mismatch"}');
+
+    await expect(page.getByTestId("schema-issues")).toContainText("weight");
+    await expect(page.locator("h3", { hasText: "gengar-mismatch" })).toHaveCount(1);
   });
 
   test("library tabs open each shared page", async ({ page }) => {

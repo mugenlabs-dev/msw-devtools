@@ -7,6 +7,7 @@ import type {
   FilterOption,
   MockStoreState,
   OperationMockConfig,
+  PanelMock,
   SortOption,
 } from "./types";
 
@@ -19,6 +20,9 @@ export const defaultConfig: OperationMockConfig = {
   errorOverride: null,
   statusCode: null,
 };
+
+/** The unmocked list keeps this many requests; the oldest make room for new ones. */
+export const MAX_UNMOCKED_REQUESTS = 50;
 
 /** Longest delay the panel accepts, so a typo cannot stall a request indefinitely. */
 export const MAX_DELAY_MS = 60_000;
@@ -64,11 +68,49 @@ const sanitizeOperationConfig = (value: unknown): OperationMockConfig => {
   };
 };
 
+/** A persisted panel-made mock, or undefined when any of it has the wrong shape. */
+const sanitizePanelMock = (value: unknown): PanelMock | undefined => {
+  if (
+    !isRecord(value) ||
+    typeof value.body !== "string" ||
+    typeof value.method !== "string" ||
+    typeof value.status !== "number" ||
+    typeof value.url !== "string"
+  ) {
+    return undefined;
+  }
+  const { graphql } = value;
+  if (graphql === null || graphql === undefined) {
+    return {
+      body: value.body,
+      graphql: null,
+      method: value.method,
+      status: value.status,
+      url: value.url,
+    };
+  }
+  if (
+    !isRecord(graphql) ||
+    typeof graphql.operationName !== "string" ||
+    !(graphql.operationType === "query" || graphql.operationType === "mutation")
+  ) {
+    return undefined;
+  }
+  return {
+    body: value.body,
+    graphql: { operationName: graphql.operationName, operationType: graphql.operationType },
+    method: value.method,
+    status: value.status,
+    url: value.url,
+  };
+};
+
 export interface PersistedMockState {
   collapsedGroups: string[];
   filter: FilterOption;
   isGrouped: boolean;
   operations: Record<string, OperationMockConfig>;
+  panelMocks: Record<string, PanelMock>;
   sort: SortOption;
 }
 
@@ -90,6 +132,18 @@ export const sanitizePersistedState = (
       operations[name] = sanitizeOperationConfig(config);
     }
   }
+  // What is saved is the whole set: a mock deleted in another tab is not in
+  // it, and must not come back from this tab's copy.
+  let { panelMocks } = fallback;
+  if (isRecord(persisted.panelMocks)) {
+    panelMocks = {};
+    for (const [name, value] of Object.entries(persisted.panelMocks)) {
+      const mock = sanitizePanelMock(value);
+      if (mock) {
+        panelMocks[name] = mock;
+      }
+    }
+  }
   return {
     collapsedGroups: Array.isArray(persisted.collapsedGroups)
       ? persisted.collapsedGroups.filter((group): group is string => typeof group === "string")
@@ -97,6 +151,7 @@ export const sanitizePersistedState = (
     filter: isOneOf(FILTER_OPTIONS, persisted.filter) ? persisted.filter : fallback.filter,
     isGrouped: typeof persisted.isGrouped === "boolean" ? persisted.isGrouped : fallback.isGrouped,
     operations: { ...fallback.operations, ...operations },
+    panelMocks,
     sort: isOneOf(SORT_OPTIONS, persisted.sort) ? persisted.sort : fallback.sort,
   };
 };
@@ -184,11 +239,21 @@ export const useMockStore = create<MockStoreState>()(
   devtools(
     persist(
       (set) => ({
+        addPanelMock: (operationName, mock) => {
+          set((state) => ({ panelMocks: { ...state.panelMocks, [operationName]: mock } }));
+        },
+
         /** Response data captured from handler execution (not persisted). */
         capturedResponseData: new Map<string, string>(),
 
         clearSeenOperations: () => {
           set({ seenOperations: new Set() });
+        },
+
+        clearUnmockedRequests: () => {
+          set((state) =>
+            state.unmockedRequests.size === 0 ? state : { unmockedRequests: new Map() }
+          );
         },
 
         collapsedGroups: new Set<string>(),
@@ -211,6 +276,48 @@ export const useMockStore = create<MockStoreState>()(
         },
 
         operations: {},
+
+        panelMocks: {},
+
+        recordUnmockedRequest: (request) => {
+          set((state) => {
+            const next = new Map(state.unmockedRequests);
+            const listed = next.get(request.key);
+            if (listed) {
+              next.set(request.key, { ...listed, count: listed.count + 1 });
+            } else {
+              next.set(request.key, { ...request, count: 1, responseJson: null, status: null });
+              // A Map keeps insertion order, so its first key is the oldest request.
+              for (const oldest of next.keys()) {
+                if (next.size <= MAX_UNMOCKED_REQUESTS) {
+                  break;
+                }
+                next.delete(oldest);
+              }
+            }
+            return { unmockedRequests: next };
+          });
+        },
+
+        removePanelMock: (operationName) => {
+          set((state) => {
+            const { [operationName]: _mock, ...panelMocks } = state.panelMocks;
+            const capturedResponseData = new Map(state.capturedResponseData);
+            capturedResponseData.delete(operationName);
+            return { capturedResponseData, panelMocks };
+          });
+        },
+
+        removeUnmockedRequest: (key) => {
+          set((state) => {
+            if (!state.unmockedRequests.has(key)) {
+              return state;
+            }
+            const next = new Map(state.unmockedRequests);
+            next.delete(key);
+            return { unmockedRequests: next };
+          });
+        },
 
         seenOperations: new Set<string>(),
 
@@ -272,6 +379,18 @@ export const useMockStore = create<MockStoreState>()(
           updateOperation(set, operationName, { statusCode });
         },
 
+        setUnmockedResponse: (key, status, responseJson) => {
+          set((state) => {
+            const listed = state.unmockedRequests.get(key);
+            if (!listed) {
+              return state;
+            }
+            const next = new Map(state.unmockedRequests);
+            next.set(key, { ...listed, responseJson, status });
+            return { unmockedRequests: next };
+          });
+        },
+
         setWorkerStatus: (workerStatus) => {
           set({ workerStatus });
         },
@@ -307,6 +426,8 @@ export const useMockStore = create<MockStoreState>()(
           });
         },
 
+        unmockedRequests: new Map(),
+
         workerStatus: "idle",
       }),
       {
@@ -316,6 +437,7 @@ export const useMockStore = create<MockStoreState>()(
             filter: current.filter,
             isGrouped: current.isGrouped,
             operations: current.operations,
+            panelMocks: current.panelMocks,
             sort: current.sort,
           });
 
@@ -331,6 +453,7 @@ export const useMockStore = create<MockStoreState>()(
           filter: state.filter,
           isGrouped: state.isGrouped,
           operations: state.operations,
+          panelMocks: state.panelMocks,
           sort: state.sort,
         }),
         storage: createJSONStorage(createSafeStorage),

@@ -4,6 +4,7 @@ import type { useMockStore } from "#/store/store";
 import type { startWorker as StartWorker, stopWorker as StopWorker } from "./worker-manager";
 
 const {
+  eventsOnMock,
   setupWorkerMock,
   startMock,
   stopMock,
@@ -13,6 +14,7 @@ const {
   listHandlersMock,
   useMock,
 } = vi.hoisted(() => ({
+  eventsOnMock: vi.fn(),
   listHandlersMock: vi.fn(() => []),
   resetHandlersMock: vi.fn(),
   setupTrackerMock: vi.fn(),
@@ -37,11 +39,13 @@ describe("worker-manager - startWorker", () => {
   let store: typeof useMockStore;
 
   beforeEach(async () => {
+    // Panel-made mocks are saved in storage and would be restored by the next test.
+    localStorage.clear();
     vi.resetModules();
     vi.clearAllMocks();
 
     setupWorkerMock.mockReturnValue({
-      events: { on: vi.fn() },
+      events: { on: eventsOnMock },
       listHandlers: listHandlersMock,
       resetHandlers: resetHandlersMock,
       start: startMock,
@@ -218,6 +222,101 @@ describe("worker-manager - startWorker", () => {
     await stopWorkerFn();
 
     expect(store.getState().seenOperations.size).toBe(0);
+  });
+
+  /** Fires a worker event at the listener the devtools attached most recently. */
+  const emit = async (name: string, event: unknown): Promise<void> => {
+    const listener = eventsOnMock.mock.calls.findLast(([eventName]) => eventName === name)?.[1] as
+      | ((event: unknown) => void)
+      | undefined;
+    listener?.(event);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+  };
+
+  const unhandled = (url: string, requestId = "1"): Promise<void> =>
+    emit("request:unhandled", { request: new Request(url), requestId });
+
+  it("lists a request the worker found no handler for", async () => {
+    await startWorkerFn();
+
+    await unhandled("https://api.example.com/api/users");
+
+    expect([...store.getState().unmockedRequests.keys()]).toStrictEqual([
+      "GET https://api.example.com/api/users",
+    ]);
+  });
+
+  it("listens before the worker starts, so no early request is missed", async () => {
+    startMock.mockImplementation(() => {
+      expect(eventsOnMock).toHaveBeenCalledWith("request:unhandled", expect.any(Function));
+      return Promise.resolve();
+    });
+
+    await startWorkerFn();
+
+    expect(startMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("empties the unmocked list when the worker stops, and lists nothing after", async () => {
+    await startWorkerFn();
+    await unhandled("https://api.example.com/api/users");
+
+    await stopWorkerFn();
+    await unhandled("https://api.example.com/api/posts", "2");
+
+    expect(store.getState().unmockedRequests.size).toBe(0);
+  });
+
+  it("lists again after a restart", async () => {
+    await startWorkerFn();
+    await stopWorkerFn();
+    await startWorkerFn();
+
+    await unhandled("https://api.example.com/api/users");
+
+    expect(store.getState().unmockedRequests.size).toBe(1);
+  });
+
+  it("registers saved panel-made mocks before the worker is created", async () => {
+    store.getState().addPanelMock("GET /api/users", {
+      body: "{}",
+      graphql: null,
+      method: "GET",
+      status: 200,
+      url: "https://api.example.com/api/users",
+    });
+
+    await startWorkerFn();
+
+    expect(registry.get("GET /api/users")).toBeDefined();
+    // One handler, handed to setupWorker itself.
+    expect(setupWorkerMock.mock.calls[0]).toHaveLength(1);
+  });
+
+  it("registers a saved GraphQL panel-made mock once the app registers a GraphQL mock", async () => {
+    const { graphql } = await import("#/test-utils/graphql");
+    const { registerGraphqlMocks } = await import("#/registry/registry");
+    store.getState().addPanelMock("GetTeam", {
+      body: '{"data":{}}',
+      graphql: { operationName: "GetTeam", operationType: "query" },
+      method: "POST",
+      status: 200,
+      url: "https://api.example.com/graphql",
+    });
+    await startWorkerFn();
+    expect(registry.get("GetTeam")).toBeUndefined();
+
+    registerGraphqlMocks({
+      handler: graphql.query("GetUser", () => HttpResponse.json({ data: {} })),
+    });
+
+    expect(registry.get("GetTeam")).toBeDefined();
+    // Restoring it tells the registry's listeners, which restore again: it stays saved.
+    expect(store.getState().panelMocks).toHaveProperty("GetTeam");
+    // The last refresh installed both the app's mock and the panel-made one.
+    expect(resetHandlersMock.mock.calls.at(-1)).toHaveLength(2);
   });
 
   it("waits for an in-flight start before stopping", async () => {

@@ -3,9 +3,24 @@ import type { FilterOption, SortOption, WorkerStatus } from "#/store/types";
 
 export type { FilterOption, SortOption } from "#/store/types";
 
+/** The two lists the panel's left column switches between. */
+export type ListTab = "mocks" | "unmocked";
+
 export interface OperationListProps {
   onSelectOperation: (operationName: string) => void;
+  /** Called with the key of a request in the unmocked list. */
+  onSelectUnmocked: (key: string) => void;
+  onTabChange: (tab: ListTab) => void;
   selectedOperation: string | null;
+  selectedUnmocked: string | null;
+  tab: ListTab;
+}
+
+export interface ListTabsProps {
+  mockCount: number;
+  onTabChange: (tab: ListTab) => void;
+  tab: ListTab;
+  unmockedCount: number;
 }
 
 export interface OperationRowProps {

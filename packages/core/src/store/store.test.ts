@@ -1,4 +1,4 @@
-import { defaultConfig, useMockStore } from "./store";
+import { defaultConfig, MAX_UNMOCKED_REQUESTS, useMockStore } from "./store";
 
 const resetStore = () => {
   useMockStore.setState({
@@ -289,5 +289,109 @@ describe("mockStore - syncWithRegistry", () => {
 
     useMockStore.getState().syncWithRegistry(["GetUser", "GetPosts"]);
     expect(useMockStore.getState().operations.GetPosts?.statusCode).toBe(500);
+  });
+});
+
+describe("mockStore - unmocked requests", () => {
+  const request = (path: string) => ({
+    graphql: null,
+    key: `GET https://api.example.com${path}`,
+    method: "GET",
+    url: `https://api.example.com${path}`,
+  });
+
+  beforeEach(() => {
+    useMockStore.getState().clearUnmockedRequests();
+  });
+
+  it("lists a request with a count of one and no answer yet", () => {
+    useMockStore.getState().recordUnmockedRequest(request("/a"));
+
+    expect([...useMockStore.getState().unmockedRequests.values()]).toStrictEqual([
+      { ...request("/a"), count: 1, responseJson: null, status: null },
+    ]);
+  });
+
+  it("counts a listed request again and keeps its answer and its place", () => {
+    const store = useMockStore.getState();
+    store.recordUnmockedRequest(request("/a"));
+    store.setUnmockedResponse(request("/a").key, 200, "{}");
+    store.recordUnmockedRequest(request("/b"));
+
+    store.recordUnmockedRequest(request("/a"));
+
+    expect([...useMockStore.getState().unmockedRequests.values()]).toStrictEqual([
+      { ...request("/a"), count: 2, responseJson: "{}", status: 200 },
+      { ...request("/b"), count: 1, responseJson: null, status: null },
+    ]);
+  });
+
+  it("drops the oldest request once the list is full", () => {
+    const store = useMockStore.getState();
+    for (let index = 0; index <= MAX_UNMOCKED_REQUESTS; index += 1) {
+      store.recordUnmockedRequest(request(`/${index}`));
+    }
+
+    const keys = [...useMockStore.getState().unmockedRequests.keys()];
+    expect(keys).toHaveLength(MAX_UNMOCKED_REQUESTS);
+    expect(keys[0]).toBe(request("/1").key);
+    expect(keys.at(-1)).toBe(request(`/${MAX_UNMOCKED_REQUESTS}`).key);
+  });
+
+  it("does not list a request by recording an answer for it", () => {
+    useMockStore.getState().setUnmockedResponse(request("/a").key, 200, "{}");
+
+    expect(useMockStore.getState().unmockedRequests.size).toBe(0);
+  });
+
+  it("removes one request and leaves the others", () => {
+    const store = useMockStore.getState();
+    store.recordUnmockedRequest(request("/a"));
+    store.recordUnmockedRequest(request("/b"));
+
+    store.removeUnmockedRequest(request("/a").key);
+
+    expect([...useMockStore.getState().unmockedRequests.keys()]).toStrictEqual([request("/b").key]);
+  });
+
+  it("empties the list", () => {
+    useMockStore.getState().recordUnmockedRequest(request("/a"));
+
+    useMockStore.getState().clearUnmockedRequests();
+
+    expect(useMockStore.getState().unmockedRequests.size).toBe(0);
+  });
+});
+
+describe("mockStore - panel-made mocks", () => {
+  const mock = {
+    body: "{}",
+    graphql: null,
+    method: "GET",
+    status: 200,
+    url: "https://api.example.com/a",
+  };
+
+  beforeEach(() => {
+    useMockStore.setState({ capturedResponseData: new Map(), operations: {}, panelMocks: {} });
+  });
+
+  it("saves a mock under its operation name", () => {
+    useMockStore.getState().addPanelMock("GET /a", mock);
+
+    expect(useMockStore.getState().panelMocks).toStrictEqual({ "GET /a": mock });
+  });
+
+  it("forgets a mock and its captured response, and keeps the others", () => {
+    const store = useMockStore.getState();
+    store.addPanelMock("GET /a", mock);
+    store.addPanelMock("GET /b", mock);
+    store.setCapturedResponse("GET /a", "{}");
+    store.setCapturedResponse("GET /b", "{}");
+
+    store.removePanelMock("GET /a");
+
+    expect(useMockStore.getState().panelMocks).toStrictEqual({ "GET /b": mock });
+    expect([...useMockStore.getState().capturedResponseData.keys()]).toStrictEqual(["GET /b"]);
   });
 });

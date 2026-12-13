@@ -6,6 +6,25 @@ import type { SiteChange } from "../changelog/types";
  */
 export const SITE_CHANGES: SiteChange[] = [
   {
+    date: "2026-12-13",
+    items: [
+      {
+        tag: "Playground",
+        text: "The Fetch + Axios page sends one request with no mock. Find it in the panel's new Unmocked tab and press Mock this request to turn it into a mock.",
+      },
+      {
+        tag: "Playground",
+        text: "Every playground mock is registered with a `zod` schema, so the JSON editor lists where an edited body no longer matches.",
+      },
+      {
+        tag: "Docs",
+        text: "Two new features on the home page, a `schema` row in the API reference and a section on both in Using Existing Handlers.",
+      },
+    ],
+    prs: [],
+    title: "Unmocked requests and response schemas",
+  },
+  {
     date: "2026-12-10",
     items: [
       {

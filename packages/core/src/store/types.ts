@@ -28,10 +28,50 @@ export interface OperationMockConfig {
 
 export type WorkerStatus = "idle" | "starting" | "active" | "error";
 
+/** The operation of a GraphQL request. Queries and mutations are told apart; subscriptions are not listed. */
+export interface GraphQLRequestOperation {
+  /** `null` for an operation sent without a name. */
+  operationName: string | null;
+  operationType: "query" | "mutation";
+}
+
+/** A request the app made that no handler took, so it went to the real network. */
+export interface UnmockedRequest {
+  /** How many times the request was seen. */
+  count: number;
+  /** Set when the request is a GraphQL operation. */
+  graphql: GraphQLRequestOperation | null;
+  /** What tells this request from others: its method and URL, and its operation when it is GraphQL. */
+  key: string;
+  /** Upper-case HTTP method. */
+  method: string;
+  /** The JSON body of the last real answer, pretty-printed. `null` when there was none or it was not JSON. */
+  responseJson: string | null;
+  /** The status of the last real answer. `null` until one arrives, and when the request failed. */
+  status: number | null;
+  /** The URL without its query string. */
+  url: string;
+}
+
+/** A mock created in the panel from an unmocked request. Persisted, keyed by operation name. */
+export interface PanelMock {
+  /** The JSON text the mock answers with. */
+  body: string;
+  /** Set when the mock answers a GraphQL operation. */
+  graphql: { operationName: string; operationType: "query" | "mutation" } | null;
+  /** Upper-case HTTP method. */
+  method: string;
+  status: number;
+  /** The URL without its query string. */
+  url: string;
+}
+
 export interface MockStoreState {
+  addPanelMock: (operationName: string, mock: PanelMock) => void;
   /** Response data captured from the last handler execution, keyed by operation name. */
   capturedResponseData: Map<string, string>;
   clearSeenOperations: () => void;
+  clearUnmockedRequests: () => void;
   /** Group names that are collapsed in the operation list. Persisted to localStorage. */
   collapsedGroups: Set<string>;
   disableAll: () => void;
@@ -40,6 +80,15 @@ export interface MockStoreState {
   isGrouped: boolean;
   markOperationSeen: (operationName: string) => void;
   operations: Record<string, OperationMockConfig>;
+  /** Mocks created in the panel, keyed by operation name. Persisted to localStorage. */
+  panelMocks: Record<string, PanelMock>;
+  /** Counts a request no handler took, adding it to the list the first time. */
+  recordUnmockedRequest: (
+    request: Pick<UnmockedRequest, "graphql" | "key" | "method" | "url">
+  ) => void;
+  /** Forgets a panel-made mock and the response captured for it. */
+  removePanelMock: (operationName: string) => void;
+  removeUnmockedRequest: (key: string) => void;
   seenOperations: Set<string>;
   setActiveVariant: (operationName: string, variantId: string) => void;
   setCapturedResponse: (operationName: string, json: string) => void;
@@ -53,9 +102,13 @@ export interface MockStoreState {
   setIsGrouped: (isGrouped: boolean) => void;
   setSort: (sort: SortOption) => void;
   setStatusCode: (operationName: string, statusCode: number | null) => void;
+  /** Records the real answer to a listed request. Does nothing for a request that is not listed. */
+  setUnmockedResponse: (key: string, status: number | null, responseJson: string | null) => void;
   setWorkerStatus: (status: WorkerStatus) => void;
   sort: SortOption;
   syncWithRegistry: (operationNames: string[]) => void;
   toggleGroupCollapsed: (group: string) => void;
+  /** Requests no handler took, oldest first, keyed by {@link UnmockedRequest.key}. Not persisted. */
+  unmockedRequests: Map<string, UnmockedRequest>;
   workerStatus: WorkerStatus;
 }

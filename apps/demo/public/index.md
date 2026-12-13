@@ -6,7 +6,7 @@ This project is a work in progress. The public TypeScript API has not been final
 
 ## When to use this library
 
-Use `@mugenlabs/msw-devtools` when you already mock network traffic with MSW in a React app and want a DevTools panel to enable/disable handlers, switch variants, override JSON bodies/status codes/headers/delays, filter LIVE operations, and refresh client caches through library adapters.
+Use `@mugenlabs/msw-devtools` when you already mock network traffic with MSW in a React app and want a DevTools panel to enable/disable handlers, switch variants, override JSON bodies/status codes/headers/delays, filter LIVE operations, mock requests that have no handler yet, and refresh client caches through library adapters.
 
 Do not expect a hosted product REST API or CLI that talks to a remote backend. Integration is local: install the package, register handlers, mount the plugin. This site publishes a static OpenAPI catalog and `/api/v1/site` JSON for agent discovery only — not a mock-management API.
 
@@ -41,6 +41,8 @@ Peer dependencies: `msw` (`^2 || ^3`) and `react` (`^18 || ^19`). `@tanstack/rea
 - LIVE tracking of intercepted operations on the current page
 - Filter and sort the operation list
 - Auto-refetch adapters for popular data libraries
+- Unmocked requests listed in their own tab, and turned into mocks from the panel
+- Optional response schemas (zod, valibot, arktype): the JSON editor lists where an edited body does not match
 
 ## Trust and contact
 

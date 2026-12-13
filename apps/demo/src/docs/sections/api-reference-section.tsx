@@ -166,6 +166,12 @@ export const ApiReferenceSection = () => (
               name: "def.group",
               type: "string",
             },
+            {
+              description:
+                "Standard Schema (zod, valibot, arktype) for the JSON body. The editor warns where an edit does not match.",
+              name: "def.schema",
+              type: "ResponseSchema",
+            },
           ]}
         />
       </ApiEntry>
@@ -202,6 +208,12 @@ export const ApiReferenceSection = () => (
               description: "Optional grouping label",
               name: "def.group",
               type: "string",
+            },
+            {
+              description:
+                "Standard Schema (zod, valibot, arktype) for the JSON body. The editor warns where an edit does not match.",
+              name: "def.schema",
+              type: "ResponseSchema",
             },
           ]}
         />
@@ -323,7 +335,7 @@ void startWorker({
       <ApiEntry
         badge="Promise<void>"
         badgeVariant="default"
-        description="Stops the MSW service worker started by startWorker() and detaches everything the devtools attached to it (registry subscription, request tracker, SPA navigation patch). Registered mocks and persisted configuration are kept, so a later startWorker() resumes where it left off; the LIVE list is emptied, since nothing is intercepted while the worker is stopped. Useful in tests and hot-reload setups."
+        description="Stops the MSW service worker started by startWorker() and detaches everything the devtools attached to it (registry subscription, request tracker, SPA navigation patch). Registered mocks and persisted configuration are kept, so a later startWorker() resumes where it left off; the LIVE list and the Unmocked list are emptied, since nothing is intercepted while the worker is stopped. Useful in tests and hot-reload setups."
         name="stopWorker"
         signature="stopWorker(): Promise<void>"
       />

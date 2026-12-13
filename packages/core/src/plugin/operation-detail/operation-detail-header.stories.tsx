@@ -32,6 +32,7 @@ export const EnabledRest: Story = {
   name: "Enabled (REST GET)",
   play: async ({ canvas, userEvent, step, args }) => {
     await step("Verify enabled state", async () => {
+      await expect(canvas.queryByRole("button", { name: "Delete mock" })).not.toBeInTheDocument();
       const matches = canvas.getAllByText("GET /api/users");
       await expect(matches.length).toBeGreaterThanOrEqual(1);
       const toggle = canvas.getByRole("button", { name: "Toggle mock" });
@@ -42,6 +43,18 @@ export const EnabledRest: Story = {
       const toggle = canvas.getByRole("button", { name: "Toggle mock" });
       await userEvent.click(toggle);
       await expect(args.onToggle).toHaveBeenCalledTimes(1);
+    });
+  },
+};
+
+export const CreatedInThePanel: Story = {
+  args: { onDelete: fn() },
+  name: "Created In The Panel (deletable)",
+  play: async ({ canvas, userEvent, step, args }) => {
+    await step("Offers to delete the mock", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Delete mock" }));
+      await expect(args.onDelete).toHaveBeenCalledTimes(1);
+      await expect(args.onToggle).not.toHaveBeenCalled();
     });
   },
 };

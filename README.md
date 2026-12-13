@@ -22,9 +22,11 @@ A [TanStack DevTools](https://tanstack.com/devtools) plugin for managing [MSW](h
 - **Switch Variants** -- Swap between response variants (success, error, empty, custom)
 - **Live Overrides** -- Edit JSON response bodies, status codes, headers, and delays in real time. Header overrides are merged into the handler's own headers. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched. An override changes only what it names, and network errors and `passthrough()` answers are never overridden
 - **LIVE Tracking** -- See which operations have been intercepted by MSW on the current page. The list resets when the page (pathname) changes, not on query-string or history-state updates. An operation is LIVE whether its mock is on or off, and what was requested since your last click or key press is kept across a page change, so a route loader's requests keep their badge
+- **Unmocked Requests** -- A second tab lists the requests your app makes that no mock takes, with the real answer each one got. One click turns a request into a mock that starts with that answer, so an endpoint can be mocked and its edge cases tried before anyone has written a handler for it
+- **Response Schemas** -- Pass a zod, valibot or arktype schema (anything that implements [Standard Schema](https://standardschema.dev)) when you register a mock, and the JSON editor lists where an edited body no longer matches it
 - **Filter & Sort** -- Filter by type (REST/GraphQL), status (enabled/live), and sort alphabetically
 - **Auto Refetch** -- Adapters for TanStack Query, SWR, URQL, Apollo Client, and RTK Query trigger automatic refetches when mock config changes (Axios has no cache to invalidate -- use `useMockRefetch` instead)
-- **Persisted State** -- All settings (enabled mocks, variants, overrides, filters) persist across page refreshes, including for mocks registered later by lazily loaded routes, and stay in sync across open tabs
+- **Persisted State** -- All settings (enabled mocks, variants, overrides, filters) and the mocks created in the panel persist across page refreshes, including for mocks registered later by lazily loaded routes, and stay in sync across open tabs
 
 ## Packages
 
@@ -354,6 +356,42 @@ Two things to know about how variants run:
 - `{ once: true }` is read from the first variant and applies to the operation as a whole: the operation answers one request, whichever variant is selected, and later requests go to the next matching handler or the network. A request that arrives while the mock is switched off counts as that one request, and the mock stays used up until it is registered again: stopping and starting the worker, or registering other mocks, does not renew it. `once` on any other variant is ignored.
 - In a browser, registering a mock calls the selected variant's resolver once, without a request, to fill the JSON editor before the first real request. A resolver that needs the request throws and is skipped. Keep side effects out of resolvers, or expect them to run at registration.
 
+### Response schema
+
+Pass a `schema` to have the panel's JSON editor check the response body against it. Any object that implements [Standard Schema](https://standardschema.dev) works, which includes zod, valibot and arktype schemas, so the devtools add no schema library of their own:
+
+```ts
+import { z } from "zod";
+
+const User = z.object({ id: z.number(), name: z.string() });
+
+registerRestMocks({
+  handler: http.get("/api/users/:id", () => HttpResponse.json({ id: 1, name: "Ada" })),
+  schema: User,
+});
+```
+
+When the JSON in the editor does not match, the editor lists each difference with the field it is about (`id: expected number, received string`). It is a warning only: the body is still served exactly as written, because sending a deliberately wrong shape is a fair thing to test. A mock without a schema behaves as before.
+
+- The schema is checked against the whole JSON body. For GraphQL that is the response envelope, `{ data, errors }`, not the contents of `data`.
+- A mock's `schema` applies to every variant. A variant can bring its own with `{ handler, label, schema }`, which is the way to describe an error variant whose body has another shape. To check only some variants, leave `schema` off the mock and give it to those variants.
+- The body the handler itself returns is checked too, so a mock that has drifted from its schema shows up as soon as you open it.
+
+## Unmocked Requests
+
+The panel's **Unmocked** tab lists the requests your app makes that no MSW handler takes: the ones that go to the real network. Each entry shows the method and path (or the GraphQL operation name), how many times it was seen, and the status and JSON body of the last real answer.
+
+Select a request and press **Mock this request** to turn it into a mock. The new mock is switched on, answers with the real answer the request last got (an empty JSON object with status 200 when there was none, for example because the endpoint does not exist yet, or when the answer is longer than 500,000 characters, which is too much to save in the browser), and from there works like any other mock: edit its JSON, status, headers and delay, or force an error. It is listed in the group "Created in the panel", is saved in the browser so it survives a reload, and has a **Delete mock** button.
+
+This needs no code, which makes it useful for trying edge cases of a feature whose handlers are not written yet.
+
+- Only data requests are listed. Page navigations, scripts, styles, images, fonts and a dev server's own requests are left out.
+- A request that a handler takes is never listed, including one whose mock is switched off (it is LIVE) and one a handler passes through on purpose.
+- Requests are told apart by method and URL without the query string, and GraphQL requests by operation. The list keeps the 50 most recent, is emptied by its **Clear** button and by `stopWorker()`, and is not saved.
+- A panel-made REST mock matches the exact URL it was created from, whatever the query string. For path parameters or several variants, write a handler in code.
+- GraphQL requests can be mocked from the panel once your app has registered at least one GraphQL mock with `registerGraphqlMocks`, and only when the operation has a name. Batched requests and subscriptions are listed as plain `POST` requests.
+- When your code later registers a mock under the same name, that mock replaces the panel-made one.
+
 ## API Reference
 
 The API is the same on MSW 2 and MSW 3. Only your MSW imports differ: on MSW 3, `graphql` comes from `msw/graphql` and only has `link`. `WorkerOptions.onUnhandledRequest` keeps its name on both majors; on MSW 3 it is applied as `onUnhandledFrame`. Always `await stopWorker()`, since MSW 3 stops the worker asynchronously.
@@ -368,7 +406,7 @@ The API is the same on MSW 2 and MSW 3. Only your MSW imports differ: on MSW 3, 
 | `createMswDevToolsPlugin(options?)` | Create the TanStack DevTools plugin config object. |
 | `useMockRefetch(operation, refetch)` | React hook that auto-refetches when mock config changes for a specific operation. Accepts an `OperationHandle` (recommended) or a raw operation-name string. |
 | `startWorker(options?)` | Manually start the MSW service worker. |
-| `stopWorker()` | Stop the worker and detach the devtools from it. Registered mocks and persisted config are kept; the LIVE list is emptied. |
+| `stopWorker()` | Stop the worker and detach the devtools from it. Registered mocks and persisted config are kept; the LIVE list and the list of unmocked requests are emptied. |
 | `getWorker()` | Get the current MSW `SetupWorker` instance (or `null`). |
 | `mockRegistry` | Singleton registry instance (subscribe, get, unregister). |
 | `useMockStore` | Zustand store hook for mock operation state. |
@@ -391,19 +429,22 @@ The API is the same on MSW 2 and MSW 3. Only your MSW imports differ: on MSW 3, 
 
 | Type | Description |
 | --- | --- |
-| `RestMockDef` | Input for `registerRestMocks` -- `{ handler?, variants?, operationName?, group? }` |
-| `GraphqlMockDef` | Input for `registerGraphqlMocks` -- `{ handler?, variants?, operationName?, operationType?, group? }` |
+| `RestMockDef` | Input for `registerRestMocks` -- `{ handler?, variants?, operationName?, group?, schema? }` |
+| `GraphqlMockDef` | Input for `registerGraphqlMocks` -- `{ handler?, variants?, operationName?, operationType?, group?, schema? }` |
+| `ResponseSchema` | A schema for a mock's JSON body: any object that implements Standard Schema (zod, valibot, arktype, ...) |
 | `OperationHandle` | Type-safe reference to a registered operation -- `{ operationName }`. Pass to `useMockRefetch`. |
 | `OperationHandlesFor<Defs>` | Return type of the register functions: a tuple of `OperationHandle`s also indexable by `operationName`. Keys are literal when every def has an explicit `operationName`, so `handles["typo"]` is a type error. |
 | `OperationHandles` | The untyped form: `OperationHandle[]` indexable by any string. |
-| `HandlerVariant` | A resolved variant stored in the registry -- `{ handler, id, label, options? }` |
-| `HandlerVariantInput<H>` | What you pass as a variant: a bare handler or `{ handler, label }` |
+| `HandlerVariant` | A resolved variant stored in the registry -- `{ handler, id, label, options?, schema? }` |
+| `HandlerVariantInput<H>` | What you pass as a variant: a bare handler or `{ handler, label?, schema? }` |
 | `RestHandlerLike` / `GraphqlHandlerLike` | The handler shapes the register functions accept. MSW 2 and 3 handlers both satisfy them; an `http.*` handler is not a `GraphqlHandlerLike`. |
 | `HandlerOptions` | The handler options the devtools keep when wrapping a variant -- `{ once? }` |
 | `RestMockDescriptor` | Internal descriptor for a registered REST operation -- `{ type: "rest", method, path: string \| RegExp, operationName, group?, variants }` |
 | `GraphQLMockDescriptor` | Internal descriptor for a registered GraphQL operation -- `{ type: "graphql", operationName, graphqlOperationName, operationType, endpoint, group?, variants }`. `graphqlOperationName` is what the handler matches on; `operationName` is the display name |
 | `MockOperationDescriptor` | Union of `RestMockDescriptor` and `GraphQLMockDescriptor` |
 | `OperationMockConfig` | Per-operation runtime state (enabled, active variant, overrides) |
+| `UnmockedRequest` | An entry of the unmocked list in the store -- `{ key, method, url, graphql, count, status, responseJson }` |
+| `PanelMock` | A mock created in the panel, as saved in the store -- `{ method, url, graphql, status, body }` |
 | `MswDevToolAdapter` | Interface for creating custom adapters |
 | `MockChangeType` | `"toggle" \| "variant" \| "json-override" \| "status-override" \| "headers-override" \| "delay-override" \| "error-override" \| "enable-all" \| "disable-all"` |
 | `ALL_OPERATIONS` | Sentinel `operationName` (`"*"`) carried by bulk `enable-all` / `disable-all` events. Use `affectsOperation(event, name)` in custom adapters to match it. |

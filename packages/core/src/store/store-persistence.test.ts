@@ -7,6 +7,7 @@ const fallback: PersistedMockState = {
   filter: "all",
   isGrouped: true,
   operations: {},
+  panelMocks: {},
   sort: "default",
 };
 
@@ -36,6 +37,61 @@ describe("sanitizePersistedState", () => {
   it("keeps only string entries in collapsedGroups", () => {
     const result = sanitize({ collapsedGroups: ["Users", 1, null, "Auth"] }, fallback);
     expect(result.collapsedGroups).toStrictEqual(["Users", "Auth"]);
+  });
+
+  it("keeps well-formed panel-made mocks and drops the rest", () => {
+    const rest = { body: "{}", graphql: null, method: "GET", status: 200, url: "https://a.test/a" };
+    const gql = {
+      body: '{"data":{}}',
+      graphql: { operationName: "GetTeam", operationType: "mutation" },
+      method: "POST",
+      status: 200,
+      url: "https://a.test/graphql",
+    };
+    const result = sanitize(
+      {
+        panelMocks: {
+          "GET /a": { ...rest, extra: true },
+          GetTeam: gql,
+          NoBody: { ...rest, body: 1 },
+          NoGraphqlField: { body: "{}", method: "GET", status: 200, url: "https://a.test/b" },
+          NoMethod: { ...rest, method: null },
+          NoStatus: { ...rest, status: "200" },
+          NoUrl: { ...rest, url: undefined },
+          NotAnObject: "mock",
+          Subscription: { ...gql, graphql: { operationName: "On", operationType: "subscription" } },
+          Unnamed: { ...gql, graphql: { operationName: null, operationType: "query" } },
+        },
+      },
+      fallback
+    );
+
+    expect(result.panelMocks).toStrictEqual({
+      "GET /a": rest,
+      GetTeam: gql,
+      NoGraphqlField: { ...rest, url: "https://a.test/b" },
+    });
+  });
+
+  it("keeps panel-made mocks out of a state that has none saved", () => {
+    expect(sanitize({ panelMocks: "nope" }, fallback).panelMocks).toStrictEqual({});
+  });
+
+  it("takes the saved panel-made mocks as the whole set, so one deleted in another tab stays deleted", () => {
+    const kept = { body: "{}", graphql: null, method: "GET", status: 200, url: "https://a.test/a" };
+    const deletedElsewhere = { ...kept, url: "https://a.test/b" };
+    const thisTab = { ...fallback, panelMocks: { "GET /a": kept, "GET /b": deletedElsewhere } };
+
+    expect(sanitize({ panelMocks: { "GET /a": kept } }, thisTab).panelMocks).toStrictEqual({
+      "GET /a": kept,
+    });
+  });
+
+  it("keeps this tab's panel-made mocks when what is saved has no set of them", () => {
+    const kept = { body: "{}", graphql: null, method: "GET", status: 200, url: "https://a.test/a" };
+    const thisTab = { ...fallback, panelMocks: { "GET /a": kept } };
+
+    expect(sanitize({ filter: "live" }, thisTab).panelMocks).toStrictEqual({ "GET /a": kept });
   });
 
   it("normalises operation configs and keeps a saved variant id as it is", () => {

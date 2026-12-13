@@ -1,5 +1,6 @@
 import type { GraphqlHandlerLike, HandlerOptions, RestHandlerLike } from "#/msw/msw-internals";
 import type { OperationMockConfig } from "#/store/types";
+import type { ResponseSchema } from "./response-schema";
 
 // ---------------------------------------------------------------------------
 // Handler Variant — wraps a user-provided MSW handler as a selectable variant
@@ -18,14 +19,20 @@ export interface HandlerVariant {
   label: string;
   /** Handler options (e.g. `{ once: true }`) carried over from the user's handler. */
   options?: HandlerOptions;
+  /** The schema this variant's JSON body is checked against in the editor, when one was given. */
+  schema?: ResponseSchema;
 }
 
 // ---------------------------------------------------------------------------
 // Public input types — what users pass to registerRestMocks / registerGraphqlMocks
 // ---------------------------------------------------------------------------
 
-/** A variant input is either a bare handler or an object with an optional label. */
-export type HandlerVariantInput<H> = H | { handler: H; label?: string };
+/**
+ * A variant input is either a bare handler or an object with an optional
+ * label and an optional schema for this variant's JSON body, which takes the
+ * place of the mock's own `schema`.
+ */
+export type HandlerVariantInput<H> = H | { handler: H; label?: string; schema?: ResponseSchema };
 
 export interface RestMockDef {
   /** Optional grouping label (e.g. journey name, feature area). */
@@ -37,6 +44,13 @@ export interface RestMockDef {
    * Default: `"METHOD /pathname"` derived from the handler info.
    */
   operationName?: string;
+  /**
+   * A schema for the JSON response body (zod, valibot, arktype or anything
+   * else that implements Standard Schema). The panel's JSON editor lists
+   * where an edited body differs from it; the body is still served as written.
+   * Applies to every variant that has no `schema` of its own.
+   */
+  schema?: ResponseSchema;
   /** Multiple handler variants for the same endpoint. */
   variants?: HandlerVariantInput<RestHandlerLike>[];
 }
@@ -53,6 +67,13 @@ export interface GraphqlMockDef {
   operationName?: string;
   /** Override the auto-derived operation type ("query" | "mutation" | "operation"). */
   operationType?: GraphQLOperationType;
+  /**
+   * A schema for the whole JSON response body, `data` and `errors` included (zod, valibot, arktype or anything
+   * else that implements Standard Schema). The panel's JSON editor lists
+   * where an edited body differs from it; the body is still served as written.
+   * Applies to every variant that has no `schema` of its own.
+   */
+  schema?: ResponseSchema;
   /** Multiple handler variants for the same endpoint. */
   variants?: HandlerVariantInput<GraphqlHandlerLike>[];
 }

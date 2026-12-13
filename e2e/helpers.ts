@@ -426,3 +426,78 @@ export const selectOperation = async (page: Page, operationName: string) => {
   // Wait for detail panel to render
   await expect(page.getByRole("button", { name: "Toggle mock" })).toBeVisible({ timeout: 3000 });
 };
+
+/** The request the Fetch page sends that no mock is registered for. */
+const UNMOCKED_PATH = "/api/v2/pokemon/25";
+const UNMOCKED_MOCK_NAME = `GET ${UNMOCKED_PATH}`;
+
+/**
+ * The whole life of a mock made in the panel, in a real browser:
+ * the request shows in the Unmocked tab with its real answer, "Mock this
+ * request" turns it into a mock that answers the page, the mock is still
+ * there after a reload, and "Delete mock" sends the request back to the network.
+ *
+ * The answer on the page is the stand-in's `pokemon-25` while the request is
+ * unmocked, and the edited name once the mock serves it.
+ */
+export const expectUnmockedRequestBecomesMock = async (
+  page: Page,
+  options: { path: string; persistenceKey?: string }
+) => {
+  await stubLivePokeApi(page.context(), { force: true });
+  await enableAllMocksViaStorage(page, {
+    persistenceKey: options.persistenceKey,
+    seedOnce: true,
+  });
+  await page.goto(options.path);
+  await waitForDemoReady(page);
+  await openDevToolsPanel(page);
+
+  const answer = page.getByTestId("unmocked-example-answer");
+  await expect(answer).toHaveText("pokemon-25");
+
+  // Listed with the real answer.
+  const unmockedTab = page.getByRole("tab", { name: /Unmocked/u });
+  await unmockedTab.click();
+  const unmockedRow = page.getByTestId("unmocked-row").filter({ hasText: UNMOCKED_PATH });
+  await expect(unmockedRow).toBeVisible();
+  await unmockedRow.click();
+  await expect(page.getByTestId("unmocked-response")).toContainText("pokemon-25");
+
+  // Mocked: a normal operation, switched on, filled with that answer.
+  await page.getByRole("button", { name: "Mock this request" }).click();
+  const mockRow = page.getByTestId("operation-row").filter({ hasText: UNMOCKED_MOCK_NAME });
+  await expect(mockRow).toBeVisible();
+  await expect(page.getByRole("button", { name: "Toggle mock" })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
+  const editor = page.locator("textarea").last();
+  await expect(editor).toHaveValue(/pokemon-25/u);
+
+  // The page is answered by the mock: a name the network never sends.
+  await editor.fill('{"name":"mocked-pikachu"}');
+  await expect(answer).toHaveText("mocked-pikachu");
+
+  // Kept across a reload, and in place before the page's first request.
+  await page.reload();
+  await waitForDemoReady(page);
+  await openDevToolsPanel(page);
+  await expect(answer).toHaveText("mocked-pikachu");
+  await expect(mockRow).toBeVisible();
+
+  // Deleted: the request goes to the network again and is listed again.
+  await selectOperation(page, UNMOCKED_MOCK_NAME);
+  await page.getByRole("button", { name: "Delete mock" }).click();
+  await expect(mockRow).toHaveCount(0);
+  await expect(answer).toHaveText("pokemon-25");
+  await unmockedTab.click();
+  await expect(unmockedRow).toBeVisible();
+
+  // Gone for good.
+  await page.reload();
+  await waitForDemoReady(page);
+  await openDevToolsPanel(page);
+  await expect(answer).toHaveText("pokemon-25");
+  await expect(mockRow).toHaveCount(0);
+};

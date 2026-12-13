@@ -15,11 +15,13 @@ export const useRegistryDescriptors = (): MockOperationDescriptor[] =>
 
 export const useListStoreSelectors = () => ({
   clearSeenOperations: useMockStore((s) => s.clearSeenOperations),
+  clearUnmockedRequests: useMockStore((s) => s.clearUnmockedRequests),
   disableAll: useMockStore((s) => s.disableAll),
   enableAll: useMockStore((s) => s.enableAll),
   operations: useMockStore((s) => s.operations),
   seenOperations: useMockStore((s) => s.seenOperations),
   setEnabled: useMockStore((s) => s.setEnabled),
+  unmockedRequests: useMockStore((s) => s.unmockedRequests),
   workerStatus: useMockStore((s) => s.workerStatus),
 });
 

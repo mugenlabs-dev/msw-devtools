@@ -433,3 +433,111 @@ export const AutoRefetchDemo = () => {
     </div>
   );
 };
+
+// ---------------------------------------------------------------------------
+// 7. Unmocked Requests — turn a real request into a mock from the panel
+// ---------------------------------------------------------------------------
+
+const UNMOCKED_CAPTIONS = [
+  "A request with no mock goes to the real API, and is listed in the Unmocked tab.",
+  "Select it and press Mock this request…",
+  "…and it becomes a mock, switched on and filled with the real answer.",
+  "Edit it like any other mock. It is saved in the browser: no code.",
+];
+
+const DemoTab = ({ active, children }: { active: boolean; children: ReactNode }) => (
+  <span
+    className={`border-b-2 px-1.5 pb-1 transition-colors duration-300 ${active ? "border-[#6366f1] text-[#e0e0e0]" : "border-transparent text-[#666]"}`}
+  >
+    {children}
+  </span>
+);
+
+export const UnmockedRequestsDemo = () => {
+  const { phase, ref } = useDemoPhase(UNMOCKED_CAPTIONS.length, 2100);
+  const mocked = phase >= 2;
+
+  return (
+    <div ref={ref}>
+      <DemoShell caption={UNMOCKED_CAPTIONS[phase]}>
+        <div className="flex items-center gap-2 border-b border-[#2a2a2a] px-1">
+          <DemoTab active={mocked}>Mocks {mocked ? 3 : 2}</DemoTab>
+          <DemoTab active={!mocked}>
+            Unmocked <span className={mocked ? "" : "text-[#fbbf24]"}>{mocked ? 0 : 1}</span>
+          </DemoTab>
+        </div>
+        <div
+          className={`flex items-center justify-between gap-2 rounded-md bg-[#1a1a1a] px-2.5 py-2 ring-1 transition-shadow duration-300 ${mocked ? "ring-transparent" : "ring-[#fbbf24]/40"}`}
+        >
+          <span className="flex min-w-0 items-center gap-1.5">
+            <TypeTag type="REST" />
+            <OpName>GET /api/orders</OpName>
+          </span>
+          {mocked ? (
+            <MockSwitch on />
+          ) : (
+            <span
+              className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] transition-colors duration-300 ${phase === 1 ? "border-[#6366f1] bg-[#6366f1]/30 text-[#c7d2fe]" : "border-[#444] text-[#888]"}`}
+            >
+              Mock this request
+            </span>
+          )}
+        </div>
+        <div
+          className={`px-2.5 transition-colors duration-300 ${mocked ? "text-[#a5b4fc]" : "text-[#fbbf24]"}`}
+        >
+          → 200 · {mocked ? "mock · variant Captured" : "real network · no mock"}
+        </div>
+      </DemoShell>
+    </div>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// 8. Response Schemas — the editor lists where a body stops matching
+// ---------------------------------------------------------------------------
+
+const SCHEMA_STEPS: { caption: string; id: string; issue: boolean }[] = [
+  { caption: "Register a mock with a schema: zod, valibot, arktype…", id: "7", issue: false },
+  { caption: "Edit the body in the panel…", id: '"seven"', issue: false },
+  { caption: "…and the editor lists where it no longer matches.", id: '"seven"', issue: true },
+  { caption: "It is a warning: the body is still served as written.", id: '"seven"', issue: true },
+];
+
+export const ResponseSchemaDemo = () => {
+  const { phase, ref } = useDemoPhase(SCHEMA_STEPS.length, 2100);
+  const step = SCHEMA_STEPS[phase];
+  const edited = step.id !== "7";
+
+  return (
+    <div ref={ref}>
+      <DemoShell caption={step.caption}>
+        <div
+          className={`rounded-md border bg-[#161616] px-2.5 py-2 leading-relaxed transition-colors duration-300 ${step.issue ? "border-[#fbbf24]/60" : "border-transparent"}`}
+        >
+          <div className="text-[#8b8b8b]">{"{"}</div>
+          <div className="pl-3 text-[#8b8b8b]">
+            <span className="text-[#93c5fd]">"id"</span>:{" "}
+            <span
+              className={`rounded px-0.5 transition-colors duration-300 ${edited ? "bg-[#6366f1]/30 text-[#c7d2fe]" : "text-[#fcd34d]"}`}
+            >
+              {step.id}
+            </span>
+            ,
+          </div>
+          <div className="pl-3 text-[#8b8b8b]">
+            <span className="text-[#93c5fd]">"name"</span>:{" "}
+            <span className="text-[#fca5a5]">"Alice"</span>
+          </div>
+          <div className="text-[#8b8b8b]">{"}"}</div>
+        </div>
+        <div
+          className={`px-1 text-[#fbbf24] transition-opacity duration-300 ${step.issue ? "opacity-100" : "opacity-0"}`}
+        >
+          <div>Doesn&apos;t match the schema (1). Still served as written.</div>
+          <div className="text-[#d4a72c]">id · expected number, received string</div>
+        </div>
+      </DemoShell>
+    </div>
+  );
+};
