@@ -356,10 +356,10 @@ void startWorker({
       <ApiEntry
         badge="union"
         badgeVariant="default"
-        description='Change kind on each adapter event. Status code and header edits dispatch "status-override" and "headers-override" so clients refetch the overridden response. Enable all / Disable all dispatch a single event whose operationName is ALL_OPERATIONS.'
+        description='Change kind on each adapter event. Every edit in the panel dispatches one, so clients refetch the overridden response: "status-override" and "headers-override" for a status code or header edit, "reset" when Reset all puts a mock back. Enable all / Disable all dispatch a single event whose operationName is ALL_OPERATIONS.'
         name="MockChangeType"
         signature={
-          '"toggle" | "variant" | "json-override" | "status-override" | "headers-override" | "enable-all" | "disable-all"'
+          '"toggle" | "variant" | "json-override" | "status-override" | "headers-override" | "delay-override" | "error-override" | "reset" | "enable-all" | "disable-all"'
         }
       />
     </ApiCategory>

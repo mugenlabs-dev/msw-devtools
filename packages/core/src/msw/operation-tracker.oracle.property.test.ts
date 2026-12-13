@@ -85,10 +85,10 @@
  * with `fetch`, so their exclusion from the list is not judged here. What a
  * switched-off operation's request receives is not judged: only that it is
  * marked. Only which handler answers is compared, not the response it builds.
- * The "Clear seen" button is not driven. The paths, regexes and request URLs
- * come from the fixed vocabularies below, not from arbitrary strings. The
- * tracker cannot know which press started a move, so any press before it
- * counts; a click that arrives with no pointer or key event is not a press.
+ * The paths, regexes and request URLs come from the fixed vocabularies below,
+ * not from arbitrary strings. The tracker cannot know which press started a
+ * move, so any press before it counts; a click that arrives with no pointer or
+ * key event is not a press.
  */
 import type { Observation, Verdict } from "@tanstack/oracles";
 import { differs, oracleProperty, pass, violation, withinTurns } from "@tanstack/oracles";
@@ -1565,7 +1565,7 @@ oracleProperty<History, Expectation[]>({
     authority:
       'README, Features: "The list resets when the page (pathname) changes, not on query-string or history-state updates". Project decision, 2026-12-12: "if navigating out of the current page, the LIVE badge should disappear if said request is not in the new page", and requests the new page makes before the URL changes must keep their badge ("Fix it"). The rule for which requests those are (everything requested since the last press, for a pushState or replaceState) was decided on 2026-12-12, with its edge cases: one press covers one page change, a back or forward move empties the list, and so does a page change with no press.',
     limits:
-      'Navigations are pushState, replaceState and back; forward, hash-only changes and full page loads are not driven. A press is a pointerdown or a keydown; the tracker cannot know which press started a move. The "Clear seen" button is not driven.',
+      "Navigations are pushState, replaceState and back; forward, hash-only changes and full page loads are not driven. A press is a pointerdown or a keydown; the tracker cannot know which press started a move.",
     statement:
       "For every sequence of requests, presses and navigations: a pushState or replaceState that changes location.pathname leaves on the LIVE list exactly the operations requested since the last press, when no page change has used that press already, and leaves it empty otherwise; a back that changes the pathname leaves it empty; a navigation that keeps the pathname, and a press, leave it as it was.",
   },

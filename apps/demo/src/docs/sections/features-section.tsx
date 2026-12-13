@@ -123,7 +123,7 @@ const FEATURES: {
   {
     demo: LiveOverridesDemo,
     description:
-      "Edit response JSON, status codes, and headers directly in the panel. Need to test how your UI handles a 500? A missing field? Just change it and the response updates instantly — no handler code to touch.",
+      "Edit response JSON, status codes, headers and delays directly in the panel. Need to test how your UI handles a 500? A missing field? Just change it and the response updates instantly — no handler code to touch. The list marks each mock you have changed, and Reset all puts a mock back.",
     icon: () => <PenLine className="size-[1cap]" size={ICON_SIZE} />,
     title: "Live Overrides",
   },

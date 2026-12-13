@@ -92,6 +92,29 @@ const OpName = ({ children }: { children: ReactNode }) => (
   <span className="truncate text-[#e0e0e0]">{children}</span>
 );
 
+const MARK_TONES = {
+  changed:
+    "border-[color-mix(in_oklch,oklch(86.1%_0.173_91.9)_55%,transparent)] text-[oklch(86.1%_0.173_91.9)]",
+  error: "border-[#ef4444]/60 text-[#ef4444]",
+};
+
+/** The panel's outlined mark for something changed on a mock. */
+const ChangeMark = ({
+  children,
+  shown = true,
+  tone = "changed",
+}: {
+  children: ReactNode;
+  shown?: boolean;
+  tone?: keyof typeof MARK_TONES;
+}) => (
+  <span
+    className={`shrink-0 rounded border px-1 leading-[14px] whitespace-nowrap transition-opacity duration-300 ${MARK_TONES[tone]} ${shown ? "opacity-100" : "opacity-0"}`}
+  >
+    {children}
+  </span>
+);
+
 // ---------------------------------------------------------------------------
 // 1. Toggle Mocks — flip a handler off and watch it pass through
 // ---------------------------------------------------------------------------
@@ -180,46 +203,93 @@ export const SwitchVariantsDemo = () => {
 };
 
 // ---------------------------------------------------------------------------
-// 3. Live Overrides — edit status / JSON right in the panel
+// 3. Live Overrides — force an error, edit the body, then put the mock back
 // ---------------------------------------------------------------------------
 
-const STATUS_OPTIONS = [200, 401, 404, 500] as const;
+const ERROR_OPTIONS = [401, 404, 500] as const;
+const FORCED_ERROR = 500;
+const OWN_WEIGHT = "905";
 
-const OVERRIDE_STEPS: { caption: string; status: number; weight: string }[] = [
-  { caption: "The captured response, ready to edit.", status: 200, weight: "905" },
-  { caption: "Need to test your error UI? Force a 500.", status: 500, weight: "905" },
-  { caption: "Or rewrite the JSON body on the fly.", status: 200, weight: "9001" },
-  { caption: "Every change applies to the next request instantly.", status: 200, weight: "905" },
+const OVERRIDE_STEPS: { caption: string; error: boolean; reset: boolean; weight: string }[] = [
+  {
+    caption: "The captured response, ready to edit.",
+    error: false,
+    reset: false,
+    weight: OWN_WEIGHT,
+  },
+  {
+    caption: "Need to test your error UI? Force a 500.",
+    error: true,
+    reset: false,
+    weight: OWN_WEIGHT,
+  },
+  {
+    caption: "Or rewrite the JSON body on the fly.",
+    error: false,
+    reset: false,
+    weight: "9001",
+  },
+  {
+    caption: "Each change is marked on the mock. Reset all puts it back.",
+    error: false,
+    reset: true,
+    weight: "9001",
+  },
 ];
 
 export const LiveOverridesDemo = () => {
   const { phase, ref } = useDemoPhase(OVERRIDE_STEPS.length, 2100);
   const step = OVERRIDE_STEPS[phase];
-  const edited = step.weight !== "905";
+  const edited = step.weight !== OWN_WEIGHT;
+  const changed = step.error || edited;
 
   return (
     <div ref={ref}>
       <DemoShell caption={step.caption}>
-        <div className="flex items-center gap-1.5 px-1">
-          <span className="mr-1 text-[#666]">status</span>
-          {STATUS_OPTIONS.map((code) => {
-            const activeClasses =
-              code === 200
-                ? "border-[#4ade80]/60 bg-[#4ade80]/15 text-[#4ade80]"
-                : "border-[#ef4444]/60 bg-[#ef4444]/15 text-[#ef4444]";
-            return (
-              <span
-                className={`rounded border px-1.5 py-0.5 transition-colors duration-300 ${
-                  step.status === code ? activeClasses : "border-[#333] text-[#666]"
-                }`}
-                key={code}
-              >
-                {code}
-              </span>
-            );
-          })}
+        <div className="flex h-[18px] items-center gap-1.5 px-1">
+          <OpName>GET Charizard</OpName>
+          {/* One slot for both marks, so the name and the button never move. */}
+          <span className="grid">
+            <span className="col-start-1 row-start-1 flex">
+              <ChangeMark shown={step.error} tone="error">
+                {FORCED_ERROR}
+              </ChangeMark>
+            </span>
+            <span className="col-start-1 row-start-1 flex">
+              <ChangeMark shown={edited}>body</ChangeMark>
+            </span>
+          </span>
+          <span
+            className={`ml-auto shrink-0 rounded border px-1.5 transition-[opacity,color,background-color,border-color] duration-300 ${step.reset ? "border-[#6366f1] bg-[#6366f1]/30 text-[#c7d2fe]" : "border-[#444] text-[#888]"} ${changed ? "opacity-100" : "opacity-0"}`}
+          >
+            Reset all
+          </span>
         </div>
-        <div className="rounded-md bg-[#161616] px-2.5 py-2 leading-relaxed">
+        <div className="flex items-center gap-1.5 px-1">
+          <span className="text-[#666]">status</span>
+          <span
+            className={`rounded border border-[#444] bg-[#252525] px-1.5 py-0.5 text-[#e0e0e0] transition-opacity duration-300 ${step.error ? "opacity-50" : "opacity-100"}`}
+          >
+            200
+          </span>
+          <span className="ml-1 text-[#666]">error</span>
+          {ERROR_OPTIONS.map((code) => (
+            <span
+              className={`rounded border px-1.5 py-0.5 transition-colors duration-300 ${
+                step.error && code === FORCED_ERROR
+                  ? "border-[#ef4444]/60 bg-[#ef4444]/15 text-[#ef4444]"
+                  : "border-[#333] text-[#666]"
+              }`}
+              key={code}
+            >
+              {code}
+            </span>
+          ))}
+        </div>
+        {/* A forced error answers on its own: the body is kept, dimmed, and not served. */}
+        <div
+          className={`rounded-md bg-[#161616] px-2.5 py-2 leading-relaxed transition-opacity duration-300 ${step.error ? "opacity-50" : "opacity-100"}`}
+        >
           <div className="text-[#8b8b8b]">{"{"}</div>
           <div className="pl-3 text-[#8b8b8b]">
             <span className="text-[#93c5fd]">"name"</span>:{" "}
@@ -282,71 +352,101 @@ export const LiveTrackingDemo = () => {
 };
 
 // ---------------------------------------------------------------------------
-// 5. Filter & Sort — cut a long handler list down to what matters
+// 5. Filter & Sort — find one mock, or cut a long list down to what matters
 // ---------------------------------------------------------------------------
 
-const FILTER_CHIPS = ["All", "Live", "REST", "GraphQL"] as const;
+type FilterChip = "All" | "Edited" | "GraphQL" | "Live" | "On" | "REST";
 
-const FILTER_CAPTIONS = [
-  "36 handlers registered? The list view shows them all…",
-  "…filter by “live” to see what this page actually calls…",
-  "…or by protocol when you're hunting one handler down.",
-  "GraphQL only — combined with sorting, nothing hides.",
+// The panel's own order. The Edited chip carries how many mocks are edited.
+const FILTER_CHIPS: { chip: FilterChip; label: string }[] = [
+  { chip: "All", label: "All" },
+  { chip: "Live", label: "Live" },
+  { chip: "On", label: "On" },
+  { chip: "Edited", label: "Edited 1" },
+  { chip: "REST", label: "REST" },
+  { chip: "GraphQL", label: "GraphQL" },
 ];
 
-const FILTER_ROWS: { live: boolean; name: string; type: "GQL" | "REST" }[] = [
-  { live: true, name: "GET Charizard", type: "REST" },
-  { live: true, name: "GetPancham", type: "GQL" },
-  { live: false, name: "GET Gengar", type: "REST" },
-  { live: false, name: "GetSnorlax", type: "GQL" },
+const FILTER_STEPS: { caption: string; chip: FilterChip; search: string }[] = [
+  { caption: "36 mocks registered? The list shows them all…", chip: "All", search: "" },
+  { caption: "…type part of a name to find one…", chip: "All", search: "char" },
+  {
+    caption: "…filter by Live to see what this page actually calls…",
+    chip: "Live",
+    search: "",
+  },
+  {
+    caption: "…or by Edited to see the mocks you changed in the panel.",
+    chip: "Edited",
+    search: "",
+  },
 ];
 
-const rowVisible = (row: (typeof FILTER_ROWS)[number], chip: (typeof FILTER_CHIPS)[number]) => {
-  if (chip === "All") {
-    return true;
+const FILTER_ROWS: { edited: boolean; live: boolean; name: string; type: "GQL" | "REST" }[] = [
+  { edited: true, live: true, name: "GET Charizard", type: "REST" },
+  { edited: false, live: true, name: "GetPancham", type: "GQL" },
+  { edited: false, live: false, name: "GET Gengar", type: "REST" },
+];
+
+const rowVisible = (row: (typeof FILTER_ROWS)[number], step: (typeof FILTER_STEPS)[number]) => {
+  if (!row.name.toLowerCase().includes(step.search)) {
+    return false;
   }
-  if (chip === "Live") {
+  if (step.chip === "Live") {
     return row.live;
   }
-  if (chip === "REST") {
-    return row.type === "REST";
+  if (step.chip === "Edited") {
+    return row.edited;
   }
-  return row.type === "GQL";
+  return true;
 };
 
 export const FilterSortDemo = () => {
-  const { phase, ref } = useDemoPhase(FILTER_CHIPS.length, 2000);
-  const chip = FILTER_CHIPS[phase];
+  const { phase, ref } = useDemoPhase(FILTER_STEPS.length, 2000);
+  const step = FILTER_STEPS[phase];
+  const searching = step.search !== "";
 
   return (
     <div ref={ref}>
-      <DemoShell caption={FILTER_CAPTIONS[phase]}>
+      <DemoShell caption={step.caption}>
         <div className="flex items-center gap-1.5 px-1">
-          {FILTER_CHIPS.map((label) => (
+          <span
+            className={`min-w-0 flex-1 truncate rounded border bg-[#252525] px-1.5 py-0.5 transition-colors duration-300 ${searching ? "border-[#6366f1] text-[#e0e0e0]" : "border-[#444] text-[#666]"}`}
+          >
+            {searching ? step.search : "Find a mock"}
+          </span>
+          <span className="flex shrink-0 items-center gap-2 rounded border border-[#444] bg-[#252525] px-1.5 py-0.5 text-[#e0e0e0]">
+            Default
+            <span className="text-[9px] text-[#666]">▾</span>
+          </span>
+        </div>
+        <div className="flex items-center gap-1 px-1">
+          {FILTER_CHIPS.map(({ chip, label }) => (
             <span
-              className={`rounded border px-1.5 py-0.5 transition-colors duration-300 ${
-                chip === label
+              className={`rounded border px-1 py-0.5 whitespace-nowrap transition-colors duration-300 ${
+                step.chip === chip
                   ? "border-[#6366f1]/70 bg-[#6366f1]/20 text-[#a5b4fc]"
                   : "border-[#333] text-[#666]"
               }`}
-              key={label}
+              key={chip}
             >
               {label}
             </span>
           ))}
         </div>
-        {/* Fixed-height list so collapsing rows never re-center the filter chips. */}
-        <div className="flex h-[118px] flex-col gap-1.5">
+        {/* Fixed-height list so collapsing rows never re-center the bars above. */}
+        <div className="flex h-[86px] flex-col gap-1.5">
           {FILTER_ROWS.map((row) => {
-            const visible = rowVisible(row, chip);
+            const visible = rowVisible(row, step);
             return (
               <div
-                className={`flex items-center justify-between gap-2 overflow-clip rounded-md bg-[#1a1a1a] px-2.5 transition-[max-height,padding,opacity] duration-300 ${visible ? "max-h-8 py-1.5 opacity-100" : "max-h-0 py-0 opacity-0"}`}
+                className={`flex items-center justify-between gap-2 overflow-clip rounded-md bg-[#1a1a1a] px-2.5 transition-[max-height,padding,opacity] duration-300 ${visible ? "max-h-8 py-1 opacity-100" : "max-h-0 py-0 opacity-0"}`}
                 key={row.name}
               >
                 <span className="flex min-w-0 items-center gap-1.5">
                   <TypeTag type={row.type} />
                   <OpName>{row.name}</OpName>
+                  {row.edited ? <ChangeMark>body</ChangeMark> : null}
                 </span>
                 <LiveBadge on={row.live} />
               </div>
