@@ -497,11 +497,16 @@ export const UnmockedRequestsDemo = () => {
 // 8. Response Schemas — the editor lists where a body stops matching
 // ---------------------------------------------------------------------------
 
+// Starts on the warning: the first frame is all a visitor who asked for less motion sees.
 const SCHEMA_STEPS: { caption: string; id: string; issue: boolean }[] = [
-  { caption: "Register a mock with a schema: zod, valibot, arktype…", id: "7", issue: false },
-  { caption: "Edit the body in the panel…", id: '"seven"', issue: false },
-  { caption: "…and the editor lists where it no longer matches.", id: '"seven"', issue: true },
+  {
+    caption: "Edit a body in the panel and the editor lists where it stops matching the schema.",
+    id: '"seven"',
+    issue: true,
+  },
   { caption: "It is a warning: the body is still served as written.", id: '"seven"', issue: true },
+  { caption: "Fix the value and the list goes away.", id: "7", issue: false },
+  { caption: "The schema comes from your mock: zod, valibot, arktype…", id: "7", issue: false },
 ];
 
 export const ResponseSchemaDemo = () => {
@@ -532,7 +537,7 @@ export const ResponseSchemaDemo = () => {
           <div className="text-[#8b8b8b]">{"}"}</div>
         </div>
         <div
-          className={`px-1 text-[#fbbf24] transition-opacity duration-300 ${step.issue ? "opacity-100" : "opacity-0"}`}
+          className={`px-1 text-[10px] text-[#fbbf24] transition-opacity duration-300 ${step.issue ? "opacity-100" : "opacity-0"}`}
         >
           <div>Doesn&apos;t match the schema (1). Still served as written.</div>
           <div className="text-[#d4a72c]">id · expected number, received string</div>
