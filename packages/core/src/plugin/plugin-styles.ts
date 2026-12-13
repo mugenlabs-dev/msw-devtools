@@ -18,7 +18,8 @@ export const ensurePluginStyles = (): void => {
   const style = document.createElement("style");
   style.id = STYLE_ID;
   style.textContent = `
-[data-msw-dt-input]:focus-visible {
+[data-msw-dt-input]:focus-visible,
+[data-msw-dt-input-box]:focus-within {
   outline: 2px solid ${theme.colors.accent} !important;
   outline-offset: 2px;
 }

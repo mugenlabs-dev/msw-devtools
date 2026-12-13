@@ -122,6 +122,36 @@ test.describe("Operation Detail Panel", () => {
     await expect(page.locator("button").filter({ hasText: "Reset to Default" })).not.toBeVisible();
   });
 
+  test("the JSON editor colours its text and keeps the caret in view while typing at the end", async ({
+    page,
+  }) => {
+    await waitForLiveBadges(page, 6);
+    await selectOperation(page, "GET Gengar");
+
+    const editor = page.locator("textarea").last();
+    const layer = page.getByTestId("json-highlight");
+    await expect(layer).toHaveText(await editor.inputValue());
+    // A key is shown in the key colour by the layer under the see-through field.
+    await expect(layer.locator("span", { hasText: '"name"' }).first()).toHaveCSS(
+      "color",
+      "rgb(147, 197, 253)"
+    );
+    await expect(editor).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+
+    // The box around the field scrolls, not the field. Typing at the end has to scroll it.
+    const box = page.locator("[data-msw-dt-input-box]");
+    await editor.click();
+    await page.keyboard.press("Meta+ArrowDown");
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type("\n\n\n\n\n\n\n\n");
+
+    await expect
+      .poll(() => box.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight))
+      .toBeLessThan(24);
+    await expect(box).toHaveJSProperty("scrollLeft", 0);
+    expect(await box.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  });
+
   test("error override buttons are visible and toggle correctly", async ({ page }) => {
     await selectOperation(page, "GET Gengar");
 

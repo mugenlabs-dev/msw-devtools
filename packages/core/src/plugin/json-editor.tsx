@@ -5,6 +5,7 @@ import type { ResponseSchema, SchemaIssue } from "#/registry/response-schema";
 import { findSchemaIssues } from "#/registry/response-schema";
 
 import { AlertCircle, RotateCcw } from "./icons";
+import { JsonHighlight } from "./json-highlight";
 import { focusableInputStyle, theme, transition } from "./theme";
 import { useHover } from "./use-hover";
 
@@ -18,6 +19,29 @@ interface JsonEditorProps {
 }
 
 const DEBOUNCE_WAIT = 600;
+
+/** Longer text is shown uncoloured: colouring it on every keystroke would slow typing. */
+const HIGHLIGHT_LIMIT = 50_000;
+
+/**
+ * What the text field and the coloured layer under it must share, so that
+ * every character of one lies exactly over the same character of the other.
+ */
+const textBoxStyle = {
+  fontFamily: theme.fontFamily.mono,
+  fontSize: theme.fontSize.base,
+  letterSpacing: "normal",
+  lineHeight: "1.5",
+  margin: 0,
+  overflowWrap: "break-word",
+  padding: theme.spacing.lg,
+  tabSize: 2,
+  textAlign: "start",
+  textIndent: 0,
+  textTransform: "none",
+  whiteSpace: "pre-wrap",
+  wordSpacing: "normal",
+} as const;
 
 const NO_ISSUES: SchemaIssue[] = [];
 
@@ -244,28 +268,62 @@ export const JsonEditor = ({ value, onChange, onReset, hasOverride, schema }: Js
           ) : null}
         </div>
       </div>
-      <textarea
-        aria-invalid={isValid ? undefined : true}
-        data-msw-dt-input=""
-        id={textareaId}
-        onChange={handleChange}
-        spellCheck={false}
+      {/*
+        The text field is see-through and lies over a layer that shows its text
+        in colour. Neither scrolls: the box around them does, so both are
+        always the same width and move together.
+      */}
+      <div
+        data-msw-dt-input-box=""
         style={{
           background: theme.colors.surface,
           border: `1px solid ${borderColor}`,
           borderRadius: theme.radius.lg,
-          color: theme.colors.textPrimary,
-          flex: 1,
-          fontFamily: theme.fontFamily.mono,
-          fontSize: theme.fontSize.base,
-          lineHeight: "1.5",
+          display: "flex",
+          // A basis in px: with no height to fill, the box is its minimum height and scrolls.
+          flex: "1 1 0px",
+          flexDirection: "column",
           minHeight: "120px",
           ...focusableInputStyle,
-          padding: theme.spacing.lg,
+          overflow: "auto",
           resize: "vertical",
         }}
-        value={localValue}
-      />
+      >
+        {/* As tall as the text, and never shorter than the box, so a click anywhere lands in the field. */}
+        <div style={{ flex: "1 0 auto", position: "relative" }}>
+          <pre
+            aria-hidden="true"
+            data-testid="json-highlight"
+            style={{ ...textBoxStyle, color: theme.colors.textPrimary, pointerEvents: "none" }}
+          >
+            <JsonHighlight isColoured={localValue.length <= HIGHLIGHT_LIMIT} text={localValue} />
+            {/* A last line that is empty has no height without something on it. */}
+            {localValue.endsWith("\n") ? " " : null}
+          </pre>
+          <textarea
+            aria-invalid={isValid ? undefined : true}
+            id={textareaId}
+            onChange={handleChange}
+            spellCheck={false}
+            style={{
+              ...textBoxStyle,
+              background: "transparent",
+              border: 0,
+              boxSizing: "border-box",
+              caretColor: theme.colors.textPrimary,
+              color: "transparent",
+              height: "100%",
+              inset: 0,
+              outline: "none",
+              overflow: "hidden",
+              position: "absolute",
+              resize: "none",
+              width: "100%",
+            }}
+            value={localValue}
+          />
+        </div>
+      </div>
       {hasSchemaIssues ? <SchemaIssueList issues={schemaIssues} /> : null}
     </div>
   );

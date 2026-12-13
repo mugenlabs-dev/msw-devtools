@@ -31,6 +31,14 @@ export const theme = {
     graphql,
     graphqlBg: "oklch(27.6% 0.09 296.3)",
     info: "oklch(62.3% 0.188 259.8)",
+    /** JSON in the editor. The docs site's feature demos use the same five colours. */
+    json: {
+      key: "#93c5fd",
+      literal: "#c4b5fd",
+      number: "#fcd34d",
+      punctuation: "#8b8b8b",
+      string: "#fca5a5",
+    },
     methodDelete: { bg: "oklch(33.7% 0.095 23.7)", color: error },
     methodGet: { bg: "oklch(34.6% 0.074 256)", color: rest },
     methodPatch: { bg: "oklch(31.1% 0.111 299.7)", color: graphql },
@@ -106,7 +114,8 @@ export const transition = (property: string): string =>
 
 /**
  * Base styles for the six panel inputs that previously used outline:none.
- * Pair with `data-msw-dt-input` so injected CSS can apply :focus-visible rings.
+ * Pair with `data-msw-dt-input` so injected CSS can apply :focus-visible rings
+ * (`data-msw-dt-input-box` on a box that shows the ring for the field inside it).
  */
 export const focusableInputStyle = {
   outline: "2px solid transparent",
