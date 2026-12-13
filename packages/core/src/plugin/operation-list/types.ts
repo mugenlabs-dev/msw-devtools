@@ -50,8 +50,6 @@ export interface GroupedOperationListProps {
 }
 
 export interface WorkerStatusBarProps {
-  clearSeenOperations: () => void;
-  seenOperations: Set<string>;
   status: { bg: string; color: string; label: string };
   workerStatus: WorkerStatus;
 }

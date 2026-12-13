@@ -1,13 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, fn } from "storybook/test";
+import { expect } from "storybook/test";
 import { theme } from "#/plugin/theme";
 import { statusConfig } from "./utils";
 import { WorkerStatusBar } from "./worker-status-bar";
 
 const meta: Meta<typeof WorkerStatusBar> = {
   args: {
-    clearSeenOperations: fn(),
-    seenOperations: new Set<string>(),
     status: statusConfig.idle,
     workerStatus: "idle",
   },
@@ -29,7 +27,6 @@ export const Idle: Story = {
   play: async ({ canvas, step }) => {
     await step("Verify idle state", async () => {
       await expect(canvas.getByText("MSW Idle")).toBeInTheDocument();
-      await expect(canvas.queryByRole("button", { name: /clear seen/iu })).not.toBeInTheDocument();
     });
   },
 };
@@ -67,26 +64,6 @@ export const WorkerError: Story = {
   play: async ({ canvas, step }) => {
     await step("Verify error state", async () => {
       await expect(canvas.getByText("MSW Error")).toBeInTheDocument();
-    });
-  },
-};
-
-export const ActiveWithSeenOps: Story = {
-  args: {
-    seenOperations: new Set(["GET /api/users", "POST /api/users"]),
-    status: statusConfig.active,
-    workerStatus: "active",
-  },
-  name: "Active With Seen Operations",
-  play: async ({ canvas, userEvent, step, args }) => {
-    await step("Verify clear button visible", async () => {
-      await expect(canvas.getByText("MSW Active")).toBeInTheDocument();
-      await expect(canvas.getByRole("button", { name: /clear seen/iu })).toBeInTheDocument();
-    });
-    await step("Click clear seen triggers callback", async () => {
-      const button = canvas.getByRole("button", { name: /clear seen/iu });
-      await userEvent.click(button);
-      await expect(args.clearSeenOperations).toHaveBeenCalledTimes(1);
     });
   },
 };

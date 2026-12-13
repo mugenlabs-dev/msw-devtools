@@ -14,7 +14,6 @@ export const useRegistryDescriptors = (): MockOperationDescriptor[] =>
   useSyncExternalStore(subscribeToRegistry, getRegistrySnapshot, getRegistryServerSnapshot);
 
 export const useListStoreSelectors = () => ({
-  clearSeenOperations: useMockStore((s) => s.clearSeenOperations),
   clearUnmockedRequests: useMockStore((s) => s.clearUnmockedRequests),
   disableAll: useMockStore((s) => s.disableAll),
   enableAll: useMockStore((s) => s.enableAll),

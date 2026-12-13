@@ -59,9 +59,4 @@ test.describe("DevTools Panel", () => {
     await expect(page.locator("button").filter({ hasText: "All On" })).toBeVisible();
     await expect(page.locator("button").filter({ hasText: "All Off" })).toBeVisible();
   });
-
-  test("has Clear seen button after operations are fetched", async ({ page }) => {
-    await waitForLiveBadges(page, 1);
-    await expect(page.locator("button").filter({ hasText: "Clear seen" })).toBeVisible();
-  });
 });

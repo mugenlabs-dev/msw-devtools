@@ -63,12 +63,7 @@ export const OperationList = ({
         width: "280px",
       }}
     >
-      <WorkerStatusBar
-        clearSeenOperations={store.clearSeenOperations}
-        seenOperations={store.seenOperations}
-        status={status}
-        workerStatus={store.workerStatus}
-      />
+      <WorkerStatusBar status={status} workerStatus={store.workerStatus} />
 
       <ListTabs
         mockCount={descriptors.length}

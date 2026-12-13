@@ -5,11 +5,8 @@ import {
   openDevToolsPanel,
   TOTAL_OPERATIONS,
   waitForDemoReady,
-  waitForLiveBadges,
 } from "./helpers";
 import { stubLivePokeApi } from "./live-api-stub";
-
-const LIVE_BADGE_REGEX = /^LIVE$/u;
 
 test.describe("Mock Toggling", () => {
   test.beforeEach(async ({ page }) => {
@@ -60,22 +57,5 @@ test.describe("Mock Toggling", () => {
     await expect(
       page.locator(`text=${TOTAL_OPERATIONS}/${TOTAL_OPERATIONS} active`).first()
     ).toBeVisible({ timeout: 5000 });
-  });
-
-  test("Clear seen button removes LIVE badges", async ({ page }) => {
-    await waitForLiveBadges(page, 6);
-
-    const liveBadgesBefore = await page
-      .locator("span")
-      .filter({ hasText: LIVE_BADGE_REGEX })
-      .count();
-    expect(liveBadgesBefore).toBeGreaterThan(0);
-
-    await page.locator("button").filter({ hasText: "Clear seen" }).click();
-
-    // Wait for LIVE badges to disappear
-    await expect(page.locator("span").filter({ hasText: LIVE_BADGE_REGEX })).toHaveCount(0, {
-      timeout: 5000,
-    });
   });
 });
