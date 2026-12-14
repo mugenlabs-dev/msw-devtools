@@ -25,6 +25,20 @@ const REST_METHODS = ["delete", "get", "head", "options", "patch", "post", "put"
 const isRestMethod = (method: string): method is (typeof REST_METHODS)[number] =>
   (REST_METHODS as readonly string[]).includes(method);
 
+/** A URL MSW reads as plain text on both majors: no character its path patterns give a meaning. */
+const PLAIN_URL = /^[a-z]+:\/\/[\w.-]+(?::\d+)?[\w\-.~%/]*$/iu;
+
+const REGEXP_SPECIAL = /[.*+?^${}()|[\]\\]/gu;
+
+/**
+ * What MSW matches a panel-made mock's URL with. MSW reads a string as a
+ * pattern, in which `:`, `*`, `(` and `+` among others have a meaning, so a
+ * URL with such a character would answer other URLs, or none. That URL is
+ * matched as an exact expression instead.
+ */
+const exactUrl = (url: string): string | RegExp =>
+  PLAIN_URL.test(url) ? url : new RegExp(`^${url.replace(REGEXP_SPECIAL, "\\$&")}$`, "u");
+
 /** What this module registered, by operation name. */
 const registered = new Map<string, MockOperationDescriptor>();
 
@@ -83,7 +97,7 @@ const registerWithDevtools = (operationName: string, mock: PanelMock): boolean =
     }
     const respond = respondWith(mock);
     const handler = createGraphqlHandlerFrom(prototype, {
-      endpoint: mock.url,
+      endpoint: exactUrl(mock.url),
       operationType: mock.graphql.operationType,
       predicate: mock.graphql.operationName,
       resolver: () => Promise.resolve(respond()),
@@ -99,7 +113,7 @@ const registerWithDevtools = (operationName: string, mock: PanelMock): boolean =
     registerRestMocks({
       group: PANEL_MOCK_GROUP,
       operationName,
-      variants: [{ handler: create(mock.url, respondWith(mock)), label: VARIANT_LABEL }],
+      variants: [{ handler: create(exactUrl(mock.url), respondWith(mock)), label: VARIANT_LABEL }],
     });
   }
   return true;

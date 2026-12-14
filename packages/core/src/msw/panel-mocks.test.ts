@@ -130,6 +130,23 @@ describe("panel-made mocks", () => {
       await expect(response?.json()).resolves.toStrictEqual({});
     });
 
+    it.each([
+      ["brackets", "/page/Mercury_(planet)", "/page/Mercury_planet"],
+      ["empty brackets", "/Products()", "/Products"],
+      ["a plus sign", "/tags/c++", "/tags/ccc"],
+      ["a colon", "/models/gemini:generate", "/models/gemini-other"],
+      ["a star", "/files/*", "/files/report"],
+      ["an escaped question mark", "/search/what%3F", "/search/wha"],
+    ])("answers a URL with %s in its path, and no other URL", async (_what, path, other) => {
+      const url = `${ORIGIN}${path}`;
+      panel.createPanelMock(list(restRequest({ key: `GET ${url}`, url })));
+
+      await expect(answerTo(new Request(url))).resolves.toBeInstanceOf(Response);
+      await expect(answerTo(new Request(`${url}?page=2`))).resolves.toBeInstanceOf(Response);
+      await expect(answerTo(new Request(`${ORIGIN}${other}`))).resolves.toBeUndefined();
+      await expect(answerTo(new Request(`${url}/more`))).resolves.toBeUndefined();
+    });
+
     it("keeps the method: a mock for a POST leaves a GET alone", async () => {
       panel.createPanelMock(list(restRequest({ key: `POST ${ORIGIN}/api/users`, method: "POST" })));
 
@@ -251,6 +268,21 @@ describe("panel-made mocks", () => {
       await expect(
         answerTo(graphqlPost("query GetOther { other { id } }"))
       ).resolves.toBeUndefined();
+    });
+
+    it("answers a GraphQL URL with pattern characters in it, and no other URL", async () => {
+      registerAppGraphqlMock();
+      const url = `${ORIGIN}/graphql/v1:batch`;
+      const post = (to: string): Request =>
+        new Request(to, {
+          body: JSON.stringify({ query: "query GetTeam { team { id } }" }),
+          headers: { "content-type": "application/json" },
+          method: "POST",
+        });
+      panel.createPanelMock(list(graphqlRequest({ key: `graphql query GetTeam ${url}`, url })));
+
+      await expect(answerTo(post(url))).resolves.toBeInstanceOf(Response);
+      await expect(answerTo(post(`${ORIGIN}/graphql/v1-other`))).resolves.toBeUndefined();
     });
 
     it("answers with an empty data object when the request never answered", async () => {
