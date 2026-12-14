@@ -2,7 +2,7 @@
 "@mugenlabs/msw-devtools": patch
 ---
 
-LIVE tracking now follows MSW's own matching. The devtools handler marks its operation when MSW hands it a request, so the tracker no longer matches URLs and GraphQL bodies itself. This fixes:
+LIVE badges now follow the handler MSW picked, instead of the devtools matching URLs and GraphQL bodies on their own. This fixes:
 
 - Handlers with a global (`g`) or sticky (`y`) regex path stopped being mocked once the devtools was installed, because the tracker read the same regex first.
 - A LIVE badge for a request MSW did not intercept: the same path on another origin or port, a GraphQL operation sent to another endpoint, a query named like a registered mutation, or any JSON POST with an `operationName` field.

@@ -69,6 +69,23 @@ registerRestMocks({
       </CodeBlock>
     </div>
 
+    <ul className={`${prose} mt-0 list-disc pl-5`}>
+      <li>
+        Give variants distinct labels. Each variant gets an id from its label, so a saved selection
+        survives reloads and reordering; variants with the same label are told apart by their order,
+        and the devtools log a console warning when that is the case.
+      </li>
+      <li>
+        A JSON override belongs to the variant it was written for. Selecting another variant clears
+        it.
+      </li>
+      <li>
+        <code className={inlineCode}>{"{ once: true }"}</code> is read from the first variant and
+        applies to the operation as a whole. The mock stays used up until it is registered again:
+        stopping and starting the worker does not renew it.
+      </li>
+    </ul>
+
     {/* Response schema */}
     <h3 className="text-text-primary mx-0 mt-6 mb-3 text-base font-semibold" id="response-schema">
       Check edited bodies against a schema
@@ -86,7 +103,9 @@ registerRestMocks({
       </a>{" "}
       library works (zod, valibot, arktype), and the package adds no dependency for it. It is a
       warning: the body is still served as written. The schema is checked against the whole JSON
-      body, so a GraphQL schema describes the <code className={inlineCode}>data</code> envelope too.
+      body, so a GraphQL schema describes the whole{" "}
+      <code className={inlineCode}>{"{ data, errors }"}</code> response, not only what is inside{" "}
+      <code className={inlineCode}>data</code>.
     </p>
     <div className="mb-6">
       <CodeBlock lang="typescript">

@@ -17,7 +17,7 @@ export const AdapterSection = () => (
       <code className={inlineCode}>MockChangeType</code> — including{" "}
       <code className={inlineCode}>status-override</code> and{" "}
       <code className={inlineCode}>headers-override</code> so clients refetch the overridden
-      response. Enable all / Disable all send one event whose{" "}
+      response. All on / All off send one event whose{" "}
       <code className={inlineCode}>operationName</code> is{" "}
       <code className={inlineCode}>ALL_OPERATIONS</code> (<code className={inlineCode}>*</code>).
       Built-in cache adapters ignore the name and refetch everything; custom adapters that compare{" "}
@@ -46,8 +46,8 @@ registerAdapter(createTanStackQueryAdapter(queryClient));`}
     <Accordion title="How it works">
       <p className={`${prose} !m-0`}>
         When you toggle a mock, switch variants, or edit status/headers/JSON in the devtools, a{" "}
-        <code className={inlineCode}>CustomEvent</code> is dispatched on the window. Enable all /
-        Disable all also fire once with <code className={inlineCode}>operationName</code>{" "}
+        <code className={inlineCode}>CustomEvent</code> is dispatched on the window. All on / All
+        off also fire once with <code className={inlineCode}>operationName</code>{" "}
         <code className={inlineCode}>*</code>. The TanStack Query adapter ignores the operation name
         and calls <code className={inlineCode}>queryClient.resetQueries()</code>, which removes
         cached data and refetches queries that have active subscriptions. Inactive queries are
@@ -86,9 +86,9 @@ const client = createClient({
         to your client&apos;s exchange pipeline. The exchange tracks all active operations and
         listens for mock update events on the window. When a mock changes, it uses{" "}
         <code className={inlineCode}>affectsOperation</code> so both per-operation events and bulk{" "}
-        <code className={inlineCode}>*</code> (Enable all / Disable all) match, then re-executes
-        those queries with a <code className={inlineCode}>&quot;network-only&quot;</code> request
-        policy, bypassing the cache and fetching fresh data from MSW.
+        <code className={inlineCode}>*</code> (All on / All off) match, then re-executes those
+        queries with a <code className={inlineCode}>&quot;network-only&quot;</code> request policy,
+        bypassing the cache and fetching fresh data from MSW.
       </p>
     </Accordion>
     <div className="mb-6" />
@@ -250,7 +250,7 @@ function UserCard() {
         marker that registers the library with the devtools. To get live updates, you use the{" "}
         <code className={inlineCode}>useMockRefetch</code> hook in your components. This hook
         listens for mock update events matching a specific operation name (including bulk{" "}
-        <code className={inlineCode}>*</code> Enable all / Disable all via{" "}
+        <code className={inlineCode}>*</code> All on / All off via{" "}
         <code className={inlineCode}>affectsOperation</code>) and calls your refetch callback when
         the mock changes. Clear the data you render at the start of that callback, then request.
         Otherwise the mocked payload stays up while the request runs, and after it fails.

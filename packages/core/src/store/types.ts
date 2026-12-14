@@ -68,10 +68,12 @@ export interface PanelMock {
 }
 
 export interface MockStoreState {
+  /** Saves a mock created in the panel under its operation name. */
   addPanelMock: (operationName: string, mock: PanelMock) => void;
   /** Response data captured from the last handler execution, keyed by operation name. */
   capturedResponseData: Map<string, string>;
   clearSeenOperations: () => void;
+  /** Empties the list of unmocked requests. */
   clearUnmockedRequests: () => void;
   /** Group names that are collapsed in the operation list. Persisted to localStorage. */
   collapsedGroups: Set<string>;
@@ -89,6 +91,7 @@ export interface MockStoreState {
   ) => void;
   /** Forgets a panel-made mock and the response captured for it. */
   removePanelMock: (operationName: string) => void;
+  /** Takes one request off the list of unmocked requests. */
   removeUnmockedRequest: (key: string) => void;
   /** Puts back the delay, status, headers, body and error of a mock. Its variant and on/off state stay. */
   resetOverrides: (operationName: string) => void;

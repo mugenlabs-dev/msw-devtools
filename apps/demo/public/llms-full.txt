@@ -22,7 +22,7 @@ A [TanStack DevTools](https://tanstack.com/devtools) plugin for managing [MSW](h
 
 - **Toggle Mocks** -- Enable or disable individual mock handlers on the fly
 - **Switch Variants** -- Swap between response variants (success, error, empty, custom)
-- **Live Overrides** -- Edit JSON response bodies, status codes, headers, and delays in real time. The JSON editor colours keys, strings, numbers and literals. The list marks each mock you have changed (status, delay, body, headers, forced error), and **Reset all** puts a mock back. Header overrides are merged into the handler's own headers. A `content-type` set there is kept next to a JSON override, and a `content-length` is ignored, so the length always matches the body. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched. An override changes only what it names, and network errors and `passthrough()` answers are never overridden
+- **Live Overrides** -- Edit JSON response bodies, status codes, headers, and delays in real time. The JSON editor colours keys, strings, numbers and literals. The list marks each mock you have changed (status, delay, body, headers, forced error), and **Reset all** puts a mock back. Header overrides are merged into the handler's own headers. A `content-type` set there is kept next to a JSON override, and a `content-length` is ignored, so a typed length cannot disagree with the body. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched. An override changes only what it names, and network errors and `passthrough()` answers are never overridden
 - **LIVE Tracking** -- See which operations have been intercepted by MSW on the current page. The list resets when the page (pathname) changes, not on query-string or history-state updates. An operation is LIVE whether its mock is on or off, and what was requested since your last click or key press is kept across a page change, so a route loader's requests keep their badge. A request counts from the moment MSW hands it to its mock, not from when the app sends it, so one sent just before a click and answered just after it keeps its badge too
 - **Unmocked Requests** -- A second tab lists the requests your app makes that no mock takes, with the real answer each one got. One click turns a request into a mock that starts with that answer, so an endpoint can be mocked and its edge cases tried before anyone has written a handler for it
 - **Response Schemas** -- Pass a zod, valibot or arktype schema (anything that implements [Standard Schema](https://standardschema.dev)) when you register a mock, and the JSON editor lists where an edited body no longer matches it
@@ -444,8 +444,9 @@ The API is the same on MSW 2 and MSW 3. Only your MSW imports differ: on MSW 3, 
 | `RestMockDescriptor` | Internal descriptor for a registered REST operation -- `{ type: "rest", method, path: string \| RegExp, operationName, group?, variants }` |
 | `GraphQLMockDescriptor` | Internal descriptor for a registered GraphQL operation -- `{ type: "graphql", operationName, graphqlOperationName, operationType, endpoint, group?, variants }`. `graphqlOperationName` is what the handler matches on; `operationName` is the display name |
 | `MockOperationDescriptor` | Union of `RestMockDescriptor` and `GraphQLMockDescriptor` |
-| `OperationMockConfig` | Per-operation runtime state (enabled, active variant, overrides) |
+| `OperationMockConfig` | Per-operation runtime state (enabled, active variant, overrides). `customJsonOverrideVariantId` is the variant a JSON override was written for |
 | `UnmockedRequest` | An entry of the unmocked list in the store -- `{ key, method, url, graphql, count, status, responseJson }` |
+| `GraphQLRequestOperation` | The GraphQL operation of an unmocked request or a panel-made mock -- `{ operationName, operationType }` |
 | `PanelMock` | A mock created in the panel, as saved in the store -- `{ method, url, graphql, status, body }` |
 | `MswDevToolAdapter` | Interface for creating custom adapters |
 | `MockChangeType` | `"toggle" \| "variant" \| "json-override" \| "status-override" \| "headers-override" \| "delay-override" \| "error-override" \| "reset" \| "enable-all" \| "disable-all"` |
@@ -467,6 +468,9 @@ The [changelog](https://github.com/mugenlabs-dev/msw-devtools/blob/main/packages
 - `stopWorker()` empties the LIVE list, and a JSON override on a response that is not JSON sets `content-type: application/json`.
 - Variants whose label has no ASCII letter or digit get ids of their own, so a saved selection of one falls back to the first variant once.
 - A handler registered with `{ once: true }` stays used up across `stopWorker()` and `startWorker()` and when other mocks register later, as in plain MSW. Before, each of those gave it one more answer.
+- A `content-length` in a header override is ignored.
+- `MockChangeType` gains `"reset"`, sent when **Reset all** is pressed, so a custom adapter that switches over every change type needs a case for it. `MockStoreState` has new members, so a store object built by hand needs them.
+- Requests no handler takes are listed in the panel's **Unmocked** tab from the moment the worker starts. The devtools read a copy of each JSON answer (up to 5 MB); the request and its answer are untouched.
 
 ### 0.9
 
@@ -479,7 +483,7 @@ The [changelog](https://github.com/mugenlabs-dev/msw-devtools/blob/main/packages
 
 ### 0.7
 
-- Adapter events: "Enable all" and "Disable all" send one event with `operationName` set to `ALL_OPERATIONS` (`"*"`). Custom adapters that filter by name should use `affectsOperation(event, name)`.
+- Adapter events: **All on** and **All off** (then called "Enable all" and "Disable all") send one event with `operationName` set to `ALL_OPERATIONS` (`"*"`). Custom adapters that filter by name should use `affectsOperation(event, name)`.
 - Variant ids are derived from the variant label (or the handler) instead of the position, so a saved variant selection may fall back to the first variant once.
 - `registerRestMocks` / `registerGraphqlMocks` return `OperationHandlesFor<Defs>`. With explicit `operationName`s, `handles["typo"]` is now a type error.
 - Peer ranges are bounded (for example `@apollo/client` `^3.0.0 || ^4.0.0`), and `@tanstack/react-devtools` is an optional peer at `^0.9.0`.
