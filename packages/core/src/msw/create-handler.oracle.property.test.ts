@@ -41,9 +41,14 @@
  * and so is a JSON override written for another variant than the one that
  * answers, as after the selected variant is renamed or removed.
  * A network error, a passthrough and a request the handler leaves to the next
- * handler stay what they were. README, Features: "Edit JSON response bodies, status codes,
- * headers, and delays"; "Header overrides are merged into the handler's own
- * headers".
+ * handler stay what they were. Two headers have a rule of their own. A
+ * `content-type` in a header override wins over the one a JSON override gives
+ * the body: it was typed on purpose. A `content-length` in a header override
+ * is ignored: the length is the body's to state. README, Features: "Edit JSON
+ * response bodies, status codes, headers, and delays"; "Header overrides are
+ * merged into the handler's own headers. A `content-type` set there is kept
+ * next to a JSON override, and a `content-length` is ignored, so the length
+ * always matches the body".
  *
  * An error override replaces the answer: for every handler and request, an
  * error override of 401, 404, 429 or 500 answers with that status and a JSON
@@ -88,7 +93,11 @@
  * is only held to the body's length once the body is replaced. A thrown error's
  * body carries a stack trace, so only its status is compared. One variant per
  * operation, or the second of two of the same shape: which id a variant gets
- * is the variant-id oracle's.
+ * is the variant-id oracle's. Three guards are not driven: an operation with
+ * no variants, a GraphQL operation whose first variant is not a GraphQL
+ * handler, and a descriptor of an unknown type. Registering a mock never
+ * builds one of these. The descriptor types are public, so a descriptor built
+ * by hand can, and the guards stay, held by unit tests.
  */
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
@@ -507,12 +516,15 @@ const SHAPE_NAMES = Object.keys(SHAPES) as ShapeName[];
 
 const STATUSES = [200, 201, 404, 204, 205, 304, 599, 600, 199, 42, 200.5] as const;
 
+// The typed content-length is shorter than every body here: were it sent, the
+// client would get the body cut to one byte. A longer one leaves the read waiting.
 const HEADER_OVERRIDES = [
   '{"x-a":"9"}',
   '{"x-new":"1","content-type":"text/csv"}',
   '{"bad name":"1","x-ok":"2"}',
   '{"x-line":"a\\nb","x-ok":"2"}',
   '{"set-cookie":"c=3"}',
+  '{"content-length":"1","x-ok":"2"}',
   "not json",
   "[1]",
 ] as const;
@@ -657,7 +669,11 @@ const headerValue = (name: string, value: string): string | null => {
   }
 };
 
-/** README: "Header overrides are merged into the handler's own headers". */
+/**
+ * README: "Header overrides are merged into the handler's own headers. A
+ * `content-type` set there is kept next to a JSON override, and a
+ * `content-length` is ignored, so the length always matches the body".
+ */
 const withHeaderOverrides = (
   headers: [string, string][],
   raw: string | null
@@ -669,8 +685,8 @@ const withHeaderOverrides = (
   let next = headers;
   for (const [name, value] of Object.entries(overrides)) {
     const held = headerValue(name, String(value));
-    if (held !== null) {
-      const lower = name.toLowerCase();
+    const lower = name.toLowerCase();
+    if (held !== null && lower !== "content-length") {
       next = [...next.filter(([key]) => key !== lower), [lower, held]];
     }
   }
@@ -860,6 +876,8 @@ const OVER_LIMIT = "a JSON body one byte over the editor's limit";
 const KEPT_STREAM = "an override keeps a JSON stream longer than the limit from the client";
 const FOR_ANOTHER = "a JSON override written for a variant that no longer answers";
 const SECOND_SELECTED = "the second of two variants answers, with a JSON override written for it";
+const LENGTH_TYPED = "a header override sets content-length";
+const TYPE_NEXT_TO_JSON = "a header override sets content-type next to a JSON override";
 
 const RESET_OVERRIDES = "Reset all after a status, header or JSON override";
 const RESET_ERROR = "Reset all after an error override";
@@ -918,6 +936,11 @@ const reachedBy = (plan: History): (string | false)[] => {
       withHeaderOverrides([], plan.headers).length === 0 &&
       IGNORED,
     plan.shape === "cookies" && COOKIES_KEPT,
+    plan.headers?.includes("content-length") === true && LENGTH_TYPED,
+    json !== null &&
+      (status === null || !NO_BODY.has(status)) &&
+      plan.headers?.includes("content-type") === true &&
+      TYPE_NEXT_TO_JSON,
   ];
 };
 
@@ -1538,6 +1561,17 @@ const histories = {
       name: "a header override that is not JSON",
     },
     {
+      build: (): History => one("json", { headers: '{"content-length":"1","x-ok":"2"}' }),
+      enters: [LENGTH_TYPED],
+      name: "a header override that sets content-length",
+    },
+    {
+      build: (): History =>
+        one("text", { headers: '{"x-new":"1","content-type":"text/csv"}', json: '{"a":2}' }),
+      enters: [TYPE_NEXT_TO_JSON],
+      name: "a header override that sets content-type next to a JSON override",
+    },
+    {
       build: (): History => one("network-error", { status: 201 }),
       enters: [OVERRIDE_ON_ERROR],
       name: "a status override on a network error",
@@ -1727,6 +1761,8 @@ const histories = {
     KEPT_STREAM,
     FOR_ANOTHER,
     SECOND_SELECTED,
+    LENGTH_TYPED,
+    TYPE_NEXT_TO_JSON,
   ],
 };
 
@@ -1907,6 +1943,32 @@ oracleProperty<History, Expectation[]>({
       law: NAMED,
       name: "a JSON body described as text",
     },
+    {
+      corrupt: (trace) =>
+        rewrite(trace, "dev:0", (answer) => ({
+          ...answer,
+          headers: sortHeaders([
+            ...(answer.headers ?? []).filter(([key]) => key !== "content-length"),
+            ["content-length", "999"],
+          ]),
+        })),
+      history: { constructed: "a header override that sets content-length" },
+      law: NAMED,
+      name: "a typed content-length that reaches the client",
+    },
+    {
+      corrupt: (trace) =>
+        rewrite(trace, "dev:0", (answer) => ({
+          ...answer,
+          headers: sortHeaders([
+            ...(answer.headers ?? []).filter(([key]) => key !== "content-type"),
+            ["content-type", "application/json"],
+          ]),
+        })),
+      history: { constructed: "a header override that sets content-type next to a JSON override" },
+      law: NAMED,
+      name: "a JSON override that takes the content type from a header override",
+    },
   ],
   check: checkNamed,
   driver,
@@ -1914,11 +1976,11 @@ oracleProperty<History, Expectation[]>({
   id: "response-override-changes-only-what-it-names",
   law: {
     authority:
-      'README, Features: "Edit JSON response bodies, status codes, headers, and delays in real time. Header overrides are merged into the handler\'s own headers. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". Project decision, 2026-12-12: a JSON override is dropped when the variant it was written for is gone.',
+      'README, Features: "Edit JSON response bodies, status codes, headers, and delays in real time. Header overrides are merged into the handler\'s own headers. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". Project decision, 2026-12-12: a JSON override is dropped when the variant it was written for is gone. README, Features: "A `content-type` set there is kept next to a JSON override, and a `content-length` is ignored, so the length always matches the body". Project decision, 2026-12-14: a header override\'s content-type wins over a JSON override\'s, and a content-length in a header override is ignored.',
     limits:
       "Overrides come from fixed lists. One variant, or the second of two of the same shape. The status text is not judged once the status is overridden. A header cannot be removed by an override. Delays are not judged. The new body of an answer to a HEAD request is not judged: the platform drops it and MSW 2.0 delivers it.",
     statement:
-      "For every handler, configuration and request, the answer of a switched-on mock is plain MSW's answer with the status replaced by a status override from 200 to 599, each header of a valid header override set to its value, and the body replaced by a valid JSON override and described as JSON, unless the override was written for another variant than the one that answers; a replaced or emptied body loses the headers that described the old one (content-encoding, content-length, transfer-encoding); a status of 204, 205 or 304 empties the body; an override that is not valid changes nothing; and a network error, a passthrough, a thrown error and a request left to the next handler are answered as plain MSW answers them.",
+      "For every handler, configuration and request, the answer of a switched-on mock is plain MSW's answer with the status replaced by a status override from 200 to 599, each header of a valid header override set to its value, except content-length, which a header override never sets, and the body replaced by a valid JSON override and described as JSON, or as the content-type a header override names, unless the override was written for another variant than the one that answers; a replaced or emptied body loses the headers that described the old one (content-encoding, content-length, transfer-encoding); a status of 204, 205 or 304 empties the body; an override that is not valid changes nothing; and a network error, a passthrough, a thrown error and a request left to the next handler are answered as plain MSW answers them.",
   },
   model,
   owns: ["src/msw/create-handler.ts"],

@@ -88,7 +88,10 @@
  * The paths, regexes and request URLs come from the fixed vocabularies below,
  * not from arbitrary strings. The tracker cannot know which press started a
  * move, so any press before it counts; a click that arrives with no pointer or
- * key event is not a press.
+ * key event is not a press. A request counts from the moment MSW hands it to
+ * the handler, the only moment the devtools sees: one the app sent before a
+ * press and MSW handed over after it counts as requested since that press.
+ * The steps here run one after another, so that overlap is not driven.
  */
 import type { Observation, Verdict } from "@tanstack/oracles";
 import { differs, oracleProperty, pass, violation, withinTurns } from "@tanstack/oracles";

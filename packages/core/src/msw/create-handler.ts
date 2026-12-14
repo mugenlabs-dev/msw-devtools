@@ -190,7 +190,8 @@ const parseJsonOverride = (json: string | null): { value: unknown } | null => {
  * Merge the user's header overrides into the response headers: a listed header
  * replaces the original value, every other original header is kept. Invalid
  * JSON or an invalid header name or value is skipped rather than turning the
- * mocked response into a 500.
+ * mocked response into a 500. A `content-length` is skipped too: the length is
+ * the body's to state, and a typed one could disagree with it.
  */
 const applyHeaderOverrides = (headers: Headers, customHeaders: string | null): void => {
   const overrides = parseJsonOverride(customHeaders)?.value;
@@ -198,6 +199,9 @@ const applyHeaderOverrides = (headers: Headers, customHeaders: string | null): v
     return;
   }
   for (const [name, value] of Object.entries(overrides)) {
+    if (name.toLowerCase() === "content-length") {
+      continue;
+    }
     try {
       // Tried on a throwaway first. MSW notes a header on the object before the
       // platform checks it, so a refused header tried on the response's own

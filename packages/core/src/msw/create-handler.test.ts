@@ -572,5 +572,61 @@ describe("createDynamicHandler", () => {
       expect(response?.headers.get("x-extra")).toBe("1");
       await expect(response?.json()).resolves.toStrictEqual({ users: [] });
     });
+
+    const withLength = () =>
+      restDescriptor({
+        variants: [
+          {
+            handler: http.get(
+              "http://localhost/api/users",
+              () =>
+                new HttpResponse('{"users":[]}', {
+                  headers: { "content-length": "12", "content-type": "application/json" },
+                })
+            ),
+            id: "variant-0",
+            label: "Default",
+          },
+        ],
+      });
+
+    it("ignores a content-length in the override, so the length stays the body's", async () => {
+      const descriptor = withLength();
+      configure(descriptor.operationName, {
+        customHeaders: JSON.stringify({ "Content-Length": "999", "x-extra": "1" }),
+      });
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(response?.headers.get("content-length")).toBe("12");
+      expect(response?.headers.get("x-extra")).toBe("1");
+      await expect(response?.text()).resolves.toBe('{"users":[]}');
+    });
+
+    it("ignores a content-length in the override next to a JSON override", async () => {
+      const descriptor = withLength();
+      configure(descriptor.operationName, {
+        customHeaders: JSON.stringify({ "content-length": "999" }),
+        customJsonOverride: '{"a":2}',
+      });
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(response?.headers.get("content-length")).not.toBe("999");
+      await expect(response?.text()).resolves.toBe('{"a":2}');
+    });
+
+    it("keeps a content-type from the override next to a JSON override", async () => {
+      const descriptor = withHeaders();
+      configure(descriptor.operationName, {
+        customHeaders: JSON.stringify({ "content-type": "text/csv" }),
+        customJsonOverride: '{"a":2}',
+      });
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(response?.headers.get("content-type")).toBe("text/csv");
+      await expect(response?.text()).resolves.toBe('{"a":2}');
+    });
   });
 });
