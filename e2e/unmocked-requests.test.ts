@@ -2,9 +2,12 @@ import { expect, test } from "@playwright/test";
 
 import {
   enableAllMocksViaStorage,
+  expectUnmockedQueryBecomesMock,
   expectUnmockedRequestBecomesMock,
+  mockTheUnmockedRequest,
   openDevToolsPanel,
   TOTAL_OPERATIONS,
+  UNMOCKED_MOCK_NAME,
   waitForDemoReady,
 } from "./helpers";
 import { stubLivePokeApi } from "./live-api-stub";
@@ -14,6 +17,56 @@ test.describe("Unmocked requests", () => {
     page,
   }) => {
     await expectUnmockedRequestBecomesMock(page, { path: "./playground/fetch" });
+  });
+
+  test("a GraphQL query with no mock is listed, mocked from the panel, kept on reload and deleted", async ({
+    page,
+  }) => {
+    await expectUnmockedQueryBecomesMock(page, { path: "./playground/fetch" });
+  });
+
+  test("a mock deleted in one tab does not come back from another tab", async ({
+    context,
+    page,
+  }) => {
+    await stubLivePokeApi(context, { force: true });
+    await enableAllMocksViaStorage(page, { seedOnce: true });
+    await page.goto("./playground/fetch");
+    await waitForDemoReady(page);
+    await openDevToolsPanel(page);
+    const { mockRow } = await mockTheUnmockedRequest(page);
+
+    // A second tab opens and takes the mock from the saved state.
+    const other = await context.newPage();
+    await enableAllMocksViaStorage(other, { seedOnce: true });
+    await other.goto("./playground/fetch");
+    await waitForDemoReady(other);
+    await openDevToolsPanel(other);
+    const otherMockRow = other.getByTestId("operation-row").filter({ hasText: UNMOCKED_MOCK_NAME });
+    await expect(otherMockRow).toBeVisible();
+    await expect(other.getByTestId("unmocked-example-answer")).toHaveText("mocked-pikachu");
+
+    // Deleted in the first tab.
+    await page.getByRole("button", { name: "Delete mock" }).click();
+    await expect(mockRow).toHaveCount(0);
+
+    // The second tab saves its state again. Its copy must not bring the mock back.
+    const toggle = other
+      .getByTestId("operation-row")
+      .filter({ hasText: "GET Mimikyu" })
+      .getByRole("button", { name: /Toggle.*mock/u });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+    for (const tab of [page, other]) {
+      await tab.reload();
+      await waitForDemoReady(tab);
+      await openDevToolsPanel(tab);
+      await expect(tab.getByTestId("unmocked-example-answer")).toHaveText("pokemon-25");
+      await expect(
+        tab.getByTestId("operation-row").filter({ hasText: UNMOCKED_MOCK_NAME })
+      ).toHaveCount(0);
+    }
   });
 
   test("a mocked request is not listed", async ({ page }) => {

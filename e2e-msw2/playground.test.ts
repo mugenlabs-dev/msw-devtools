@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { playgroundPersistenceKey } from "../apps/demo/src/playground-persistence";
 import {
   enableAllMocksViaStorage,
+  expectUnmockedQueryBecomesMock,
   expectUnmockedRequestBecomesMock,
   openDevToolsPanel,
   selectOperation,
@@ -66,6 +67,12 @@ test.describe("MSW 2 playground", () => {
     page,
   }) => {
     await expectUnmockedRequestBecomesMock(page, { ...msw2Storage, path: "./fetch" });
+  });
+
+  test("a GraphQL query with no mock is listed, mocked from the panel, kept on reload and deleted", async ({
+    page,
+  }) => {
+    await expectUnmockedQueryBecomesMock(page, { ...msw2Storage, path: "./fetch" });
   });
 
   test("a body that does not match its schema is listed, and is still served", async ({ page }) => {
