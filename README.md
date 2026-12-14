@@ -26,7 +26,7 @@ A [TanStack DevTools](https://tanstack.com/devtools) plugin for managing [MSW](h
 - **Response Schemas** -- Pass a zod, valibot or arktype schema (anything that implements [Standard Schema](https://standardschema.dev)) when you register a mock, and the JSON editor lists where an edited body no longer matches it
 - **Find, Filter & Sort** -- Find a mock by its name or path, filter by type (REST/GraphQL) or state (on, live, edited in the panel), and sort alphabetically
 - **Auto Refetch** -- Adapters for TanStack Query, SWR, URQL, Apollo Client, and RTK Query trigger automatic refetches when mock config changes (Axios has no cache to invalidate -- use `useMockRefetch` instead)
-- **Persisted State** -- All settings (enabled mocks, variants, overrides, filters) and the mocks created in the panel persist across page refreshes, including for mocks registered later by lazily loaded routes, and stay in sync across open tabs
+- **Persisted State** -- All settings (enabled mocks, variants, overrides, filters) and the mocks created in the panel persist across page refreshes, including for mocks registered later by lazily loaded routes, and stay in sync across open tabs. When the browser's storage for the site is full, the panel says that changes are not being saved
 
 ## Packages
 
@@ -381,7 +381,7 @@ When the JSON in the editor does not match, the editor lists each difference wit
 
 The panel's **Unmocked** tab lists the requests your app makes that no MSW handler takes: the ones that go to the real network. Each entry shows the method and path (or the GraphQL operation name), how many times it was seen, and the status and JSON body of the last real answer.
 
-Select a request and press **Mock this request** to turn it into a mock. The new mock is switched on, answers with the real answer the request last got (an empty JSON object with status 200 when there was none, for example because the endpoint does not exist yet, or when the answer is longer than 500,000 characters, which is too much to save in the browser), and from there works like any other mock: edit its JSON, status, headers and delay, or force an error. It is listed in the group "Created in the panel", is saved in the browser so it survives a reload, and has a **Delete mock** button.
+Select a request and press **Mock this request** to turn it into a mock. The new mock is switched on, answers with the real answer the request last got (an empty JSON object with status 200 when there was none, for example because the endpoint does not exist yet, or when the answer is longer than 500,000 characters, which is too much to save in the browser), and from there works like any other mock: edit its JSON, status, headers and delay, or force an error. It is listed in the group "Created in the panel", is saved in the browser so it survives a reload, and has a **Delete mock** button. A mock made or deleted in one tab is made or deleted in the app's other open tabs straight away.
 
 This needs no code, which makes it useful for trying edge cases of a feature whose handlers are not written yet.
 

@@ -78,6 +78,16 @@ const readGraphqlOperation = async (request: Request): Promise<GraphQLRequestOpe
   }
 };
 
+/** The key a request is listed under: requests with the same key share a row. */
+export const unmockedRequestKey = ({
+  graphql,
+  method,
+  url,
+}: Pick<UnmockedRequest, "graphql" | "method" | "url">): string =>
+  graphql
+    ? `graphql ${graphql.operationType} ${graphql.operationName ?? ""} ${url}`
+    : `${method} ${url}`;
+
 /** What to list for a request, or `null` for a request that is not listed. */
 const describeRequest = async (request: Request): Promise<ListedRequest | null> => {
   let parsed: URL;
@@ -92,14 +102,7 @@ const describeRequest = async (request: Request): Promise<ListedRequest | null> 
   const url = `${parsed.origin}${parsed.pathname}`;
   const method = request.method.toUpperCase();
   const graphql = await readGraphqlOperation(request);
-  return {
-    graphql,
-    key: graphql
-      ? `graphql ${graphql.operationType} ${graphql.operationName ?? ""} ${url}`
-      : `${method} ${url}`,
-    method,
-    url,
-  };
+  return { graphql, key: unmockedRequestKey({ graphql, method, url }), method, url };
 };
 
 /**

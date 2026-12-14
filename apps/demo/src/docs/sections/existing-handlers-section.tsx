@@ -156,6 +156,14 @@ registerRestMocks({
         requests.
       </li>
       <li>A mock registered in code under the same name replaces the one made in the panel.</li>
+      <li>
+        A mock made or deleted in one tab is made or deleted in the app&apos;s other open tabs
+        straight away.
+      </li>
+      <li>
+        When the browser&apos;s storage for the site is full, the panel says that changes are not
+        being saved.
+      </li>
     </ul>
 
     <TipBox>

@@ -2,6 +2,7 @@ import { useCallback, useId, useMemo, useState } from "react";
 import { deletePanelMock, isPanelMock } from "#/msw/panel-mocks";
 import { MousePointerClick } from "#/plugin/icons";
 import { JsonEditor } from "#/plugin/json-editor";
+import { useRegistryDescriptors } from "#/plugin/operation-list/hooks";
 import { hasOverrides } from "#/plugin/operation-list/utils";
 import { focusableInputStyle, theme } from "#/plugin/theme";
 import { mockRegistry } from "#/registry/registry";
@@ -69,8 +70,10 @@ const OperationDetailInner = ({
   }, [isHeadersOpen]);
 
   // Counts resets: the editors are made again after one, so a keystroke that
-  // was still waiting to be saved cannot bring the old text back.
+  // was still waiting to be saved cannot bring the old text back. They are made
+  // again for another variant too, so that keystroke cannot land on it.
   const [resetCount, setResetCount] = useState(0);
+  const editorKey = `${resetCount} ${activeVariant?.id}`;
   const { handleErrorOverrideChange, handleResetAll } = handlers;
   const resetAll = useCallback(() => {
     handleResetAll();
@@ -267,7 +270,7 @@ const OperationDetailInner = ({
             <HeadersEditor
               effectiveHeaders={derived.effectiveHeaders}
               hasHeadersOverride={derived.hasHeadersOverride}
-              key={resetCount}
+              key={editorKey}
               onHeadersChange={handlers.handleHeadersChange}
               onHeadersReset={handlers.handleHeadersReset}
               operationName={operationName}
@@ -286,7 +289,7 @@ const OperationDetailInner = ({
         >
           <JsonEditor
             hasOverride={hasJsonOverride}
-            key={resetCount}
+            key={editorKey}
             onChange={handlers.handleJsonChange}
             onReset={handlers.handleReset}
             schema={activeVariant?.schema}
@@ -299,7 +302,10 @@ const OperationDetailInner = ({
 };
 
 export const OperationDetail = ({ onDeleted, operationName }: OperationDetailProps) => {
-  if (operationName == null || operationName === "") {
+  // The shown mock can go away: another tab can delete a mock created in the panel.
+  const isRegistered = useRegistryDescriptors().some((d) => d.operationName === operationName);
+
+  if (operationName == null || !isRegistered) {
     return (
       <div
         style={{

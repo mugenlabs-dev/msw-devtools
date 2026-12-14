@@ -336,6 +336,30 @@ describe("worker-manager - startWorker", () => {
     expect(resetHandlersMock.mock.calls.at(-1)).toHaveLength(2);
   });
 
+  it("follows the saved panel-made mocks while it runs: another tab can delete one or make one", async () => {
+    const mock = {
+      body: "{}",
+      graphql: null,
+      method: "GET",
+      status: 200,
+      url: "https://api.example.com/api/users",
+    };
+    await startWorkerFn();
+
+    // What reading another tab's saved state leaves in the store.
+    store.setState({ panelMocks: { "GET /api/users": mock } });
+    expect(registry.get("GET /api/users")).toBeDefined();
+    expect(resetHandlersMock.mock.calls.at(-1)).toHaveLength(1);
+
+    store.setState({ panelMocks: {} });
+    expect(registry.get("GET /api/users")).toBeUndefined();
+    expect(resetHandlersMock.mock.calls.at(-1)).toHaveLength(0);
+
+    await stopWorkerFn();
+    store.setState({ panelMocks: { "GET /api/users": mock } });
+    expect(registry.get("GET /api/users")).toBeUndefined();
+  });
+
   it("waits for an in-flight start before stopping", async () => {
     const starting = startWorkerFn();
     await stopWorkerFn();

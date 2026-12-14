@@ -9,6 +9,7 @@ import type { PanelMock, UnmockedRequest } from "#/store/types";
 
 import type { GraphqlHandlerLike } from "./msw-internals";
 import { createGraphqlHandlerFrom } from "./msw-internals";
+import { unmockedRequestKey } from "./unmocked-requests";
 
 /** The group panel-made mocks are listed under. */
 export const PANEL_MOCK_GROUP = "Created in the panel";
@@ -57,6 +58,13 @@ export const isPanelMock = (operationName: string): boolean => {
   const descriptor = registered.get(operationName);
   return descriptor !== undefined && mockRegistry.get(operationName) === descriptor;
 };
+
+/**
+ * The URL a panel-made mock answers, as it was captured. Its descriptor's path
+ * is an expression when the URL has a character MSW gives a meaning.
+ */
+export const panelMockUrl = (operationName: string): string | undefined =>
+  isPanelMock(operationName) ? useMockStore.getState().panelMocks[operationName]?.url : undefined;
 
 /**
  * A registered GraphQL handler. A panel-made GraphQL mock is built with its
@@ -176,10 +184,12 @@ export const createPanelMock = (key: string): string | null => {
   if (!register(operationName, mock)) {
     return null;
   }
-  store.addPanelMock(operationName, mock);
-  // Settings saved under this name by an earlier mock are not this mock's.
+  // Settings saved under this name by an earlier mock are not this mock's. They
+  // are saved in one write with the mock: another open tab reads every write,
+  // and must not find the mock without its settings.
   useMockStore.setState((state) => ({
     operations: { ...state.operations, [operationName]: { ...defaultConfig, enabled: true } },
+    panelMocks: { ...state.panelMocks, [operationName]: mock },
   }));
   store.removeUnmockedRequest(key);
   dispatchMockUpdate(operationName, "toggle");
@@ -208,10 +218,29 @@ export const restorePanelMocks = (): void => {
   const store = useMockStore.getState();
   for (const [operationName, mock] of Object.entries(store.panelMocks)) {
     if (!mockRegistry.get(operationName)) {
-      register(operationName, mock);
+      // Saved by another tab while this one had the request listed as unmocked.
+      if (register(operationName, mock)) {
+        store.removeUnmockedRequest(unmockedRequestKey(mock));
+      }
     } else if (!(isPanelMock(operationName) || registering.has(operationName))) {
       registered.delete(operationName);
       store.removePanelMock(operationName);
     }
   }
+};
+
+/**
+ * Brings the registered panel-made mocks in line with the saved ones. Another
+ * tab that deletes a mock or makes one saves that, and this tab reads it: the
+ * deleted mock stops answering here and the new one starts.
+ */
+export const syncPanelMocks = (): void => {
+  const saved = useMockStore.getState().panelMocks;
+  for (const operationName of [...registered.keys()]) {
+    if (isPanelMock(operationName) && !Object.hasOwn(saved, operationName)) {
+      registered.delete(operationName);
+      mockRegistry.unregister(operationName);
+    }
+  }
+  restorePanelMocks();
 };

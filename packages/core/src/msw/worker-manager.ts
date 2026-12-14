@@ -5,7 +5,7 @@ import { useMockStore } from "#/store/store";
 
 import { installedHandlerFor } from "./create-handler";
 import { setupOperationTracker, teardownOperationTracker } from "./operation-tracker";
-import { restorePanelMocks } from "./panel-mocks";
+import { restorePanelMocks, syncPanelMocks } from "./panel-mocks";
 import { watchUnmockedRequests } from "./unmocked-requests";
 
 let worker: SetupWorker | null = null;
@@ -70,9 +70,16 @@ const activateWorker = (): void => {
   // A saved GraphQL mock made in the panel can only be built once the app has
   // registered a GraphQL mock, which may happen after the worker started.
   const unsubscribeRestore = mockRegistry.subscribe(restorePanelMocks);
+  // Another tab that deletes a panel-made mock, or makes one, changes the saved set.
+  const unsubscribeSync = useMockStore.subscribe((state, previous) => {
+    if (state.panelMocks !== previous.panelMocks) {
+      syncPanelMocks();
+    }
+  });
   unsubscribeFromRegistry = () => {
     unsubscribeRefresh();
     unsubscribeRestore();
+    unsubscribeSync();
   };
 };
 

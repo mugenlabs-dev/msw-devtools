@@ -98,6 +98,16 @@ describe("sanitizePersistedState", () => {
     expect(sanitize({ filter: "live" }, thisTab).panelMocks).toStrictEqual({ "GET /a": kept });
   });
 
+  it("keeps the saved order of the operations, with this tab's unsaved ones after them", () => {
+    const result = sanitize(
+      { operations: { B: { enabled: true }, A: { enabled: true } } },
+      { ...fallback, operations: { A: defaults, Mine: defaults, B: defaults } }
+    );
+    expect(Object.keys(result.operations)).toStrictEqual(["B", "A", "Mine"]);
+    expect(result.operations.A.enabled).toBe(true);
+    expect(result.operations.Mine).toBe(defaults);
+  });
+
   it("normalises operation configs and keeps a saved variant id as it is", () => {
     const result = sanitize(
       {
@@ -253,6 +263,49 @@ describe("store persistence writes", () => {
 
     expect(() => useMockStore.getState().setEnabled("GetUser", true)).not.toThrow();
     expect(useMockStore.getState().operations.GetUser.enabled).toBe(true);
+  });
+
+  it("says a save failed while storage is full, and stops saying so once a save goes through", async () => {
+    vi.resetModules();
+    const { useMockStore } = await import("./store");
+    const { saveStatus } = await import("./save-status");
+    const changed = vi.fn();
+    saveStatus.subscribe(changed);
+    expect(saveStatus.hasFailed()).toBe(false);
+
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    });
+    useMockStore.getState().setEnabled("GetUser", true);
+    expect(saveStatus.hasFailed()).toBe(true);
+    // A change that is not saved writes nothing, so it says nothing new.
+    useMockStore.getState().markOperationSeen("GetUser");
+    expect(saveStatus.hasFailed()).toBe(true);
+    expect(changed).toHaveBeenCalledTimes(1);
+
+    setItem.mockRestore();
+    useMockStore.getState().setEnabled("GetUser", false);
+    expect(saveStatus.hasFailed()).toBe(false);
+    expect(changed).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}")).toMatchObject({
+      state: { operations: { GetUser: { enabled: false } } },
+    });
+  });
+
+  it("stops saying a save failed when the state is back to what is saved", async () => {
+    vi.resetModules();
+    const { useMockStore } = await import("./store");
+    const { saveStatus } = await import("./save-status");
+    useMockStore.getState().setEnabled("GetUser", true);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    });
+    useMockStore.getState().setEnabled("GetUser", false);
+    expect(saveStatus.hasFailed()).toBe(true);
+
+    useMockStore.getState().setEnabled("GetUser", true);
+
+    expect(saveStatus.hasFailed()).toBe(false);
   });
 
   it("picks up changes another tab wrote", async () => {

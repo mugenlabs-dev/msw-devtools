@@ -1,3 +1,4 @@
+import { panelMockUrl } from "#/msw/panel-mocks";
 import { theme } from "#/plugin/theme";
 import type { MockOperationDescriptor } from "#/registry/types";
 import type { OperationMockConfig } from "#/store/types";
@@ -19,7 +20,8 @@ export const getTypeBadge = (descriptor: MockOperationDescriptor) => {
     PUT: theme.colors.methodPut,
   };
   const c = colors[method] ?? { bg: theme.colors.border, color: theme.colors.textDisabled };
-  return { label: `${method} ${descriptor.path}`, ...c };
+  const path = panelMockUrl(descriptor.operationName) ?? descriptor.path;
+  return { label: `${method} ${path}`, ...c };
 };
 
 export const getDerivedState = (

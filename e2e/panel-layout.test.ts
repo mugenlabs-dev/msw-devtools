@@ -105,6 +105,58 @@ test.describe("Panel layout", () => {
     await expect(body).not.toHaveValue('{"name":"typed just before the reset"}');
   });
 
+  test("a body typed just before a variant switch does not land on the new variant", async ({
+    page,
+  }) => {
+    await selectOperation(page, "GetSnorlax");
+    const body = page.getByLabel("Response JSON");
+    await body.fill('{"data":{"typed":"just before the switch"}}');
+
+    // The body is saved a moment after typing stops. Switch before that moment.
+    await page.getByRole("combobox", { name: "Variant" }).selectOption("Not Found (empty)");
+
+    const row = page.locator(rows).filter({ hasText: "GetSnorlax" });
+    await expect(row.getByTestId("override-mark")).toHaveCount(0);
+    // Longer than the wait before a typed body is saved.
+    await page.waitForTimeout(1200);
+    await expect(row.getByTestId("override-mark")).toHaveCount(0);
+    await expect(body).not.toHaveValue('{"data":{"typed":"just before the switch"}}');
+  });
+
+  test("says so while the browser's storage is full, and stops once a change is saved", async ({
+    page,
+  }) => {
+    const notice = page.getByTestId("save-failed-notice");
+    const toggle = page
+      .locator(rows)
+      .filter({ hasText: "GET Gengar" })
+      .getByRole("button", { name: /Toggle.*mock/u });
+    await expect(notice).toHaveCount(0);
+
+    // Filled to the last character, so nothing longer than what is saved fits.
+    await page.evaluate(() => {
+      let chunk = "x".repeat(1024 * 1024);
+      let filler = "";
+      while (chunk.length > 0) {
+        try {
+          localStorage.setItem("filler", filler + chunk);
+          filler += chunk;
+        } catch {
+          chunk = chunk.slice(0, Math.floor(chunk.length / 2));
+        }
+      }
+    });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(notice).toContainText("Changes are not being saved.");
+
+    // With room again, the next change is saved.
+    await page.evaluate(() => localStorage.removeItem("filler"));
+    await selectOperation(page, "GET Gengar");
+    await page.getByLabel("Delay").fill("300");
+    await expect(notice).toHaveCount(0);
+  });
+
   test("the body is in view when a mock is opened, with the headers behind a button", async ({
     page,
   }) => {

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, devtools, persist, type StateStorage } from "zustand/middleware";
 
 import { openPersistenceKey } from "./persistence-slot";
+import { saveStatus } from "./save-status";
 import type {
   ErrorOverride,
   FilterOption,
@@ -122,6 +123,24 @@ export interface PersistedMockState {
 }
 
 /**
+ * The saved configs, then this tab's configs for operations that are not
+ * saved. Saved order first: two tabs that hold the same settings then write
+ * the same text, and a tab does not save again what another tab just saved.
+ */
+const inSavedOrder = (
+  saved: Record<string, OperationMockConfig>,
+  own: Record<string, OperationMockConfig>
+): Record<string, OperationMockConfig> => {
+  const merged = { ...saved };
+  for (const [name, config] of Object.entries(own)) {
+    if (!Object.hasOwn(saved, name)) {
+      merged[name] = config;
+    }
+  }
+  return merged;
+};
+
+/**
  * @internal — Validate whatever came out of storage before it reaches the
  * store. Corrupt or hand-edited localStorage must never throw at import time,
  * because that would take down the host application. Not part of the public API.
@@ -157,7 +176,7 @@ export const sanitizePersistedState = (
       : fallback.collapsedGroups,
     filter: isOneOf(FILTER_OPTIONS, persisted.filter) ? persisted.filter : fallback.filter,
     isGrouped: typeof persisted.isGrouped === "boolean" ? persisted.isGrouped : fallback.isGrouped,
-    operations: { ...fallback.operations, ...operations },
+    operations: inSavedOrder(operations, fallback.operations),
     panelMocks,
     sort: isOneOf(SORT_OPTIONS, persisted.sort) ? persisted.sort : fallback.sort,
   };
@@ -226,13 +245,16 @@ const createSafeStorage = (): StateStorage => {
     },
     setItem: (name, value) => {
       if (value === lastValue) {
+        saveStatus.set(false);
         return;
       }
       try {
         storage.setItem(name, value);
         lastValue = value;
+        saveStatus.set(false);
       } catch {
-        // Quota exceeded or storage blocked — keep the in-memory state
+        // Quota exceeded or storage blocked: the in-memory state is kept, and the panel says so.
+        saveStatus.set(true);
       }
     },
   };

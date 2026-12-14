@@ -46,9 +46,12 @@ test.describe("Unmocked requests", () => {
     await expect(otherMockRow).toBeVisible();
     await expect(other.getByTestId("unmocked-example-answer")).toHaveText("mocked-pikachu");
 
-    // Deleted in the first tab.
+    // Deleted in the first tab: gone from the second one too, without a reload.
+    await otherMockRow.click();
     await page.getByRole("button", { name: "Delete mock" }).click();
     await expect(mockRow).toHaveCount(0);
+    await expect(otherMockRow).toHaveCount(0);
+    await expect(other.getByText("Select an operation to configure")).toBeVisible();
 
     // The second tab saves its state again. Its copy must not bring the mock back.
     const toggle = other
@@ -67,6 +70,35 @@ test.describe("Unmocked requests", () => {
         tab.getByTestId("operation-row").filter({ hasText: UNMOCKED_MOCK_NAME })
       ).toHaveCount(0);
     }
+  });
+
+  test("a mock made in one tab starts answering in another open tab", async ({ context, page }) => {
+    await stubLivePokeApi(context, { force: true });
+    const other = await context.newPage();
+    for (const tab of [page, other]) {
+      await enableAllMocksViaStorage(tab, { seedOnce: true });
+      await tab.goto("./playground/fetch");
+      await waitForDemoReady(tab);
+      await openDevToolsPanel(tab);
+      await expect(tab.getByTestId("unmocked-example-answer")).toHaveText("pokemon-25");
+    }
+    const otherUnmocked = other
+      .getByTestId("unmocked-row")
+      .filter({ hasText: "/api/v2/pokemon/25" });
+    await other.getByRole("tab", { name: /Unmocked/u }).click();
+    await expect(otherUnmocked).toBeVisible();
+
+    await mockTheUnmockedRequest(page);
+
+    // The other tab has the mock, and no longer lists its request as unmocked.
+    await expect(otherUnmocked).toHaveCount(0);
+    await other.getByRole("tab", { name: /Mocks/u }).click();
+    await expect(
+      other.getByTestId("operation-row").filter({ hasText: UNMOCKED_MOCK_NAME })
+    ).toBeVisible();
+    await other.reload();
+    await waitForDemoReady(other);
+    await expect(other.getByTestId("unmocked-example-answer")).toHaveText("mocked-pikachu");
   });
 
   test("a mocked request is not listed", async ({ page }) => {

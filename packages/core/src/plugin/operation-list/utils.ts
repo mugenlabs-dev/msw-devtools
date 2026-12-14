@@ -1,3 +1,4 @@
+import { panelMockUrl } from "#/msw/panel-mocks";
 import { theme } from "#/plugin/theme";
 import type { HandlerVariant, MockOperationDescriptor } from "#/registry/types";
 import { jsonOverrideFor, resolveActiveVariant } from "#/registry/types";
@@ -135,10 +136,14 @@ export const matchesSearch = (descriptor: MockOperationDescriptor, search: strin
   if (text === "") {
     return true;
   }
-  return (
-    descriptor.operationName.toLowerCase().includes(text) ||
-    (descriptor.type === "rest" && String(descriptor.path).toLowerCase().includes(text))
-  );
+  if (descriptor.operationName.toLowerCase().includes(text)) {
+    return true;
+  }
+  if (descriptor.type !== "rest") {
+    return false;
+  }
+  const path = panelMockUrl(descriptor.operationName) ?? String(descriptor.path);
+  return path.toLowerCase().includes(text);
 };
 
 /** Apply a filter option to descriptors. */

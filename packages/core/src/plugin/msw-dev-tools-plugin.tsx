@@ -6,6 +6,7 @@ import { OperationDetail } from "./operation-detail";
 import { OperationList } from "./operation-list";
 import type { ListTab } from "./operation-list/types";
 import { ensurePluginStyles } from "./plugin-styles";
+import { SaveFailedNotice } from "./save-failed-notice";
 import { focusableInputStyle, theme } from "./theme";
 import { UnmockedDetail } from "./unmocked";
 import { useIsNarrow } from "./use-is-narrow";
@@ -64,51 +65,61 @@ export const MswDevToolsPlugin = () => {
         background: theme.colors.background,
         color: theme.colors.textPrimary,
         display: "flex",
-        flexDirection: isNarrow ? "column" : "row",
+        flexDirection: "column",
         fontFamily: theme.fontFamily.sans,
         height: "100%",
         overflow: "clip",
       }}
     >
-      {isListShown ? (
-        <OperationList
-          isFullWidth={isNarrow}
-          onSelectOperation={selectOperation}
-          onSelectUnmocked={selectUnmocked}
-          onTabChange={setTab}
-          selectedOperation={selectedOperation}
-          selectedUnmocked={selectedUnmocked}
-          tab={tab}
-        />
-      ) : (
-        <button
-          data-msw-dt-input=""
-          data-testid="back-to-list"
-          onClick={backToList}
-          style={{
-            alignItems: "center",
-            background: theme.colors.surface,
-            border: "none",
-            borderBottom: `1px solid ${theme.colors.border}`,
-            color: theme.colors.textPrimary,
-            cursor: "pointer",
-            display: "flex",
-            flexShrink: 0,
-            fontSize: theme.fontSize.md,
-            gap: theme.spacing.sm,
-            ...focusableInputStyle,
-            padding: `${theme.spacing.md} ${theme.spacing.xl}`,
-            textAlign: "left",
-          }}
-          type="button"
-        >
-          <span style={{ display: "inline-flex", transform: "rotate(90deg)" }}>
-            <ChevronDown color={theme.colors.textSecondary} size={12} />
-          </span>
-          {tab === "mocks" ? "Mocks" : "Unmocked"}
-        </button>
-      )}
-      {isDetailShown ? detail : null}
+      <SaveFailedNotice />
+      <div
+        style={{
+          display: "flex",
+          flex: 1,
+          flexDirection: isNarrow ? "column" : "row",
+          minHeight: 0,
+        }}
+      >
+        {isListShown ? (
+          <OperationList
+            isFullWidth={isNarrow}
+            onSelectOperation={selectOperation}
+            onSelectUnmocked={selectUnmocked}
+            onTabChange={setTab}
+            selectedOperation={selectedOperation}
+            selectedUnmocked={selectedUnmocked}
+            tab={tab}
+          />
+        ) : (
+          <button
+            data-msw-dt-input=""
+            data-testid="back-to-list"
+            onClick={backToList}
+            style={{
+              alignItems: "center",
+              background: theme.colors.surface,
+              border: "none",
+              borderBottom: `1px solid ${theme.colors.border}`,
+              color: theme.colors.textPrimary,
+              cursor: "pointer",
+              display: "flex",
+              flexShrink: 0,
+              fontSize: theme.fontSize.md,
+              gap: theme.spacing.sm,
+              ...focusableInputStyle,
+              padding: `${theme.spacing.md} ${theme.spacing.xl}`,
+              textAlign: "left",
+            }}
+            type="button"
+          >
+            <span style={{ display: "inline-flex", transform: "rotate(90deg)" }}>
+              <ChevronDown color={theme.colors.textSecondary} size={12} />
+            </span>
+            {tab === "mocks" ? "Mocks" : "Unmocked"}
+          </button>
+        )}
+        {isDetailShown ? detail : null}
+      </div>
     </div>
   );
 };

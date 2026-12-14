@@ -451,4 +451,86 @@ describe("panel-made mocks", () => {
       expect(panel.isPanelMock("GetTeam")).toBe(true);
     });
   });
+
+  describe("syncPanelMocks", () => {
+    const SAVED_BY_ANOTHER_TAB = {
+      body: '{"users":[]}',
+      graphql: null,
+      method: "GET",
+      status: 200,
+      url: `${ORIGIN}/api/users`,
+    };
+
+    it("stops a mock another tab deleted", async () => {
+      panel.createPanelMock(list(restRequest()));
+      // What reading the other tab's saved state leaves in the store.
+      store.setState({ panelMocks: {} });
+
+      panel.syncPanelMocks();
+
+      expect(registry.get("GET /api/users")).toBeUndefined();
+      expect(panel.isPanelMock("GET /api/users")).toBe(false);
+      await expect(answerTo(new Request(`${ORIGIN}/api/users`))).resolves.toBeUndefined();
+    });
+
+    it("starts a mock another tab made, and takes its request off the unmocked list", async () => {
+      list(restRequest());
+      store.setState({ panelMocks: { "GET /api/users": SAVED_BY_ANOTHER_TAB } });
+      store.getState().setEnabled("GET /api/users", true);
+
+      panel.syncPanelMocks();
+
+      expect(panel.isPanelMock("GET /api/users")).toBe(true);
+      const response = await answerTo(new Request(`${ORIGIN}/api/users`));
+      await expect(response?.json()).resolves.toStrictEqual({ users: [] });
+      expect(store.getState().unmockedRequests.size).toBe(0);
+    });
+
+    it("leaves a saved mock that is registered as it is", () => {
+      panel.createPanelMock(list(restRequest()));
+      const descriptor = registry.get("GET /api/users");
+
+      panel.syncPanelMocks();
+
+      expect(registry.get("GET /api/users")).toBe(descriptor);
+      expect(store.getState().panelMocks).toHaveProperty("GET /api/users");
+    });
+
+    it("leaves the app's own mocks alone", () => {
+      registerRest({ handler: http.get("/api/users", () => HttpResponse.json({})) });
+
+      panel.syncPanelMocks();
+
+      expect(registry.get("GET /api/users")).toBeDefined();
+    });
+  });
+
+  describe("the URL shown for a panel-made mock", () => {
+    const url = `${ORIGIN}/models/gemini:generate`;
+
+    it("is the captured URL, also when MSW is given an expression for it", async () => {
+      const { getTypeBadge } = await import("#/plugin/operation-detail/utils");
+      const name = panel.createPanelMock(list(restRequest({ key: `GET ${url}`, url })));
+      const descriptor = registry.get(name ?? "");
+
+      expect(descriptor).toMatchObject({ path: expect.any(RegExp) });
+      expect(panel.panelMockUrl(name ?? "")).toBe(url);
+      expect(descriptor && getTypeBadge(descriptor).label).toBe(`GET ${url}`);
+    });
+
+    it("is what the search of the mock list looks in", async () => {
+      const { matchesSearch } = await import("#/plugin/operation-list/utils");
+      const name = panel.createPanelMock(list(restRequest({ key: `GET ${url}`, url })));
+      const descriptor = registry.get(name ?? "");
+
+      expect(descriptor && matchesSearch(descriptor, "api.example.com/models")).toBe(true);
+      expect(descriptor && matchesSearch(descriptor, "orders")).toBe(false);
+    });
+
+    it("is not given for a mock the app registered", () => {
+      registerRest({ handler: http.get("/api/users", () => HttpResponse.json({})) });
+
+      expect(panel.panelMockUrl("GET /api/users")).toBeUndefined();
+    });
+  });
 });
