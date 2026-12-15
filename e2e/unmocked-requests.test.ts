@@ -10,7 +10,7 @@ import {
   UNMOCKED_MOCK_NAME,
   waitForDemoReady,
 } from "./helpers";
-import { stubLivePokeApi } from "./live-api-stub";
+import { stubLivePokeApi, usesLivePokeApi } from "./live-api-stub";
 
 test.describe("Unmocked requests", () => {
   test("a request with no mock is listed, mocked from the panel, kept on reload and deleted", async ({
@@ -44,7 +44,7 @@ test.describe("Unmocked requests", () => {
     await openDevToolsPanel(other);
     const otherMockRow = other.getByTestId("operation-row").filter({ hasText: UNMOCKED_MOCK_NAME });
     await expect(otherMockRow).toBeVisible();
-    await expect(other.getByTestId("unmocked-example-answer")).toHaveText("mocked-pikachu");
+    await expect(other.getByTestId("unmocked-example-answer")).toHaveText("mocked-cheri");
 
     // Deleted in the first tab: gone from the second one too, without a reload.
     await otherMockRow.click();
@@ -65,7 +65,7 @@ test.describe("Unmocked requests", () => {
       await tab.reload();
       await waitForDemoReady(tab);
       await openDevToolsPanel(tab);
-      await expect(tab.getByTestId("unmocked-example-answer")).toHaveText("pokemon-25");
+      await expect(tab.getByTestId("unmocked-example-answer")).toHaveText("berry-1");
       await expect(
         tab.getByTestId("operation-row").filter({ hasText: UNMOCKED_MOCK_NAME })
       ).toHaveCount(0);
@@ -80,11 +80,9 @@ test.describe("Unmocked requests", () => {
       await tab.goto("./playground/fetch");
       await waitForDemoReady(tab);
       await openDevToolsPanel(tab);
-      await expect(tab.getByTestId("unmocked-example-answer")).toHaveText("pokemon-25");
+      await expect(tab.getByTestId("unmocked-example-answer")).toHaveText("berry-1");
     }
-    const otherUnmocked = other
-      .getByTestId("unmocked-row")
-      .filter({ hasText: "/api/v2/pokemon/25" });
+    const otherUnmocked = other.getByTestId("unmocked-row").filter({ hasText: "/api/v2/berry/1" });
     await other.getByRole("tab", { name: /Unmocked/u }).click();
     await expect(otherUnmocked).toBeVisible();
 
@@ -98,7 +96,20 @@ test.describe("Unmocked requests", () => {
     ).toBeVisible();
     await other.reload();
     await waitForDemoReady(other);
-    await expect(other.getByTestId("unmocked-example-answer")).toHaveText("mocked-pikachu");
+    await expect(other.getByTestId("unmocked-example-answer")).toHaveText("mocked-cheri");
+  });
+
+  test("the playground's own unmocked request shows its real answer", async ({ page }) => {
+    test.skip(!usesLivePokeApi(), "needs the real PokeAPI (E2E_LIVE_POKEAPI=1)");
+    await enableAllMocksViaStorage(page);
+    await page.goto("./playground/fetch");
+    await waitForDemoReady(page);
+    await openDevToolsPanel(page);
+
+    // The real answer has to fit in what the panel keeps: a longer one is listed with no body.
+    await page.getByRole("tab", { name: /Unmocked/u }).click();
+    await page.getByTestId("unmocked-row").filter({ hasText: "/api/v2/berry/1" }).click();
+    await expect(page.getByTestId("unmocked-response")).toContainText('"name": "cheri"');
   });
 
   test("a mocked request is not listed", async ({ page }) => {
@@ -107,11 +118,11 @@ test.describe("Unmocked requests", () => {
     await page.goto("./playground/fetch");
     await waitForDemoReady(page);
     await openDevToolsPanel(page);
-    await expect(page.getByTestId("unmocked-example-answer")).toHaveText("pokemon-25");
+    await expect(page.getByTestId("unmocked-example-answer")).toHaveText("berry-1");
 
     await page.getByRole("tab", { name: /Unmocked/u }).click();
     await expect(
-      page.getByTestId("unmocked-row").filter({ hasText: "/api/v2/pokemon/25" })
+      page.getByTestId("unmocked-row").filter({ hasText: "/api/v2/berry/1" })
     ).toBeVisible();
     // The six cards on this page are answered by mocks: none of their requests is listed.
     for (const id of ["778", "197", "196", "700", "150", "149"]) {
@@ -137,7 +148,7 @@ test.describe("Unmocked requests", () => {
 
     await page.getByRole("tab", { name: /Unmocked/u }).click();
     await expect(
-      page.getByTestId("unmocked-row").filter({ hasText: "/api/v2/pokemon/25" })
+      page.getByTestId("unmocked-row").filter({ hasText: "/api/v2/berry/1" })
     ).toBeVisible();
     await expect(
       page.getByTestId("unmocked-row").filter({ hasText: "/api/v2/pokemon/778" })

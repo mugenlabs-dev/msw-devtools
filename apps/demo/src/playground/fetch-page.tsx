@@ -223,13 +223,13 @@ const DragoniteCard = () => {
 // A request with no mock
 // ---------------------------------------------------------------------------
 
-const UNMOCKED_URL = "https://pokeapi.co/api/v2/pokemon/25";
+const UNMOCKED_URL = "https://pokeapi.co/api/v2/berry/1";
 
 /**
  * The name a mock made in the panel gets: the method and the path. Listening
  * for it refetches as soon as the request is mocked, edited or deleted there.
  */
-const UNMOCKED_OPERATION = "GET /api/v2/pokemon/25";
+const UNMOCKED_OPERATION = "GET /api/v2/berry/1";
 
 const answerText = (name: string | undefined, error: string | null, loading: boolean): string => {
   if (loading) {
@@ -250,7 +250,7 @@ const UnmockedRequest = () => {
         <p className="text-text-primary m-0 text-base font-semibold">A request with no mock</p>
         <p className="text-text-muted m-0 mt-1 text-sm">
           Nothing is registered for{" "}
-          <code className="text-text-primary font-mono text-xs">GET /api/v2/pokemon/25</code>, so it
+          <code className="text-text-primary font-mono text-xs">GET /api/v2/berry/1</code>, so it
           goes to the real API. Find it in the panel&apos;s <strong>Unmocked</strong> tab and press{" "}
           <strong>Mock this request</strong>: it becomes a mock you can edit, with no code.
         </p>

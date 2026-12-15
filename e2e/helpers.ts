@@ -428,7 +428,7 @@ export const selectOperation = async (page: Page, operationName: string) => {
 };
 
 /** The request the Fetch page sends that no mock is registered for. */
-const UNMOCKED_PATH = "/api/v2/pokemon/25";
+const UNMOCKED_PATH = "/api/v2/berry/1";
 export const UNMOCKED_MOCK_NAME = `GET ${UNMOCKED_PATH}`;
 
 /**
@@ -436,11 +436,11 @@ export const UNMOCKED_MOCK_NAME = `GET ${UNMOCKED_PATH}`;
  * its real answer, and "Mock this request" turns it into a switched-on mock
  * filled with that answer. The mock is then given a name the network never
  * sends, so the answer on the page tells who served it: the stand-in's
- * `pokemon-25` or the mock's `mocked-pikachu`.
+ * `berry-1` or the mock's `mocked-cheri`.
  */
 export const mockTheUnmockedRequest = async (page: Page) => {
   const answer = page.getByTestId("unmocked-example-answer");
-  await expect(answer).toHaveText("pokemon-25");
+  await expect(answer).toHaveText("berry-1");
 
   // Listed with the real answer.
   const unmockedTab = page.getByRole("tab", { name: /Unmocked/u });
@@ -448,7 +448,7 @@ export const mockTheUnmockedRequest = async (page: Page) => {
   const unmockedRow = page.getByTestId("unmocked-row").filter({ hasText: UNMOCKED_PATH });
   await expect(unmockedRow).toBeVisible();
   await unmockedRow.click();
-  await expect(page.getByTestId("unmocked-response")).toContainText("pokemon-25");
+  await expect(page.getByTestId("unmocked-response")).toContainText("berry-1");
 
   // Mocked: a normal operation, switched on, filled with that answer.
   await page.getByRole("button", { name: "Mock this request" }).click();
@@ -459,11 +459,11 @@ export const mockTheUnmockedRequest = async (page: Page) => {
     "true"
   );
   const editor = page.locator("textarea").last();
-  await expect(editor).toHaveValue(/pokemon-25/u);
+  await expect(editor).toHaveValue(/berry-1/u);
 
   // The page is answered by the mock: a name the network never sends.
-  await editor.fill('{"name":"mocked-pikachu"}');
-  await expect(answer).toHaveText("mocked-pikachu");
+  await editor.fill('{"name":"mocked-cheri"}');
+  await expect(answer).toHaveText("mocked-cheri");
 
   return { answer, mockRow, unmockedRow, unmockedTab };
 };
@@ -474,7 +474,7 @@ export const mockTheUnmockedRequest = async (page: Page) => {
  * request" turns it into a mock that answers the page, the mock is still
  * there after a reload, and "Delete mock" sends the request back to the network.
  *
- * The answer on the page is the stand-in's `pokemon-25` while the request is
+ * The answer on the page is the stand-in's `berry-1` while the request is
  * unmocked, and the edited name once the mock serves it.
  */
 export const expectUnmockedRequestBecomesMock = async (
@@ -496,14 +496,14 @@ export const expectUnmockedRequestBecomesMock = async (
   await page.reload();
   await waitForDemoReady(page);
   await openDevToolsPanel(page);
-  await expect(answer).toHaveText("mocked-pikachu");
+  await expect(answer).toHaveText("mocked-cheri");
   await expect(mockRow).toBeVisible();
 
   // Deleted: the request goes to the network again and is listed again.
   await selectOperation(page, UNMOCKED_MOCK_NAME);
   await page.getByRole("button", { name: "Delete mock" }).click();
   await expect(mockRow).toHaveCount(0);
-  await expect(answer).toHaveText("pokemon-25");
+  await expect(answer).toHaveText("berry-1");
   await unmockedTab.click();
   await expect(unmockedRow).toBeVisible();
 
@@ -511,7 +511,7 @@ export const expectUnmockedRequestBecomesMock = async (
   await page.reload();
   await waitForDemoReady(page);
   await openDevToolsPanel(page);
-  await expect(answer).toHaveText("pokemon-25");
+  await expect(answer).toHaveText("berry-1");
   await expect(mockRow).toHaveCount(0);
 };
 
