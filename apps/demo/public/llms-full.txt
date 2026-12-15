@@ -15,7 +15,7 @@ A [TanStack DevTools](https://tanstack.com/devtools) plugin for managing [MSW](h
 > **Note:** This project is a work in progress -- the API has not been finalised yet, which is why we haven't reached 1.0.0. Expect breaking changes between minor versions.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mugenlabs-dev/msw-devtools/main/screenshot.png" alt="msw-devtools plugin UI showing operations list with LIVE badges, variant selector, and response editor" />
+  <img src="https://raw.githubusercontent.com/mugenlabs-dev/msw-devtools/main/screenshot.png" alt="msw-devtools panel showing the mock list with LIVE badges, a mock forced to answer 429, and the response editor" />
 </p>
 
 ## Features
