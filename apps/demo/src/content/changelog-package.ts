@@ -54,7 +54,7 @@ export const PACKAGE_RELEASES: PackageRelease[] = [
     headline:
       "The panel lists unmocked requests and can mock them, mocks can carry a schema for their JSON body, and the panel has a new layout.",
     prs: [57, 58, 60, 61],
-    url: "https://github.com/mugenlabs-dev/msw-devtools/releases/tag/%40mugenlabs/msw-devtools%400.11.0",
+    url: "https://github.com/mugenlabs-dev/msw-devtools/commit/98c375c",
     version: "0.11.0",
   },
   {
