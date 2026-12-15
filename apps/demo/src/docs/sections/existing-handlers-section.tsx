@@ -105,7 +105,11 @@ registerRestMocks({
       warning: the body is still served as written. The schema is checked against the whole JSON
       body, so a GraphQL schema describes the whole{" "}
       <code className={inlineCode}>{"{ data, errors }"}</code> response, not only what is inside{" "}
-      <code className={inlineCode}>data</code>.
+      <code className={inlineCode}>data</code>. This package does not call{" "}
+      <code className={inlineCode}>eval</code>. zod 4 may still probe{" "}
+      <code className={inlineCode}>new Function</code> unless you set{" "}
+      <code className={inlineCode}>{"z.config({ jitless: true })"}</code> first; a strict
+      Content-Security-Policy needs that (the playground sets it).
     </p>
     <div className="mb-6">
       <CodeBlock lang="typescript">

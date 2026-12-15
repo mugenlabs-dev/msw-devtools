@@ -376,6 +376,7 @@ When the JSON in the editor does not match, the editor lists each difference wit
 - The schema is checked against the whole JSON body. For GraphQL that is the response envelope, `{ data, errors }`, not the contents of `data`.
 - A mock's `schema` applies to every variant. A variant can bring its own with `{ handler, label, schema }`, which is the way to describe an error variant whose body has another shape. To check only some variants, leave `schema` off the mock and give it to those variants.
 - The body the handler itself returns is checked too, so a mock that has drifted from its schema shows up as soon as you open it.
+- This package does not call `eval` or `new Function`. zod 4 may still probe `new Function` unless you set `z.config({ jitless: true })` before validating; apps with a Content-Security-Policy that blocks eval need that (the playground sets it).
 
 ## Unmocked Requests
 
