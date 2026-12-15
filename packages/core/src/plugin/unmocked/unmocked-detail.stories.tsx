@@ -39,6 +39,7 @@ export const RestRequest: Story = {
       await expect(canvas.getByText("4 times")).toBeInTheDocument();
       await expect(canvas.getByText("200")).toBeInTheDocument();
       await expect(canvas.getByTestId("unmocked-response")).toHaveTextContent('"name": "cheri"');
+      await expect(canvas.getByText(/answers with this response/u)).toBeInTheDocument();
     });
     await step("Mocking it registers a mock that is switched on", async () => {
       await userEvent.click(canvas.getByRole("button", { name: "Mock this request" }));
@@ -62,7 +63,8 @@ export const NoAnswerSeen: Story = {
   play: async ({ canvas }) => {
     await canvas.findByText("POST /api/team");
     await expect(canvas.getByText("none seen")).toBeInTheDocument();
-    await expect(canvas.getByText(/starts with an empty response/u)).toBeInTheDocument();
+    await expect(canvas.getByText(/creates a mock with an empty response/u)).toBeInTheDocument();
+    await expect(canvas.queryByText(/answers with this response/u)).not.toBeInTheDocument();
     await expect(canvas.queryByTestId("unmocked-response")).not.toBeInTheDocument();
     await expect(canvas.getByRole("button", { name: "Mock this request" })).toBeEnabled();
   },
@@ -100,7 +102,7 @@ export const UnnamedGraphqlOperation: Story = {
     await canvas.findByText("Unnamed operation");
     await expect(canvas.getByRole("button", { name: "Mock this request" })).toBeDisabled();
     await expect(canvas.getByRole("note")).toHaveTextContent(/has no name/u);
-    await expect(canvas.getByText("200, not JSON")).toBeInTheDocument();
+    await expect(canvas.getByText("200, no JSON kept")).toBeInTheDocument();
   },
 };
 

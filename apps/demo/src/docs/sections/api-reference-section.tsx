@@ -373,7 +373,7 @@ void startWorker({
       <ApiEntry
         badge="type"
         badgeVariant="default"
-        description="An entry of the Unmocked list, read from the store's unmockedRequests. status and responseJson are null until the real answer arrives, or when it was not JSON."
+        description="An entry of the Unmocked list, read from the store's unmockedRequests. status and responseJson are null until the real answer arrives, or when it was not JSON or too long to keep."
         name="UnmockedRequest"
         signature="{ key, method, url, graphql: GraphQLRequestOperation | null, count, status, responseJson }"
       />

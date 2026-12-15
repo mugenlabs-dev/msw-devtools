@@ -46,7 +46,7 @@ export interface UnmockedRequest {
   key: string;
   /** Upper-case HTTP method. */
   method: string;
-  /** The JSON body of the last real answer, pretty-printed. `null` when there was none or it was not JSON. */
+  /** The JSON body of the last real answer, pretty-printed. `null` when there was none, it was not JSON, or it was too long to keep. */
   responseJson: string | null;
   /** The status of the last real answer. `null` until one arrives, and when the request failed. */
   status: number | null;

@@ -27,7 +27,7 @@ const lastAnswer = (request: UnmockedRequest): string => {
   if (request.status === null) {
     return "none seen";
   }
-  return request.responseJson === null ? `${request.status}, not JSON` : String(request.status);
+  return request.responseJson === null ? `${request.status}, no JSON kept` : String(request.status);
 };
 
 const UnmockedDetailInner = ({
@@ -157,7 +157,7 @@ const UnmockedDetailInner = ({
             }}
           >
             No JSON answer was kept for this request: there was none, or it was longer than 500,000
-            characters. A mock of it starts with an empty response and status 200.
+            characters.
           </p>
         ) : (
           <>
@@ -196,8 +196,11 @@ const UnmockedDetailInner = ({
               margin: 0,
             }}
           >
-            Mocking it creates a mock that answers with this response. You can then edit the JSON,
-            status and delay, or force an error. The mock is saved in this browser.
+            {request.responseJson === null
+              ? "Mocking it creates a mock with an empty response and status 200."
+              : "Mocking it creates a mock that answers with this response."}{" "}
+            You can then edit the JSON, status and delay, or force an error. The mock is saved in
+            this browser.
           </p>
         ) : null}
       </div>
