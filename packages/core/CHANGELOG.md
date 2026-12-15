@@ -1,5 +1,87 @@
 # @mugenlabs/msw-devtools
 
+## 0.11.0
+
+### Minor Changes
+
+- 1787015: **Behaviour change:** response overrides change only what they name, and a mock with no override set behaves as its handler does on its own.
+  
+  Overrides:
+  
+  - A status or header override no longer touches the body: a JSON body keeps its bytes as the handler wrote them, a compressed body keeps `content-encoding`, and a `HEAD` answer keeps its `content-length`.
+  - Several `Set-Cookie` headers stay separate under an override, and the status text is kept unless the status is overridden.
+  - A JSON override on a response that is not JSON sets `content-type: application/json`.
+  - A header override with a name or value the platform refuses is skipped instead of turning the response into a 500.
+  - A `content-length` in a header override is ignored, so a typed length cannot disagree with the body. A `content-type` set in a header override is kept, also when a JSON override is set.
+  - `HttpResponse.error()` and `passthrough()` answers are left as they are by status, header and JSON overrides.
+  - A JSON override belongs to the variant it was written for. When that variant is renamed or removed, so that the first variant answers, the override is no longer applied or shown. `OperationMockConfig` gains the optional `customJsonOverrideVariantId`; overrides saved by earlier versions have none and keep applying.
+  
+  No override set:
+  
+  - A streamed JSON response is no longer read to the end ahead of your app. The body is copied for the editor as your app reads it (up to 5 MB), and cancelling the read cancels the handler's stream.
+  - A resolver that returns nothing leaves the request to the next matching handler, as in plain MSW, instead of sending it to the network.
+  - Generator resolvers (`function*`) work: each request gets the next yielded response.
+  - A handler registered with `{ once: true }` stays used up across `stopWorker()` and `startWorker()` and when other mocks register later. Before, each of those gave it one more answer, which plain MSW does not.
+- c4054a3: The panel's layout gives the list and the response body more room.
+  
+  - **Status bar**: how many mocks are on, with **All on** and **All off**, and why the worker did not start when it fails. The separate row under the tabs is gone, and so is the **Clear seen** button: LIVE badges reset on their own when the page changes, and `clearSeenOperations()` on the store is unchanged.
+  - **Find a mock**: a field over the list keeps the mocks whose name or path has the typed text. An empty list says why it is empty.
+  - **Edited**: a mock changed in the panel is marked in the list with what was changed (status, delay, body, headers, forced error). A new **Edited** filter lists those mocks, and **Reset all** in the detail header puts one back.
+  - **Body first**: status, error codes and delay share one line, the JSON editor comes right under it, and the headers open from a button. A mock with one variant shows no variant choice.
+  - **Forced errors**: the error buttons sit next to the status. While one is on, a notice says the status, headers and body are not served, with **Turn off**, and the editors stay in view. What is served is unchanged.
+  - **Wording and sizes**: the panel says "on" and "off" where it said "active", "enabled", "Mocked" and "Passthrough". The row and the header use the same switch, every reset is called "Reset", and no text is under 11px except the LIVE and type badges.
+  - **Narrow panels**: a long name or address is cut short so the switch stays in view, and under 560px the list and the detail take turns.
+  
+  `MockChangeType` has a new member, `"reset"`, sent when **Reset all** is pressed. A custom adapter that switches over every change type needs a case for it.
+- f86ea94: Mocks can carry a schema for their JSON body.
+  
+  - `registerRestMocks` and `registerGraphqlMocks` accept `schema`, on the mock or on a single variant (`{ handler, label, schema }`). Any Standard Schema works, such as a zod, valibot or arktype schema; no schema library is added as a dependency.
+  - The panel's JSON editor lists where the body differs from the schema, with the field each difference is about. It is a warning: the body is still served as written.
+  - The `ResponseSchema` type is exported, and `HandlerVariant` gains an optional `schema`.
+- f86ea94: The panel lists unmocked requests and can mock them.
+  
+  - A new **Unmocked** tab lists the data requests your app makes that no MSW handler takes, with how often each was seen and the status and JSON body of its last real answer. Page navigations, static files and a dev server's own requests are left out.
+  - **Mock this request** turns a listed request into a mock that is switched on and answers with that real answer, or with an empty one (`{}`, or `{ "data": {} }` for GraphQL) when there was none or it was longer than 500,000 characters. It then works like any other mock, is saved in the browser, is listed under "Created in the panel" and can be deleted from the panel.
+  - A mock made or deleted in one tab is made or deleted in the app's other open tabs straight away.
+  - GraphQL requests can be mocked from the panel once the app has registered a GraphQL mock, and when the operation has a name.
+  - The list starts with the worker and has no option to turn it off. The devtools read a copy of each JSON answer (up to 5 MB) and keep the 50 most recent requests; the request and its answer are untouched. `stopWorker()` also empties the list.
+  - The store gains `unmockedRequests` and `panelMocks` with their actions, and the types `UnmockedRequest`, `PanelMock` and `GraphQLRequestOperation` are exported. `MockStoreState` has new members, so a store object built by hand (in a test, for example) needs them.
+
+### Patch Changes
+
+- d0fdc3e: The panel's JSON editor colours its text.
+  
+  - Keys, strings, numbers, `true`/`false`/`null` and punctuation each have a colour, while you type and when the text is not valid JSON yet. Text over 50,000 characters is shown in one colour.
+  - No dependency is added: the editor is still a plain text field, with a coloured layer under it.
+- 1787015: LIVE badges now follow the handler MSW picked, instead of the devtools matching URLs and GraphQL bodies on their own. This fixes:
+  
+  - Handlers with a global (`g`) or sticky (`y`) regex path stopped being mocked once the devtools was installed, because the tracker read the same regex first.
+  - A LIVE badge for a request MSW did not intercept: the same path on another origin or port, a GraphQL operation sent to another endpoint, a query named like a registered mutation, or any JSON POST with an `operationName` field.
+  - No LIVE badge for a request MSW did intercept: a trailing slash, an omitted optional param, a GraphQL query that starts with a comment or fragment and sends no `operationName`, or a REST request with an `operationName` URL param.
+  
+  When two handlers match a request, only the one that answers is LIVE. A switched-off operation is still marked LIVE when its request arrives. Names of GraphQL operations that no registered handler takes are no longer added to `seenOperations`.
+  
+  Page changes and stopping:
+  
+  - Requests a navigation makes before it changes the URL (a router's loaders, a page that fetches while it renders) keep their LIVE badge on the new page. When the app calls `pushState` or `replaceState` and the pathname changes, the operations requested since the user's last pointer or key press stay LIVE and the rest are dropped. A back or forward move still empties the list.
+  - `stopWorker()` now empties the LIVE list, removes every listener the devtools added to `window`, and puts back the exact `history.pushState` and `history.replaceState` functions it found.
+- 2a4b517: Fixes around saving the panel's settings.
+  
+  - The panel says when its settings cannot be saved because the browser's storage for the site is full, and stops saying so once a save goes through. Before, saving stopped without a word.
+  - A body or headers edit typed just before a variant switch no longer lands on the new variant.
+  - Two tabs that registered their mocks in a different order no longer save the same settings again after each other.
+- 1787015: Variant ids: every variant can be selected, and a selection survives a reload.
+  
+  - Variants labelled `A`, `A`, `A 2` (in any order) no longer end up with two variants sharing the id `a-2`. A duplicate takes the first `-2`, `-3`, ... suffix that no other variant already uses.
+  - A selected variant labelled "Success" is no longer reset to the first variant on every reload or cross-tab sync.
+  - A variant labelled "Variant 0" no longer answers before anything is selected. Its id collided with the store's "nothing selected" default.
+  - Labels with no ASCII letter or digit (another script, emoji, symbols) get ids of their own instead of all sharing `variant`, so reordering them no longer changes which one a saved selection points at. A selection saved on such a variant by an earlier version returns to the first variant once. A blank label counts as no label.
+  
+  Ids of all other labels are unchanged.
+  
+  Registering now logs a console warning when two variants of an operation can only be told apart by their order: the same label, labels that differ only in characters the id leaves out (`Café` and `Caf`), the same bare handler twice, or a label that an unlabelled variant is shown under.
+- c08d3f2: Document that zod 4 needs `z.config({ jitless: true })` under a Content-Security-Policy that blocks `eval` / `new Function`. The package itself still does not call either.
+
 ## 0.10.0
 
 ### Minor Changes
