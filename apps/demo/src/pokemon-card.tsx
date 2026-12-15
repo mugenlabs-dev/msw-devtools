@@ -212,7 +212,7 @@ export const PokemonCard = ({
           </span>
         </div>
         <button
-          className="hit-44 pressable border-border-secondary text-text-dimmed hover:border-border-tertiary hover:text-text-secondary cursor-pointer rounded-lg border bg-transparent px-3 py-1 text-[10px] font-medium transition-[border-color,color,transform] duration-150"
+          className="hit-44 pressable border-border-secondary text-text-dimmed hover:border-border-tertiary hover:text-text-secondary shrink-0 cursor-pointer rounded-lg border bg-transparent px-3 py-1 text-[10px] font-medium whitespace-nowrap transition-[border-color,color,transform] duration-150"
           onClick={onRefetch}
           type="button"
         >
