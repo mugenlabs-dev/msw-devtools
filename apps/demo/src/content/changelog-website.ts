@@ -6,7 +6,7 @@ import type { SiteChange } from "../changelog/types";
  */
 export const SITE_CHANGES: SiteChange[] = [
   {
-    date: "2026-12-13",
+    date: "2026-12-15",
     items: [
       {
         tag: "Playground",
@@ -17,11 +17,11 @@ export const SITE_CHANGES: SiteChange[] = [
         text: "The Live Overrides and Filter & Sort demos on the home page show the new panel, and `MockChangeType` in the API reference lists every change kind, with the new `reset`.",
       },
     ],
-    prs: [],
+    prs: [57],
     title: "New panel layout",
   },
   {
-    date: "2026-12-13",
+    date: "2026-12-15",
     items: [
       {
         tag: "Playground",
@@ -36,7 +36,7 @@ export const SITE_CHANGES: SiteChange[] = [
         text: "Two new features on the home page, a `schema` row in the API reference and a section on both in Using Existing Handlers.",
       },
     ],
-    prs: [],
+    prs: [57],
     title: "Unmocked requests and response schemas",
   },
   {
