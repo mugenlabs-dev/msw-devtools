@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+// zod 4 probes `new Function` for a JIT path. That probe still fires a CSP
+// `script-src eval` violation when it is caught and discarded. Keep validation
+// jitless so the playground stays under the site's strict policy.
+z.config({ jitless: true });
+
 /**
  * Schemas for the playground's mock bodies. Each mock is registered with one,
  * so the devtools' JSON editor lists where an edited body no longer matches.

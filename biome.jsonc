@@ -24,6 +24,12 @@
         // Build and test tools are installed once, at the workspace root
         "noUndeclaredDependencies": "off"
       },
+      "nursery": {
+        // With security/noGlobalEval (from ultracite): first-party code cannot
+        // introduce `eval` or `new Function` / `Function(...)`, which a strict
+        // Content-Security-Policy reports as `script-src eval`.
+        "noImpliedEval": "error"
+      },
       "suspicious": {
         // The demo site uses newer CSS on purpose (light-dark(), view transitions)
         "useBaseline": "off",
