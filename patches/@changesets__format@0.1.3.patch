@@ -1,0 +1,14 @@
+diff --git a/dist/index.js b/dist/index.js
+index f7ddc0b923b7cc7c7ae2b8b86cc243502dbe875b..50c581bc8d36d5a7ad5b9de3d770566a709e49d6 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -78,8 +78,8 @@ const formatters = {
+ 			".biome.jsonc"
+ 		],
+ 		async format(files, ctx) {
+ 			await packageManagerExecute(await ctx.getPackageManager(), [
+-				"@biomejs/biome",
++				"biome",
+ 				"format",
+ 				"--write",
+ 				"--no-errors-on-unmatched",
