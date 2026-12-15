@@ -1,4 +1,4 @@
-import { PenLine, Shuffle, ToggleRight } from "lucide-react";
+import { FileCheck, PenLine, Shuffle, ToggleRight, Unplug } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import { useEffect, useRef } from "react";
 
@@ -11,8 +11,10 @@ import {
   FilterSortDemo,
   LiveOverridesDemo,
   LiveTrackingDemo,
+  ResponseSchemaDemo,
   SwitchVariantsDemo,
   ToggleMocksDemo,
+  UnmockedRequestsDemo,
 } from "../components/feature-demos";
 
 const ICON_SIZE = 18;
@@ -121,21 +123,21 @@ const FEATURES: {
   {
     demo: LiveOverridesDemo,
     description:
-      "Edit response JSON, status codes, and headers directly in the panel. Need to test how your UI handles a 500? A missing field? Just change it and the response updates instantly — no handler code to touch.",
+      "Edit response JSON, status codes, headers and delays directly in the panel. Need to test how your UI handles a 500? A missing field? Just change it and the response updates instantly — no handler code to touch. An override changes only what it names: header overrides are merged into the handler's own headers, a content-type set there is kept next to a JSON override, and a content-length is ignored. The list marks each mock you have changed, and Reset all puts a mock back.",
     icon: () => <PenLine className="size-[1cap]" size={ICON_SIZE} />,
     title: "Live Overrides",
   },
   {
     demo: LiveTrackingDemo,
     description:
-      "Every intercepted request is tracked in real time. Operations that are actively being called on the current page get a LIVE badge, so you can see at a glance which handlers are actually in use.",
+      "Every intercepted request is tracked in real time. Operations that are actively being called on the current page get a LIVE badge, whether their mock is on or off, so you can see at a glance which handlers are actually in use.",
     icon: (rowRef) => <AnimatedFeatureIcon icon={RadioIcon} rowRef={rowRef} />,
     title: "LIVE Tracking",
   },
   {
     demo: FilterSortDemo,
     description:
-      'As your mock list grows, use built-in filtering and sorting to quickly find handlers by name, HTTP method, or status. Filter by "live" to see only the operations active on the current page.',
+      'As your mock list grows, type part of a name to find a mock, or filter the list by type or state. Filter by "live" to see only the operations active on the current page, or by "edited" to see only the mocks you have changed in the panel.',
     icon: (rowRef) => <AnimatedFeatureIcon icon={SlidersHorizontalIcon} rowRef={rowRef} />,
     title: "Filter & Sort",
   },
@@ -145,6 +147,20 @@ const FEATURES: {
       "Register an adapter for your data-fetching library (TanStack Query, RTK Query, SWR, Apollo, URQL) and every mock change automatically invalidates the cache — your UI re-renders with fresh data without a page reload.",
     icon: (rowRef) => <AnimatedFeatureIcon icon={RefreshCWIcon} rowRef={rowRef} />,
     title: "Auto Refetch",
+  },
+  {
+    demo: UnmockedRequestsDemo,
+    description:
+      "Requests that no mock handles are listed in their own tab, with the real answer they got. Press Mock this request and one becomes a normal mock, filled with that answer and saved in the browser. Made for QA and for backends that are not ready: no code, no rebuild.",
+    icon: () => <Unplug className="size-[1cap]" size={ICON_SIZE} />,
+    title: "Unmocked Requests",
+  },
+  {
+    demo: ResponseSchemaDemo,
+    description:
+      "Pass a schema when you register a mock (zod, valibot, arktype or any other Standard Schema library) and the JSON editor lists every place an edited body stops matching it. It warns and does not block: the body is still served as written, so you can test invalid data on purpose.",
+    icon: () => <FileCheck className="size-[1cap]" size={ICON_SIZE} />,
+    title: "Response Schemas",
   },
 ];
 

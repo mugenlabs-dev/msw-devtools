@@ -1,71 +1,109 @@
-import { EyeOff } from "#/plugin/icons";
-import { theme, transition } from "#/plugin/theme";
+import { focusableInputStyle, theme, transition } from "#/plugin/theme";
 import { useHover } from "#/plugin/use-hover";
 
 import type { WorkerStatusBarProps } from "./types";
 
-export const WorkerStatusBar = ({
-  clearSeenOperations,
-  seenOperations,
-  status,
-  workerStatus,
-}: WorkerStatusBarProps) => {
-  const clearHover = useHover();
+const BarButton = ({ label, onClick }: { label: string; onClick: () => void }) => {
+  const { hoverProps, isHovered } = useHover();
 
   return (
-    <div
+    <button
+      data-msw-dt-input=""
+      onClick={onClick}
       style={{
-        alignItems: "center",
-        background: status.bg,
-        borderBottom: `1px solid ${theme.colors.border}`,
-        display: "flex",
-        justifyContent: "space-between",
-        padding: `${theme.spacing.lg} ${theme.spacing.xl}`,
+        background: isHovered ? theme.colors.surfaceHoverStrong : "transparent",
+        border: `1px solid ${theme.colors.borderInput}`,
+        borderRadius: theme.radius.md,
+        color: theme.colors.textDisabled,
+        cursor: "pointer",
+        flexShrink: 0,
+        fontSize: theme.fontSize.md,
+        ...focusableInputStyle,
+        padding: `${theme.spacing.sm} ${theme.spacing.md}`,
+        transition: transition("background"),
+        whiteSpace: "nowrap",
       }}
+      type="button"
+      {...hoverProps}
     >
-      <div style={{ alignItems: "center", display: "flex", gap: theme.spacing.md }}>
-        <span
-          style={{
-            background: status.color,
-            borderRadius: theme.radius.round,
-            boxShadow: workerStatus === "active" ? `0 0 6px ${status.color}` : "none",
-            display: "inline-block",
-            height: "8px",
-            width: "8px",
-          }}
-        />
-        <span
-          style={{
-            color: status.color,
-            fontSize: theme.fontSize.md,
-            fontWeight: 600,
-          }}
-        >
-          {status.label}
-        </span>
-      </div>
-      {seenOperations.size > 0 && (
-        <button
-          onClick={clearSeenOperations}
-          style={{
-            alignItems: "center",
-            background: clearHover.isHovered ? theme.colors.surfaceHover : "transparent",
-            border: `1px solid ${theme.colors.borderInput}`,
-            borderRadius: theme.radius.md,
-            color: theme.colors.textSecondary,
-            cursor: "pointer",
-            display: "inline-flex",
-            fontSize: theme.fontSize.sm,
-            gap: theme.spacing.xs,
-            padding: `${theme.spacing.sm} ${theme.spacing.md}`,
-            transition: transition("background"),
-          }}
-          type="button"
-          {...clearHover.hoverProps}
-        >
-          <EyeOff size={12} /> Clear seen
-        </button>
-      )}
-    </div>
+      {label}
+    </button>
   );
 };
+
+export const WorkerStatusBar = ({
+  descriptorCount,
+  enabledCount,
+  onDisableAll,
+  onEnableAll,
+  status,
+  workerError,
+  workerStatus,
+}: WorkerStatusBarProps) => (
+  <div
+    style={{
+      alignItems: "center",
+      background: status.bg,
+      borderBottom: `1px solid ${theme.colors.border}`,
+      display: "flex",
+      gap: theme.spacing.md,
+      padding: `${theme.spacing.md} ${theme.spacing.xl}`,
+    }}
+  >
+    <span
+      style={{
+        background: status.color,
+        borderRadius: theme.radius.round,
+        boxShadow: workerStatus === "active" ? `0 0 6px ${status.color}` : "none",
+        flexShrink: 0,
+        height: "8px",
+        width: "8px",
+      }}
+    />
+    <span
+      style={{
+        color: status.color,
+        flexShrink: 0,
+        fontSize: theme.fontSize.md,
+        fontWeight: 600,
+        whiteSpace: "nowrap",
+      }}
+    >
+      {status.label}
+    </span>
+    {workerStatus === "error" ? (
+      // Why the worker did not start: without it the bar only says that it failed.
+      <span
+        data-testid="worker-error"
+        style={{
+          color: theme.colors.textPrimary,
+          fontSize: theme.fontSize.md,
+          marginLeft: "auto",
+          minWidth: 0,
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+        title={workerError ?? undefined}
+      >
+        {workerError ?? "The worker did not start"}
+      </span>
+    ) : (
+      <>
+        <span
+          style={{
+            color: theme.colors.textPrimary,
+            fontSize: theme.fontSize.md,
+            fontVariantNumeric: "tabular-nums",
+            marginLeft: "auto",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {enabledCount}/{descriptorCount} on
+        </span>
+        <BarButton label="All on" onClick={onEnableAll} />
+        <BarButton label="All off" onClick={onDisableAll} />
+      </>
+    )}
+  </div>
+);

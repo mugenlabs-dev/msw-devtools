@@ -1,11 +1,20 @@
 import { Link } from "@tanstack/react-router";
-import { PenLine, Radio, RefreshCw, Shuffle, SlidersHorizontal, ToggleRight } from "lucide-react";
+import {
+  FileCheck,
+  PenLine,
+  Radio,
+  RefreshCw,
+  Shuffle,
+  SlidersHorizontal,
+  ToggleRight,
+  Unplug,
+} from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 
 import { ArrowRightIcon } from "../../components/icons/arrow-right";
 
 const FeaturePill = ({ icon, label }: { icon: ReactNode; label: string }) => (
-  <div className="border-border-primary bg-card-bg/80 hover:border-accent-purple/40 flex items-center gap-2 rounded-lg border px-4 py-3 transition-[border-color,box-shadow] duration-200 hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)]">
+  <div className="border-border-primary bg-card-bg/80 hover:border-accent-purple/40 flex items-center gap-2 rounded-lg border px-3 py-3 transition-[border-color,box-shadow] duration-200 hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)]">
     <span className="text-accent-purple flex [&_svg]:size-[1cap]">{icon}</span>
     <span className="text-text-primary text-[13px] font-medium">{label}</span>
   </div>
@@ -87,13 +96,15 @@ export const HeroSection = () => (
         </Link>
       </div>
 
-      <div className="mx-auto mb-8 grid max-w-[600px] grid-cols-2 gap-2.5 text-start sm:grid-cols-3">
+      <div className="mb-8 grid grid-cols-2 gap-2.5 text-start sm:grid-cols-4 md:-mx-4">
         <FeaturePill icon={<ToggleRight size={15} />} label="Toggle Mocks" />
         <FeaturePill icon={<Shuffle size={15} />} label="Switch Variants" />
         <FeaturePill icon={<PenLine size={15} />} label="Live Overrides" />
         <FeaturePill icon={<Radio size={15} />} label="LIVE Tracking" />
         <FeaturePill icon={<SlidersHorizontal size={15} />} label="Filter & Sort" />
         <FeaturePill icon={<RefreshCw size={15} />} label="Auto Refetch" />
+        <FeaturePill icon={<Unplug size={15} />} label="Unmocked Requests" />
+        <FeaturePill icon={<FileCheck size={15} />} label="Response Schemas" />
       </div>
 
       <div className="mb-2">

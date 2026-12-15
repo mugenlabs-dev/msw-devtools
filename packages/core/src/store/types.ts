@@ -1,4 +1,5 @@
-export type FilterOption = "all" | "live" | "enabled" | "rest" | "graphql";
+/** `edited` lists the mocks with a delay, a status, headers, a body or an error set in the panel. */
+export type FilterOption = "all" | "live" | "enabled" | "edited" | "rest" | "graphql";
 export type SortOption = "default" | "a-z" | "z-a";
 
 /** Error override: a common HTTP error status or a network failure. */
@@ -11,6 +12,12 @@ export interface OperationMockConfig {
   customHeaders: string | null;
   /** Custom JSON body override. null = use handler response. */
   customJsonOverride: string | null;
+  /**
+   * Id of the variant the JSON override was written for. The override is not
+   * applied while another variant answers. Unset for an override saved by a
+   * version that did not record it; such an override applies to any variant.
+   */
+  customJsonOverrideVariantId?: string | undefined;
   /** Response delay in milliseconds. 0 = no delay. */
   delay: number;
   enabled: boolean;
@@ -22,10 +29,52 @@ export interface OperationMockConfig {
 
 export type WorkerStatus = "idle" | "starting" | "active" | "error";
 
+/** The operation of a GraphQL request. Queries and mutations are told apart; subscriptions are not listed. */
+export interface GraphQLRequestOperation {
+  /** `null` for an operation sent without a name. */
+  operationName: string | null;
+  operationType: "query" | "mutation";
+}
+
+/** A request the app made that no handler took, so it went to the real network. */
+export interface UnmockedRequest {
+  /** How many times the request was seen. */
+  count: number;
+  /** Set when the request is a GraphQL operation. */
+  graphql: GraphQLRequestOperation | null;
+  /** What tells this request from others: its method and URL, and its operation when it is GraphQL. */
+  key: string;
+  /** Upper-case HTTP method. */
+  method: string;
+  /** The JSON body of the last real answer, pretty-printed. `null` when there was none, it was not JSON, or it was too long to keep. */
+  responseJson: string | null;
+  /** The status of the last real answer. `null` until one arrives, and when the request failed. */
+  status: number | null;
+  /** The URL without its query string. */
+  url: string;
+}
+
+/** A mock created in the panel from an unmocked request. Persisted, keyed by operation name. */
+export interface PanelMock {
+  /** The JSON text the mock answers with. */
+  body: string;
+  /** Set when the mock answers a GraphQL operation. */
+  graphql: { operationName: string; operationType: "query" | "mutation" } | null;
+  /** Upper-case HTTP method. */
+  method: string;
+  status: number;
+  /** The URL without its query string. */
+  url: string;
+}
+
 export interface MockStoreState {
+  /** Saves a mock created in the panel under its operation name. */
+  addPanelMock: (operationName: string, mock: PanelMock) => void;
   /** Response data captured from the last handler execution, keyed by operation name. */
   capturedResponseData: Map<string, string>;
   clearSeenOperations: () => void;
+  /** Empties the list of unmocked requests. */
+  clearUnmockedRequests: () => void;
   /** Group names that are collapsed in the operation list. Persisted to localStorage. */
   collapsedGroups: Set<string>;
   disableAll: () => void;
@@ -34,11 +83,24 @@ export interface MockStoreState {
   isGrouped: boolean;
   markOperationSeen: (operationName: string) => void;
   operations: Record<string, OperationMockConfig>;
+  /** Mocks created in the panel, keyed by operation name. Persisted to localStorage. */
+  panelMocks: Record<string, PanelMock>;
+  /** Counts a request no handler took, adding it to the list the first time. */
+  recordUnmockedRequest: (
+    request: Pick<UnmockedRequest, "graphql" | "key" | "method" | "url">
+  ) => void;
+  /** Forgets a panel-made mock and the response captured for it. */
+  removePanelMock: (operationName: string) => void;
+  /** Takes one request off the list of unmocked requests. */
+  removeUnmockedRequest: (key: string) => void;
+  /** Puts back the delay, status, headers, body and error of a mock. Its variant and on/off state stay. */
+  resetOverrides: (operationName: string) => void;
   seenOperations: Set<string>;
   setActiveVariant: (operationName: string, variantId: string) => void;
   setCapturedResponse: (operationName: string, json: string) => void;
   setCustomHeaders: (operationName: string, headers: string | null) => void;
-  setCustomJsonOverride: (operationName: string, json: string | null) => void;
+  /** `variantId` is the variant the override is written for: the one that answers now. */
+  setCustomJsonOverride: (operationName: string, json: string | null, variantId?: string) => void;
   setDelay: (operationName: string, delay: number) => void;
   setEnabled: (operationName: string, enabled: boolean) => void;
   setErrorOverride: (operationName: string, override: ErrorOverride) => void;
@@ -46,9 +108,16 @@ export interface MockStoreState {
   setIsGrouped: (isGrouped: boolean) => void;
   setSort: (sort: SortOption) => void;
   setStatusCode: (operationName: string, statusCode: number | null) => void;
-  setWorkerStatus: (status: WorkerStatus) => void;
+  /** Records the real answer to a listed request. Does nothing for a request that is not listed. */
+  setUnmockedResponse: (key: string, status: number | null, responseJson: string | null) => void;
+  /** `error` is why the worker did not start. It is kept only with the `error` status. */
+  setWorkerStatus: (status: WorkerStatus, error?: string) => void;
   sort: SortOption;
   syncWithRegistry: (operationNames: string[]) => void;
   toggleGroupCollapsed: (group: string) => void;
+  /** Requests no handler took, oldest first, keyed by {@link UnmockedRequest.key}. Not persisted. */
+  unmockedRequests: Map<string, UnmockedRequest>;
+  /** Why the worker did not start, while {@link MockStoreState.workerStatus} is `error`. */
+  workerError: string | null;
   workerStatus: WorkerStatus;
 }

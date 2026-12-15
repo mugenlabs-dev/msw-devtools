@@ -7,6 +7,7 @@ const fallback: PersistedMockState = {
   filter: "all",
   isGrouped: true,
   operations: {},
+  panelMocks: {},
   sort: "default",
 };
 
@@ -33,29 +34,112 @@ describe("sanitizePersistedState", () => {
     expect(result).toStrictEqual(fallback);
   });
 
+  it("keeps a saved edited filter", () => {
+    expect(sanitize({ filter: "edited" }, fallback).filter).toBe("edited");
+  });
+
   it("keeps only string entries in collapsedGroups", () => {
     const result = sanitize({ collapsedGroups: ["Users", 1, null, "Auth"] }, fallback);
     expect(result.collapsedGroups).toStrictEqual(["Users", "Auth"]);
   });
 
-  it("normalises operation configs and migrates legacy values", () => {
+  it("keeps well-formed panel-made mocks and drops the rest", () => {
+    const rest = { body: "{}", graphql: null, method: "GET", status: 200, url: "https://a.test/a" };
+    const gql = {
+      body: '{"data":{}}',
+      graphql: { operationName: "GetTeam", operationType: "mutation" },
+      method: "POST",
+      status: 200,
+      url: "https://a.test/graphql",
+    };
+    const result = sanitize(
+      {
+        panelMocks: {
+          "GET /a": { ...rest, extra: true },
+          GetTeam: gql,
+          NoBody: { ...rest, body: 1 },
+          NoGraphqlField: { body: "{}", method: "GET", status: 200, url: "https://a.test/b" },
+          NoMethod: { ...rest, method: null },
+          NoStatus: { ...rest, status: "200" },
+          NoUrl: { ...rest, url: undefined },
+          NotAnObject: "mock",
+          Subscription: { ...gql, graphql: { operationName: "On", operationType: "subscription" } },
+          Unnamed: { ...gql, graphql: { operationName: null, operationType: "query" } },
+        },
+      },
+      fallback
+    );
+
+    expect(result.panelMocks).toStrictEqual({
+      "GET /a": rest,
+      GetTeam: gql,
+      NoGraphqlField: { ...rest, url: "https://a.test/b" },
+    });
+  });
+
+  it("keeps panel-made mocks out of a state that has none saved", () => {
+    expect(sanitize({ panelMocks: "nope" }, fallback).panelMocks).toStrictEqual({});
+  });
+
+  it("takes the saved panel-made mocks as the whole set, so one deleted in another tab stays deleted", () => {
+    const kept = { body: "{}", graphql: null, method: "GET", status: 200, url: "https://a.test/a" };
+    const deletedElsewhere = { ...kept, url: "https://a.test/b" };
+    const thisTab = { ...fallback, panelMocks: { "GET /a": kept, "GET /b": deletedElsewhere } };
+
+    expect(sanitize({ panelMocks: { "GET /a": kept } }, thisTab).panelMocks).toStrictEqual({
+      "GET /a": kept,
+    });
+  });
+
+  it("keeps this tab's panel-made mocks when what is saved has no set of them", () => {
+    const kept = { body: "{}", graphql: null, method: "GET", status: 200, url: "https://a.test/a" };
+    const thisTab = { ...fallback, panelMocks: { "GET /a": kept } };
+
+    expect(sanitize({ filter: "live" }, thisTab).panelMocks).toStrictEqual({ "GET /a": kept });
+  });
+
+  it("keeps the saved order of the operations, with this tab's unsaved ones after them", () => {
+    const result = sanitize(
+      { operations: { B: { enabled: true }, A: { enabled: true } } },
+      { ...fallback, operations: { A: defaults, Mine: defaults, B: defaults } }
+    );
+    expect(Object.keys(result.operations)).toStrictEqual(["B", "A", "Mine"]);
+    expect(result.operations.A.enabled).toBe(true);
+    expect(result.operations.Mine).toBe(defaults);
+  });
+
+  it("normalises operation configs and keeps a saved variant id as it is", () => {
     const result = sanitize(
       {
         operations: {
           Broken: null,
           Legacy: { activeVariantId: "success", enabled: true },
-          Partial: { delay: -5, errorOverride: 418, statusCode: "500" },
+          Partial: {
+            delay: -5,
+            customJsonOverrideVariantId: 7,
+            errorOverride: 418,
+            statusCode: "500",
+          },
+          Written: { customJsonOverride: "{}", customJsonOverrideVariantId: "error" },
         },
       },
       fallback
     );
     expect(result.operations.Broken).toStrictEqual(defaults);
+    // The pre-variant "success" id is no variant's id, so it resolves to the
+    // first variant when read. A variant labelled "Success" has this id too,
+    // and rewriting it lost that selection on every reload.
     expect(result.operations.Legacy).toStrictEqual({
       ...defaults,
-      activeVariantId: "variant-0",
+      activeVariantId: "success",
       enabled: true,
     });
     expect(result.operations.Partial).toStrictEqual(defaults);
+    expect(result.operations.Written).toStrictEqual({
+      ...defaults,
+      customJsonOverride: "{}",
+      customJsonOverrideVariantId: "error",
+    });
   });
 });
 
@@ -179,6 +263,49 @@ describe("store persistence writes", () => {
 
     expect(() => useMockStore.getState().setEnabled("GetUser", true)).not.toThrow();
     expect(useMockStore.getState().operations.GetUser.enabled).toBe(true);
+  });
+
+  it("says a save failed while storage is full, and stops saying so once a save goes through", async () => {
+    vi.resetModules();
+    const { useMockStore } = await import("./store");
+    const { saveStatus } = await import("./save-status");
+    const changed = vi.fn();
+    saveStatus.subscribe(changed);
+    expect(saveStatus.hasFailed()).toBe(false);
+
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    });
+    useMockStore.getState().setEnabled("GetUser", true);
+    expect(saveStatus.hasFailed()).toBe(true);
+    // A change that is not saved writes nothing, so it says nothing new.
+    useMockStore.getState().markOperationSeen("GetUser");
+    expect(saveStatus.hasFailed()).toBe(true);
+    expect(changed).toHaveBeenCalledTimes(1);
+
+    setItem.mockRestore();
+    useMockStore.getState().setEnabled("GetUser", false);
+    expect(saveStatus.hasFailed()).toBe(false);
+    expect(changed).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}")).toMatchObject({
+      state: { operations: { GetUser: { enabled: false } } },
+    });
+  });
+
+  it("stops saying a save failed when the state is back to what is saved", async () => {
+    vi.resetModules();
+    const { useMockStore } = await import("./store");
+    const { saveStatus } = await import("./save-status");
+    useMockStore.getState().setEnabled("GetUser", true);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    });
+    useMockStore.getState().setEnabled("GetUser", false);
+    expect(saveStatus.hasFailed()).toBe(true);
+
+    useMockStore.getState().setEnabled("GetUser", true);
+
+    expect(saveStatus.hasFailed()).toBe(false);
   });
 
   it("picks up changes another tab wrote", async () => {

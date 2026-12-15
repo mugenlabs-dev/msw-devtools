@@ -20,6 +20,7 @@ export { createMswDevToolsPlugin } from "./plugin/create-msw-dev-tools-plugin";
 export { MswDevToolsPlugin } from "./plugin/msw-dev-tools-plugin";
 // --- Registry (Public API) ---
 export { mockRegistry, registerGraphqlMocks, registerRestMocks } from "./registry/registry";
+export type { ResponseSchema } from "./registry/response-schema";
 export type {
   GraphQLMockDescriptor,
   GraphQLOperationType,
@@ -37,7 +38,10 @@ export { isGraphQLDescriptor, isRestDescriptor, resolveActiveVariant } from "./r
 export { mockStore, useMockStore } from "./store/store";
 export type {
   ErrorOverride,
+  GraphQLRequestOperation,
   MockStoreState,
   OperationMockConfig,
+  PanelMock,
+  UnmockedRequest,
   WorkerStatus,
 } from "./store/types";

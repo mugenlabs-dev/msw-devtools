@@ -7,6 +7,7 @@
 export type { MockChangeType, MockUpdateEvent, MswDevToolAdapter } from "./adapter/types";
 export type { GraphqlHandlerLike, HandlerOptions, RestHandlerLike } from "./msw/msw-internals";
 export type { WorkerOptions } from "./msw/worker-manager";
+export type { ResponseSchema } from "./registry/response-schema";
 export type {
   GraphQLMockDescriptor,
   GraphQLOperationType,
@@ -18,4 +19,11 @@ export type {
   RestMethod,
   RestMockDescriptor,
 } from "./registry/types";
-export type { MockStoreState, OperationMockConfig, WorkerStatus } from "./store/types";
+export type {
+  GraphQLRequestOperation,
+  MockStoreState,
+  OperationMockConfig,
+  PanelMock,
+  UnmockedRequest,
+  WorkerStatus,
+} from "./store/types";

@@ -73,6 +73,12 @@ export const stubLivePokeApi = async (context: BrowserContext, options?: { force
     );
   });
 
+  // The Fetch page's request with no mock. The real name is "cheri".
+  await context.route(/^https:\/\/pokeapi\.co\/api\/v2\/berry\/\d+$/u, (route) => {
+    const id = Number(route.request().url().split("/").at(-1));
+    return route.fulfill(json({ id, name: `berry-${id}`, size: 20 }));
+  });
+
   await context.route("https://graphql.pokeapi.co/v1beta2", (route) => {
     if (route.request().method() === "OPTIONS") {
       return route.fulfill({

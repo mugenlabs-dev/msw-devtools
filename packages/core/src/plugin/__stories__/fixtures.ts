@@ -5,7 +5,7 @@ import type {
   MockOperationDescriptor,
   RestMockDescriptor,
 } from "#/registry/types";
-import type { OperationMockConfig } from "#/store/types";
+import type { OperationMockConfig, UnmockedRequest } from "#/store/types";
 import { graphql } from "#/test-utils/graphql";
 
 // ---------------------------------------------------------------------------
@@ -196,3 +196,59 @@ export const buildOperations = (
   }
   return operations;
 };
+
+// ---------------------------------------------------------------------------
+// Unmocked requests — what the panel lists for requests no mock took
+// ---------------------------------------------------------------------------
+
+export const unmockedBerry: UnmockedRequest = {
+  count: 4,
+  graphql: null,
+  key: "GET https://api.example.com/api/berries/1",
+  method: "GET",
+  responseJson: JSON.stringify({ id: 1, name: "cheri" }, null, 2),
+  status: 200,
+  url: "https://api.example.com/api/berries/1",
+};
+
+export const unmockedEvolution: UnmockedRequest = {
+  count: 1,
+  graphql: { operationName: "GetEvolutionChain", operationType: "query" },
+  key: "graphql query GetEvolutionChain https://api.example.com/graphql",
+  method: "POST",
+  responseJson: JSON.stringify({ data: { chain: [] } }, null, 2),
+  status: 200,
+  url: "https://api.example.com/graphql",
+};
+
+/** A request to an endpoint that does not exist yet: it never got an answer. */
+export const unmockedTeam: UnmockedRequest = {
+  count: 2,
+  graphql: null,
+  key: "POST https://api.example.com/api/team",
+  method: "POST",
+  responseJson: null,
+  status: null,
+  url: "https://api.example.com/api/team",
+};
+
+export const unmockedAnonymous: UnmockedRequest = {
+  count: 1,
+  graphql: { operationName: null, operationType: "query" },
+  key: "graphql query  https://api.example.com/graphql",
+  method: "POST",
+  responseJson: null,
+  status: 200,
+  url: "https://api.example.com/graphql",
+};
+
+/** Oldest first, the order the store keeps them in. */
+export const allUnmockedRequests: UnmockedRequest[] = [
+  unmockedTeam,
+  unmockedEvolution,
+  unmockedBerry,
+];
+
+export const buildUnmockedRequests = (
+  requests: UnmockedRequest[] = allUnmockedRequests
+): Map<string, UnmockedRequest> => new Map(requests.map((request) => [request.key, request]));

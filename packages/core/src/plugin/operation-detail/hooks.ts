@@ -1,7 +1,16 @@
 import { useCallback } from "react";
 import { dispatchMockUpdate } from "#/adapter/event-bus";
+import { mockRegistry } from "#/registry/registry";
+import { resolveActiveVariant } from "#/registry/types";
 import { useMockStore } from "#/store/store";
 import type { ErrorOverride } from "#/store/types";
+
+/** Id of the variant that answers for the operation right now. */
+const answeringVariantId = (operationName: string): string | undefined => {
+  const descriptor = mockRegistry.get(operationName);
+  const config = useMockStore.getState().operations[operationName];
+  return descriptor && resolveActiveVariant(descriptor, config?.activeVariantId)?.id;
+};
 
 export const useToggleAndVariantHandlers = (operationName: string) => {
   const setActiveVariant = useMockStore((s) => s.setActiveVariant);
@@ -45,7 +54,7 @@ export const useFieldHandlers = (operationName: string) => {
 
   const handleJsonChange = useCallback(
     (json: string) => {
-      setCustomJsonOverride(operationName, json);
+      setCustomJsonOverride(operationName, json, answeringVariantId(operationName));
       dispatchMockUpdate(operationName, "json-override");
     },
     [operationName, setCustomJsonOverride]
@@ -88,6 +97,7 @@ export const useFieldHandlers = (operationName: string) => {
 export const useHeaderAndResetHandlers = (operationName: string) => {
   const setCustomHeaders = useMockStore((s) => s.setCustomHeaders);
   const setCustomJsonOverride = useMockStore((s) => s.setCustomJsonOverride);
+  const resetOverrides = useMockStore((s) => s.resetOverrides);
 
   const handleHeadersChange = useCallback(
     (headers: string | null) => {
@@ -107,7 +117,12 @@ export const useHeaderAndResetHandlers = (operationName: string) => {
     dispatchMockUpdate(operationName, "json-override");
   }, [operationName, setCustomJsonOverride]);
 
-  return { handleHeadersChange, handleHeadersReset, handleReset };
+  const handleResetAll = useCallback(() => {
+    resetOverrides(operationName);
+    dispatchMockUpdate(operationName, "reset");
+  }, [operationName, resetOverrides]);
+
+  return { handleHeadersChange, handleHeadersReset, handleReset, handleResetAll };
 };
 
 export const useDetailHandlers = (operationName: string) => {

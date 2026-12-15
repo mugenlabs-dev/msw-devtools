@@ -27,26 +27,6 @@ export const AlertCircle = ({ color = defaults.color, size = defaults.size, styl
   </svg>
 );
 
-export const ArrowUpDown = ({ color = defaults.color, size = defaults.size, style }: IconProps) => (
-  <svg
-    aria-hidden="true"
-    fill="none"
-    height={size}
-    stroke={color}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    strokeWidth={2}
-    style={style}
-    viewBox="0 0 24 24"
-    width={size}
-  >
-    <path d="m21 16-4 4-4-4" />
-    <path d="M17 20V4" />
-    <path d="m3 8 4-4 4 4" />
-    <path d="M7 4v16" />
-  </svg>
-);
-
 export const ChevronDown = ({ color = defaults.color, size = defaults.size, style }: IconProps) => (
   <svg
     aria-hidden="true"
@@ -61,26 +41,6 @@ export const ChevronDown = ({ color = defaults.color, size = defaults.size, styl
     width={size}
   >
     <path d="m6 9 6 6 6-6" />
-  </svg>
-);
-
-export const EyeOff = ({ color = defaults.color, size = defaults.size, style }: IconProps) => (
-  <svg
-    aria-hidden="true"
-    fill="none"
-    height={size}
-    stroke={color}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    strokeWidth={2}
-    style={style}
-    viewBox="0 0 24 24"
-    width={size}
-  >
-    <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
-    <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
-    <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
-    <path d="m2 2 20 20" />
   </svg>
 );
 
@@ -143,41 +103,5 @@ export const RotateCcw = ({ color = defaults.color, size = defaults.size, style 
   >
     <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
     <path d="M3 3v5h5" />
-  </svg>
-);
-
-export const ToggleLeft = ({ color = defaults.color, size = defaults.size, style }: IconProps) => (
-  <svg
-    aria-hidden="true"
-    fill="none"
-    height={size}
-    stroke={color}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    strokeWidth={2}
-    style={style}
-    viewBox="0 0 24 24"
-    width={size}
-  >
-    <rect height="14" rx="7" ry="7" width="22" x="1" y="5" />
-    <circle cx="8" cy="12" r="3" />
-  </svg>
-);
-
-export const ToggleRight = ({ color = defaults.color, size = defaults.size, style }: IconProps) => (
-  <svg
-    aria-hidden="true"
-    fill="none"
-    height={size}
-    stroke={color}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    strokeWidth={2}
-    style={style}
-    viewBox="0 0 24 24"
-    width={size}
-  >
-    <rect height="14" rx="7" ry="7" width="22" x="1" y="5" />
-    <circle cx="16" cy="12" r="3" />
   </svg>
 );

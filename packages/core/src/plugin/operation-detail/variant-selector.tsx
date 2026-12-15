@@ -8,7 +8,7 @@ export const VariantSelector = ({
   operationName,
   variants,
 }: VariantSelectorProps) => (
-  <div style={{ alignItems: "center", display: "flex", gap: theme.spacing.lg }}>
+  <div style={{ alignItems: "center", display: "flex", gap: theme.spacing.lg, minWidth: 0 }}>
     <label
       htmlFor={`variant-${operationName}`}
       style={{
@@ -30,7 +30,8 @@ export const VariantSelector = ({
         borderRadius: theme.radius.lg,
         color: theme.colors.textPrimary,
         cursor: "pointer",
-        flex: 1,
+        maxWidth: "220px",
+        minWidth: 0,
         fontSize: theme.fontSize.base,
         ...focusableInputStyle,
         padding: `${theme.spacing.sm} ${theme.spacing.lg}`,

@@ -149,6 +149,14 @@ jobs:
 
       - run: pnpm install --no-frozen-lockfile
 
+      # MSW 2.0's postinstall cannot read the `msw.workerDirectory` list in
+      # package.json, so the playground would keep the worker of the locked 2.x.
+      # A worker and a library of different versions do not agree on how a real
+      # answer is reported, which the Unmocked tab's e2e needs.
+      - name: Match the MSW 2 worker to the pinned version
+        if: ${{ !endsWith(matrix.peers, '-3') }}
+        run: pnpm --filter msw2-e2e exec msw init public --no-save
+
       # E2E apps resolve the workspace package from dist/. Build emits JS+DTS;
       # PersistedDocument narrowing keeps oldest @urql/core typecheck green.
       - name: Build library

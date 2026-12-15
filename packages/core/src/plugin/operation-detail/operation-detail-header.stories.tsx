@@ -32,16 +32,30 @@ export const EnabledRest: Story = {
   name: "Enabled (REST GET)",
   play: async ({ canvas, userEvent, step, args }) => {
     await step("Verify enabled state", async () => {
+      await expect(canvas.queryByRole("button", { name: "Delete mock" })).not.toBeInTheDocument();
+      await expect(canvas.queryByRole("button", { name: "Reset all" })).not.toBeInTheDocument();
       const matches = canvas.getAllByText("GET /api/users");
       await expect(matches.length).toBeGreaterThanOrEqual(1);
       const toggle = canvas.getByRole("button", { name: "Toggle mock" });
       await expect(toggle).toHaveAttribute("aria-pressed", "true");
-      await expect(toggle).toHaveTextContent("Mocked");
+      await expect(canvas.getByTestId("mock-state")).toHaveTextContent("On");
     });
     await step("Click toggle triggers callback", async () => {
       const toggle = canvas.getByRole("button", { name: "Toggle mock" });
       await userEvent.click(toggle);
       await expect(args.onToggle).toHaveBeenCalledTimes(1);
+    });
+  },
+};
+
+export const CreatedInThePanel: Story = {
+  args: { onDelete: fn() },
+  name: "Created In The Panel (deletable)",
+  play: async ({ canvas, userEvent, step, args }) => {
+    await step("Offers to delete the mock", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Delete mock" }));
+      await expect(args.onDelete).toHaveBeenCalledTimes(1);
+      await expect(args.onToggle).not.toHaveBeenCalled();
     });
   },
 };
@@ -63,7 +77,7 @@ export const DisabledPost: Story = {
       await expect(matches.length).toBeGreaterThanOrEqual(1);
       const toggle = canvas.getByRole("button", { name: "Toggle mock" });
       await expect(toggle).toHaveAttribute("aria-pressed", "false");
-      await expect(toggle).toHaveTextContent("Passthrough");
+      await expect(canvas.getByTestId("mock-state")).toHaveTextContent("Off, real answer");
     });
   },
 };
@@ -82,6 +96,64 @@ export const GraphQLQuery: Story = {
     await step("Verify GraphQL query rendering", async () => {
       await expect(canvas.getByText("GetUsers")).toBeInTheDocument();
       await expect(canvas.getByText("query")).toBeInTheDocument();
+    });
+  },
+};
+
+export const Edited: Story = {
+  args: { onResetAll: fn() },
+  name: "Edited (Reset All)",
+  play: async ({ canvas, userEvent, step, args }) => {
+    await step("Reset all calls back", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Reset all" }));
+      await expect(args.onResetAll).toHaveBeenCalledTimes(1);
+    });
+  },
+};
+
+export const LongAddress: Story = {
+  args: {
+    onDelete: fn(),
+    onResetAll: fn(),
+    operationName: "GET /api/v2/organisations/:organisationId/members",
+    typeBadge: {
+      bg: theme.colors.methodGet.bg,
+      color: theme.colors.methodGet.color,
+      label: "GET https://api.example.com/api/v2/organisations/:organisationId/members/:memberId",
+    },
+  },
+  decorators: [
+    (Story) => (
+      <div data-testid="narrow-header" style={{ overflow: "hidden", width: "420px" }}>
+        <Story />
+      </div>
+    ),
+  ],
+  name: "Long Name And Address",
+  play: async ({ canvas, step }) => {
+    await step("The switch and the buttons stay in view", async () => {
+      const box = canvas.getByTestId("narrow-header").getBoundingClientRect();
+      for (const name of ["Toggle mock", "Delete mock", "Reset all"]) {
+        const button = canvas.getByRole("button", { name }).getBoundingClientRect();
+        await expect(button.right).toBeLessThanOrEqual(box.right);
+        await expect(button.left).toBeGreaterThanOrEqual(box.left);
+      }
+    });
+    await step("The name stops before the buttons", async () => {
+      const name = canvas.getByTitle("GET /api/v2/organisations/:organisationId/members");
+      const firstButton = canvas.getByRole("button", { name: "Reset all" });
+      await expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(
+        firstButton.getBoundingClientRect().left
+      );
+      await expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+    });
+    await step("The address is cut short and whole on hover", async () => {
+      const address = canvas.getByTestId("detail-address");
+      await expect(address.scrollWidth).toBeGreaterThan(address.clientWidth);
+      await expect(address).toHaveAttribute(
+        "title",
+        "GET https://api.example.com/api/v2/organisations/:organisationId/members/:memberId"
+      );
     });
   },
 };

@@ -1,6 +1,8 @@
 import { renderHook } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
 import type { ChangeEvent } from "react";
 import { onMockUpdate } from "#/adapter/event-bus";
+import { mockRegistry, registerRestMocks } from "#/registry/registry";
 import { defaultConfig, useMockStore } from "#/store/store";
 import { useErrorOverrideHandler, useFieldHandlers } from "./hooks";
 
@@ -16,6 +18,26 @@ describe("operation-detail handlers", () => {
         GetUser: { ...defaultConfig, enabled: true },
       },
     });
+  });
+
+  it("writes a JSON override for the variant that answers", () => {
+    registerRestMocks({
+      operationName: "GetUser",
+      variants: [
+        { handler: http.get("/api/user", () => HttpResponse.json({})), label: "Success" },
+        { handler: http.get("/api/user", () => HttpResponse.json({})), label: "Error" },
+      ],
+    });
+    const { result } = renderHook(() => useFieldHandlers("GetUser"));
+
+    // Nothing is selected yet, so the first variant answers.
+    result.current.handleJsonChange('{"a":1}');
+    expect(useMockStore.getState().operations.GetUser.customJsonOverrideVariantId).toBe("success");
+
+    useMockStore.getState().setActiveVariant("GetUser", "error");
+    result.current.handleJsonChange('{"a":2}');
+    expect(useMockStore.getState().operations.GetUser.customJsonOverrideVariantId).toBe("error");
+    mockRegistry.unregister("GetUser");
   });
 
   it("dispatches delay-override when the delay input changes", () => {

@@ -24,6 +24,8 @@ export type MockChangeType =
   | "headers-override"
   | "delay-override"
   | "error-override"
+  /** "Reset all" put back the delay, status, headers, body and error of one mock. */
+  | "reset"
   | "enable-all"
   | "disable-all";
 

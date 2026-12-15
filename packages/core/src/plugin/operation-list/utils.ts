@@ -1,8 +1,10 @@
+import { panelMockUrl } from "#/msw/panel-mocks";
 import { theme } from "#/plugin/theme";
-import type { MockOperationDescriptor } from "#/registry/types";
-import type { WorkerStatus } from "#/store/types";
+import type { HandlerVariant, MockOperationDescriptor } from "#/registry/types";
+import { jsonOverrideFor, resolveActiveVariant } from "#/registry/types";
+import type { OperationMockConfig, WorkerStatus } from "#/store/types";
 
-import type { FilterOption, SortOption } from "./types";
+import type { FilterOption, OverrideMark, SortOption } from "./types";
 
 export const getOperationTypeBadge = (descriptor: MockOperationDescriptor): string => {
   if (descriptor.type === "graphql") {
@@ -69,10 +71,85 @@ export const buildGroups = (
 ): { items: MockOperationDescriptor[]; name: string | null }[] =>
   mapToOrderedGroups(groupDescriptorsByKey(descriptors));
 
+/**
+ * What the panel has changed on a mock, for its row. `variant` is the one that
+ * answers now: a body written for another variant is not served and not listed.
+ * While an error is forced, the status override is not served and not listed.
+ */
+export const getOverrideMarks = (
+  config: OperationMockConfig,
+  variant: HandlerVariant | undefined
+): OverrideMark[] => {
+  const marks: OverrideMark[] = [];
+  if (config.errorOverride === "networkError") {
+    marks.push({ label: "network error", title: "Answers with a network error", tone: "error" });
+  } else if (config.errorOverride !== null) {
+    const code = String(config.errorOverride);
+    marks.push({ label: code, title: `Answers with error ${code}`, tone: "error" });
+  } else if (config.statusCode !== null) {
+    const code = String(config.statusCode);
+    marks.push({ label: code, title: `Status set to ${code}`, tone: "changed" });
+  }
+  if (config.delay > 0) {
+    marks.push({
+      label: `${config.delay} ms`,
+      title: `Delayed ${config.delay} ms`,
+      tone: "changed",
+    });
+  }
+  const body = jsonOverrideFor(config, variant);
+  if (body !== null && body !== "") {
+    marks.push({ label: "body", title: "Body edited", tone: "changed" });
+  }
+  if (config.customHeaders !== null) {
+    marks.push({ label: "headers", title: "Headers edited", tone: "changed" });
+  }
+  return marks;
+};
+
+/** Whether the panel has changed anything a reset would put back. */
+export const hasOverrides = (
+  config: OperationMockConfig,
+  variant: HandlerVariant | undefined
+): boolean => getOverrideMarks(config, variant).length > 0;
+
+const isEdited = (
+  descriptor: MockOperationDescriptor,
+  operations: Record<string, OperationMockConfig>
+): boolean => {
+  const config = operations[descriptor.operationName];
+  return (
+    config !== undefined &&
+    hasOverrides(config, resolveActiveVariant(descriptor, config.activeVariantId))
+  );
+};
+
+/** How many of the mocks the panel has changed. */
+export const countEdited = (
+  descriptors: MockOperationDescriptor[],
+  operations: Record<string, OperationMockConfig>
+): number => descriptors.filter((d) => isEdited(d, operations)).length;
+
+/** Whether a mock's name, or the path of a REST mock, has the typed text in it. Case is ignored. */
+export const matchesSearch = (descriptor: MockOperationDescriptor, search: string): boolean => {
+  const text = search.trim().toLowerCase();
+  if (text === "") {
+    return true;
+  }
+  if (descriptor.operationName.toLowerCase().includes(text)) {
+    return true;
+  }
+  if (descriptor.type !== "rest") {
+    return false;
+  }
+  const path = panelMockUrl(descriptor.operationName) ?? String(descriptor.path);
+  return path.toLowerCase().includes(text);
+};
+
 /** Apply a filter option to descriptors. */
 const applyFilter = (
   descriptors: MockOperationDescriptor[],
-  operations: Record<string, { enabled: boolean }>,
+  operations: Record<string, OperationMockConfig>,
   seenOperations: Set<string>,
   filter: FilterOption
 ): MockOperationDescriptor[] => {
@@ -81,6 +158,9 @@ const applyFilter = (
   }
   if (filter === "enabled") {
     return descriptors.filter((d) => operations[d.operationName]?.enabled);
+  }
+  if (filter === "edited") {
+    return descriptors.filter((d) => isEdited(d, operations));
   }
   if (filter === "rest") {
     return descriptors.filter((d) => d.type === "rest");
@@ -105,12 +185,18 @@ const applySort = (
   return list;
 };
 
-/** Apply filter and sort to descriptors list. */
+/** Apply the filter, the typed text and the sort to the descriptors list. */
 export const filterAndSortDescriptors = (
   descriptors: MockOperationDescriptor[],
-  operations: Record<string, { enabled: boolean }>,
+  operations: Record<string, OperationMockConfig>,
   seenOperations: Set<string>,
   filter: FilterOption,
-  sort: SortOption
+  sort: SortOption,
+  search = ""
 ): MockOperationDescriptor[] =>
-  applySort(applyFilter(descriptors, operations, seenOperations, filter), sort);
+  applySort(
+    applyFilter(descriptors, operations, seenOperations, filter).filter((d) =>
+      matchesSearch(d, search)
+    ),
+    sort
+  );

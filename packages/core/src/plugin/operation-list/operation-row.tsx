@@ -1,5 +1,7 @@
 import type { ReactElement } from "react";
 import { memo, useCallback } from "react";
+import { Mark } from "#/plugin/mark";
+import { Switch } from "#/plugin/switch";
 import { theme, transition } from "#/plugin/theme";
 import { useHover } from "#/plugin/use-hover";
 
@@ -13,12 +15,12 @@ const OperationRowComponent = ({
   isEnabled,
   isErrorVariant,
   isSeen,
+  marks,
   variantLabel,
   onSelect,
   onToggle,
 }: OperationRowProps): ReactElement => {
   const rowHover = useHover();
-  const toggleHover = useHover();
 
   const { operationName } = descriptor;
 
@@ -35,13 +37,6 @@ const OperationRowComponent = ({
     rowBg = theme.colors.surfaceSelected;
   } else if (rowHover.isHovered) {
     rowBg = theme.colors.surfaceHover;
-  }
-
-  let toggleBg: string = theme.colors.toggleOff;
-  if (isEnabled) {
-    toggleBg = toggleHover.isHovered ? theme.colors.successHover : theme.colors.success;
-  } else if (toggleHover.isHovered) {
-    toggleBg = theme.colors.toggleOffHover;
   }
 
   return (
@@ -135,8 +130,11 @@ const OperationRowComponent = ({
               alignItems: "center",
               color: theme.colors.textMuted,
               display: "flex",
-              fontSize: theme.fontSize.sm,
+              // Marks that do not fit go to a line of their own.
+              flexWrap: "wrap",
+              fontSize: theme.fontSize.md,
               gap: theme.spacing.sm,
+              marginTop: theme.spacing.xs,
             }}
           >
             <span
@@ -158,48 +156,29 @@ const OperationRowComponent = ({
               {getOperationTypeBadge(descriptor)}
               {isEnabled && variantLabel != null && variantLabel !== "" ? ` · ${variantLabel}` : ""}
             </span>
+            {marks.map((mark) => (
+              <Mark key={mark.label} label={mark.label} title={mark.title} tone={mark.tone} />
+            ))}
           </div>
         </div>
       </button>
-      <button
-        aria-label={`Toggle ${operationName} mock`}
-        aria-pressed={isEnabled}
-        data-msw-dt-hit=""
-        onClick={onToggleClick}
-        style={{
-          background: toggleBg,
-          border: "none",
-          borderRadius: theme.radius.pill,
-          cursor: "pointer",
-          flexShrink: 0,
-          height: "20px",
-          position: "relative",
-          transition: transition("background"),
-          width: "36px",
-        }}
-        type="button"
-        {...toggleHover.hoverProps}
-      >
-        <span
-          data-msw-dt-motion=""
-          style={{
-            background: theme.colors.white,
-            borderRadius: theme.radius.round,
-            height: "16px",
-            left: isEnabled ? "18px" : "2px",
-            position: "absolute",
-            top: "2px",
-            transition: transition("left"),
-            width: "16px",
-          }}
-        />
-      </button>
+      <Switch isOn={isEnabled} label={`Toggle ${operationName} mock`} onToggle={onToggleClick} />
     </div>
   );
 };
+
+const sameMarks = (a: OperationRowProps["marks"], b: OperationRowProps["marks"]): boolean =>
+  a.length === b.length &&
+  a.every((mark, index) => mark.label === b[index]?.label && mark.tone === b[index]?.tone);
+
+/** The marks are a new list on every render of the parent, so they are compared by what they say. */
+const sameProps = (previous: OperationRowProps, next: OperationRowProps): boolean =>
+  (Object.keys(next) as (keyof OperationRowProps)[]).every((key) =>
+    key === "marks" ? sameMarks(previous.marks, next.marks) : Object.is(previous[key], next[key])
+  );
 
 /**
  * Memoised: every store update replaces the whole `operations` record, so
  * without this a single toggle would re-render every row in the list.
  */
-export const OperationRow = memo(OperationRowComponent);
+export const OperationRow = memo(OperationRowComponent, sameProps);

@@ -26,13 +26,13 @@ type Story = StoryObj<typeof ErrorOverrideSelector>;
 export const NoOverride: Story = {
   play: async ({ canvas, userEvent, step, args }) => {
     await step("Verify no override state", async () => {
-      await expect(canvas.getByText("Error Override")).toBeInTheDocument();
+      await expect(canvas.getByText("Error")).toBeInTheDocument();
       const btn401 = canvas.getByRole("button", { name: "Set error override to 401" });
       const btn404 = canvas.getByRole("button", { name: "Set error override to 404" });
       const btn429 = canvas.getByRole("button", { name: "Set error override to 429" });
       const btn500 = canvas.getByRole("button", { name: "Set error override to 500" });
       const btnNetwork = canvas.getByRole("button", {
-        name: "Set error override to Network Error",
+        name: "Set error override to Network error",
       });
       await expect(btn401).toHaveAttribute("aria-pressed", "false");
       await expect(btn404).toHaveAttribute("aria-pressed", "false");
@@ -46,7 +46,7 @@ export const NoOverride: Story = {
     });
     await step("Activate Network Error override", async () => {
       await userEvent.click(
-        canvas.getByRole("button", { name: "Set error override to Network Error" })
+        canvas.getByRole("button", { name: "Set error override to Network error" })
       );
       await expect(args.onChange).toHaveBeenCalledWith("networkError");
     });
@@ -104,7 +104,7 @@ export const NetworkError: Story = {
   play: async ({ canvas, step }) => {
     await step("Verify network error active", async () => {
       await expect(
-        canvas.getByRole("button", { name: "Set error override to Network Error" })
+        canvas.getByRole("button", { name: "Set error override to Network error" })
       ).toHaveAttribute("aria-pressed", "true");
     });
   },

@@ -78,8 +78,8 @@ export const expectAllOffReturnsLive = async (
   await openDevToolsPanel(page);
   await expect(page.locator("h3", { hasText: "fixture-charizard" })).toHaveCount(1);
 
-  await page.getByRole("button", { name: "All Off" }).click();
-  await expect(page.getByText(`0/${TOTAL_OPERATIONS} active`).first()).toBeVisible();
+  await page.getByRole("button", { name: "All off" }).click();
+  await expect(page.getByText(`0/${TOTAL_OPERATIONS} on`).first()).toBeVisible();
   await expect(page.locator("h3", { hasText: "fixture-charizard" })).toHaveCount(0);
 
   // Every mock is off now, so any Charizard response from here on came from the network.
@@ -99,19 +99,19 @@ export const expectAllOffReturnsLive = async (
 export const LIVE_CHARIZARD_SPRITE =
   "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/6.png";
 
-/** Demo mock Charizard uses the shiny asset as `front_default` so All On is visible. */
+/** Demo mock Charizard uses the shiny asset as `front_default` so All on is visible. */
 export const MOCK_CHARIZARD_SPRITE =
   "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/6.png";
 
 /**
- * All On, refetch Charizard, All Off, refetch again.
+ * All on, refetch Charizard, All off, refetch again.
  * The rendered `img[data-sprite="default"]` src has to move from the mock shiny
  * file to PokeAPI's normal sprite. A network body that contains `abilities` can
  * pass while this src stays on the mock.
  *
  * Seed mocks before load so readiness does not wait on live GraphQL. Force the
  * Playwright live stand-in even when E2E_LIVE_POKEAPI=1: if the live GraphQL
- * host is down, a mocks-off cold load never reaches six cards, and All Off
+ * host is down, a mocks-off cold load never reaches six cards, and All off
  * would leave GraphQL cards empty. The assertion stays on the on-screen
  * sprite `src` (MOCK_CHARIZARD_SPRITE → LIVE_CHARIZARD_SPRITE).
  */
@@ -139,9 +139,9 @@ export const expectAllOffShowsLiveCharizardSprite = async (
     await waitForDemoReady(page);
     await openDevToolsPanel(page);
 
-    await page.getByRole("button", { name: "All On" }).click();
+    await page.getByRole("button", { name: "All on" }).click();
     await expect(
-      page.getByText(`${TOTAL_OPERATIONS}/${TOTAL_OPERATIONS} active`).first()
+      page.getByText(`${TOTAL_OPERATIONS}/${TOTAL_OPERATIONS} on`).first()
     ).toBeVisible();
 
     const card = page
@@ -153,8 +153,8 @@ export const expectAllOffShowsLiveCharizardSprite = async (
     await expect(sprite).toHaveAttribute("src", MOCK_CHARIZARD_SPRITE);
 
     const errorsBeforeOff = consoleErrors.length;
-    await page.getByRole("button", { name: "All Off" }).click();
-    await expect(page.getByText(`0/${TOTAL_OPERATIONS} active`).first()).toBeVisible();
+    await page.getByRole("button", { name: "All off" }).click();
+    await expect(page.getByText(`0/${TOTAL_OPERATIONS} on`).first()).toBeVisible();
 
     await card.getByRole("button", { name: "Refetch" }).click();
     await expect(sprite).toHaveAttribute("src", LIVE_CHARIZARD_SPRITE);
@@ -172,7 +172,7 @@ export const expectAllOffShowsLiveCharizardSprite = async (
     }
 
     const newErrors = consoleErrors.slice(errorsBeforeOff);
-    expect(newErrors, `console errors after All Off: ${newErrors.join(" | ")}`).toEqual([]);
+    expect(newErrors, `console errors after All off: ${newErrors.join(" | ")}`).toEqual([]);
   } finally {
     page.off("console", onConsole);
     page.off("pageerror", onPageError);
@@ -425,4 +425,170 @@ export const selectOperation = async (page: Page, operationName: string) => {
   await row.click();
   // Wait for detail panel to render
   await expect(page.getByRole("button", { name: "Toggle mock" })).toBeVisible({ timeout: 3000 });
+};
+
+/** The request the Fetch page sends that no mock is registered for. */
+const UNMOCKED_PATH = "/api/v2/berry/1";
+export const UNMOCKED_MOCK_NAME = `GET ${UNMOCKED_PATH}`;
+
+/**
+ * On the Fetch page with the panel open: the unmocked request is listed with
+ * its real answer, and "Mock this request" turns it into a switched-on mock
+ * filled with that answer. The mock is then given a name the network never
+ * sends, so the answer on the page tells who served it: the stand-in's
+ * `berry-1` or the mock's `mocked-cheri`.
+ */
+export const mockTheUnmockedRequest = async (page: Page) => {
+  const answer = page.getByTestId("unmocked-example-answer");
+  await expect(answer).toHaveText("berry-1");
+
+  // Listed with the real answer.
+  const unmockedTab = page.getByRole("tab", { name: /Unmocked/u });
+  await unmockedTab.click();
+  const unmockedRow = page.getByTestId("unmocked-row").filter({ hasText: UNMOCKED_PATH });
+  await expect(unmockedRow).toBeVisible();
+  await unmockedRow.click();
+  await expect(page.getByTestId("unmocked-response")).toContainText("berry-1");
+
+  // Mocked: a normal operation, switched on, filled with that answer.
+  await page.getByRole("button", { name: "Mock this request" }).click();
+  const mockRow = page.getByTestId("operation-row").filter({ hasText: UNMOCKED_MOCK_NAME });
+  await expect(mockRow).toBeVisible();
+  await expect(page.getByRole("button", { name: "Toggle mock" })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
+  const editor = page.locator("textarea").last();
+  await expect(editor).toHaveValue(/berry-1/u);
+
+  // The page is answered by the mock: a name the network never sends.
+  await editor.fill('{"name":"mocked-cheri"}');
+  await expect(answer).toHaveText("mocked-cheri");
+
+  return { answer, mockRow, unmockedRow, unmockedTab };
+};
+
+/**
+ * The whole life of a mock made in the panel, in a real browser:
+ * the request shows in the Unmocked tab with its real answer, "Mock this
+ * request" turns it into a mock that answers the page, the mock is still
+ * there after a reload, and "Delete mock" sends the request back to the network.
+ *
+ * The answer on the page is the stand-in's `berry-1` while the request is
+ * unmocked, and the edited name once the mock serves it.
+ */
+export const expectUnmockedRequestBecomesMock = async (
+  page: Page,
+  options: { path: string; persistenceKey?: string }
+) => {
+  await stubLivePokeApi(page.context(), { force: true });
+  await enableAllMocksViaStorage(page, {
+    persistenceKey: options.persistenceKey,
+    seedOnce: true,
+  });
+  await page.goto(options.path);
+  await waitForDemoReady(page);
+  await openDevToolsPanel(page);
+
+  const { answer, mockRow, unmockedRow, unmockedTab } = await mockTheUnmockedRequest(page);
+
+  // Kept across a reload, and in place before the page's first request.
+  await page.reload();
+  await waitForDemoReady(page);
+  await openDevToolsPanel(page);
+  await expect(answer).toHaveText("mocked-cheri");
+  await expect(mockRow).toBeVisible();
+
+  // Deleted: the request goes to the network again and is listed again.
+  await selectOperation(page, UNMOCKED_MOCK_NAME);
+  await page.getByRole("button", { name: "Delete mock" }).click();
+  await expect(mockRow).toHaveCount(0);
+  await expect(answer).toHaveText("berry-1");
+  await unmockedTab.click();
+  await expect(unmockedRow).toBeVisible();
+
+  // Gone for good.
+  await page.reload();
+  await waitForDemoReady(page);
+  await openDevToolsPanel(page);
+  await expect(answer).toHaveText("berry-1");
+  await expect(mockRow).toHaveCount(0);
+};
+
+/** The GraphQL endpoint the playground's GraphQL mocks are registered for. */
+const GRAPHQL_URL = "https://graphql.pokeapi.co/v1beta2";
+/** A named query no mock is registered for. The stand-in answers it with the name "ditto". */
+const UNMOCKED_QUERY = "GetDitto";
+
+/** Sends the unmocked query from the page, as the app would, and gives the name in its answer. */
+const sendUnmockedQuery = (page: Page) =>
+  page.evaluate(
+    async ({ operationName, url }) => {
+      const response = await fetch(url, {
+        body: JSON.stringify({
+          operationName,
+          query: `query ${operationName} { pokemon(where: { id: { _eq: 132 } }) { name } }`,
+        }),
+        headers: { "content-type": "application/json" },
+        method: "POST",
+      });
+      const answer = (await response.json()) as { data?: { pokemon?: { name?: string }[] } };
+      return answer.data?.pokemon?.[0]?.name ?? null;
+    },
+    { operationName: UNMOCKED_QUERY, url: GRAPHQL_URL }
+  );
+
+/**
+ * The life of a GraphQL mock made in the panel, in a real browser: a named
+ * query no mock takes shows in the Unmocked tab with its real answer, "Mock
+ * this request" turns it into a mock that answers the query, the mock is still
+ * there after a reload, and "Delete mock" sends the query back to the network.
+ *
+ * The name in the answer is the stand-in's `ditto` while the query is
+ * unmocked, and the edited name once the mock serves it.
+ */
+export const expectUnmockedQueryBecomesMock = async (
+  page: Page,
+  options: { path: string; persistenceKey?: string }
+) => {
+  await stubLivePokeApi(page.context(), { force: true });
+  await enableAllMocksViaStorage(page, {
+    persistenceKey: options.persistenceKey,
+    seedOnce: true,
+  });
+  await page.goto(options.path);
+  await waitForDemoReady(page);
+  await openDevToolsPanel(page);
+
+  // No mock takes the query: the network answers it.
+  await expect.poll(() => sendUnmockedQuery(page)).toBe("ditto");
+
+  // Listed by its operation name, with the real answer.
+  await page.getByRole("tab", { name: /Unmocked/u }).click();
+  const unmockedRow = page.getByTestId("unmocked-row").filter({ hasText: UNMOCKED_QUERY });
+  await expect(unmockedRow).toBeVisible();
+  await unmockedRow.click();
+  await expect(page.getByTestId("unmocked-response")).toContainText("ditto");
+
+  // Mocked: filled with that answer, and the query is answered by the mock.
+  await page.getByRole("button", { name: "Mock this request" }).click();
+  const mockRow = page.getByTestId("operation-row").filter({ hasText: UNMOCKED_QUERY });
+  await expect(mockRow).toBeVisible();
+  const editor = page.locator("textarea").last();
+  await expect(editor).toHaveValue(/ditto/u);
+  await editor.fill('{"data":{"pokemon":[{"name":"mocked-ditto"}]}}');
+  await expect.poll(() => sendUnmockedQuery(page)).toBe("mocked-ditto");
+
+  // Kept across a reload.
+  await page.reload();
+  await waitForDemoReady(page);
+  await openDevToolsPanel(page);
+  await expect(mockRow).toBeVisible();
+  await expect.poll(() => sendUnmockedQuery(page)).toBe("mocked-ditto");
+
+  // Deleted: the query goes to the network again.
+  await selectOperation(page, UNMOCKED_QUERY);
+  await page.getByRole("button", { name: "Delete mock" }).click();
+  await expect(mockRow).toHaveCount(0);
+  await expect.poll(() => sendUnmockedQuery(page)).toBe("ditto");
 };

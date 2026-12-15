@@ -3,6 +3,7 @@ import type { graphql as mswGraphql } from "msw/graphql";
 import { graphql } from "#/test-utils/graphql";
 
 import type { registerGraphqlMocks, registerRestMocks } from "./registry";
+import type { ResponseSchema } from "./response-schema";
 
 type GraphQLQueryHandler = ReturnType<ReturnType<typeof mswGraphql.link>["query"]>;
 
@@ -239,7 +240,56 @@ describe("operation handles", () => {
       expect(new Set(after)).toStrictEqual(new Set(before));
     });
 
+    it.each([
+      {
+        name: "the same label",
+        twin: '"same!"',
+        variants: [
+          { handler: success, label: "Same" },
+          { handler: empty, label: "same!" },
+        ],
+      },
+      {
+        name: "labels that differ only in an accent",
+        twin: '"Caf"',
+        variants: [
+          { handler: success, label: "Café" },
+          { handler: empty, label: "Caf" },
+        ],
+      },
+      {
+        name: "the same bare handler twice",
+        twin: '"Variant 2"',
+        variants: [success, success],
+      },
+      {
+        name: "a label that an unlabelled variant is shown under",
+        twin: '"Variant 2"',
+        variants: [{ handler: success, label: "Variant 2" }, empty],
+      },
+    ])("warns about variants told apart only by their order: $name", ({ twin, variants }) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      registerRest({ operationName: "GET twins", variants });
+
+      expect(warn).toHaveBeenCalledOnce();
+      expect(warn.mock.calls[0]?.[0]).toContain("GET https://api.example.com/items");
+      expect(warn.mock.calls[0]?.[0]).toContain(twin);
+      warn.mockRestore();
+    });
+
+    it("does not warn about variants with labels of their own", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      registerRest({
+        operationName: "GET distinct",
+        variants: [success, { handler: empty, label: "Empty" }, { handler: empty, label: "Error" }],
+      });
+
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
+    });
+
     it("suffixes duplicate ids within one operation", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
       const { mockRegistry } = await import("./registry");
       registerRest({
         operationName: "GET dupes",
@@ -252,6 +302,7 @@ describe("operation handles", () => {
         "same",
         "same-2",
       ]);
+      warn.mockRestore();
     });
   });
 
@@ -306,6 +357,64 @@ describe("operation handles", () => {
 
       expect(warn).not.toHaveBeenCalled();
       warn.mockRestore();
+    });
+  });
+
+  describe("response schemas", () => {
+    const schemaNamed = (vendor: string): ResponseSchema => ({
+      "~standard": { validate: () => ({}), vendor, version: 1 },
+    });
+
+    it("gives the mock's schema to its single handler", async () => {
+      const { mockRegistry } = await import("./registry");
+      const schema = schemaNamed("user");
+
+      registerRest({ handler: http.get("/api/user", () => HttpResponse.json({})), schema });
+
+      expect(mockRegistry.get("GET /api/user")?.variants[0].schema).toBe(schema);
+    });
+
+    it("gives the mock's schema to every variant without one of its own", async () => {
+      const { mockRegistry } = await import("./registry");
+      const schema = schemaNamed("user");
+      const errorSchema = schemaNamed("error");
+
+      registerRest({
+        operationName: "GET User",
+        schema,
+        variants: [
+          http.get("/api/user", () => HttpResponse.json({ id: 1 })),
+          { handler: http.get("/api/user", () => HttpResponse.json({ id: 2 })), label: "Other" },
+          {
+            handler: http.get("/api/user", () => HttpResponse.json({ error: "gone" })),
+            label: "Gone",
+            schema: errorSchema,
+          },
+        ],
+      });
+
+      expect(mockRegistry.get("GET User")?.variants.map((variant) => variant.schema)).toStrictEqual(
+        [schema, schema, errorSchema]
+      );
+    });
+
+    it("keeps a schema given to one variant away from the others", async () => {
+      const { mockRegistry } = await import("./registry");
+      const schema = schemaNamed("user");
+
+      registerGraphql({
+        variants: [
+          { handler: graphql.query("GetUser", () => HttpResponse.json({ data: {} })), schema },
+          {
+            handler: graphql.query("GetUser", () => HttpResponse.json({ errors: [] })),
+            label: "Failed",
+          },
+        ],
+      });
+
+      const variants = mockRegistry.get("GetUser")?.variants ?? [];
+      expect(variants[0].schema).toBe(schema);
+      expect(variants[1]).not.toHaveProperty("schema");
     });
   });
 

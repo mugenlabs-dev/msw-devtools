@@ -2,11 +2,13 @@ import { create } from "zustand";
 import { createJSONStorage, devtools, persist, type StateStorage } from "zustand/middleware";
 
 import { openPersistenceKey } from "./persistence-slot";
+import { saveStatus } from "./save-status";
 import type {
   ErrorOverride,
   FilterOption,
   MockStoreState,
   OperationMockConfig,
+  PanelMock,
   SortOption,
 } from "./types";
 
@@ -20,13 +22,23 @@ export const defaultConfig: OperationMockConfig = {
   statusCode: null,
 };
 
+/** The unmocked list keeps this many requests; the oldest make room for new ones. */
+export const MAX_UNMOCKED_REQUESTS = 50;
+
 /** Longest delay the panel accepts, so a typo cannot stall a request indefinitely. */
 export const MAX_DELAY_MS = 60_000;
 
 const clampDelay = (delayMs: number): number =>
   Number.isFinite(delayMs) ? Math.min(Math.max(0, delayMs), MAX_DELAY_MS) : 0;
 
-const FILTER_OPTIONS: readonly FilterOption[] = ["all", "live", "enabled", "rest", "graphql"];
+const FILTER_OPTIONS: readonly FilterOption[] = [
+  "all",
+  "live",
+  "enabled",
+  "edited",
+  "rest",
+  "graphql",
+];
 const SORT_OPTIONS: readonly SortOption[] = ["default", "a-z", "z-a"];
 const ERROR_OVERRIDES: readonly ErrorOverride[] = [401, 404, 429, 500, "networkError", null];
 
@@ -38,26 +50,66 @@ const isOneOf = <T>(options: readonly T[], value: unknown): value is T =>
 
 /**
  * Coerce a persisted operation config into a valid {@link OperationMockConfig},
- * dropping fields with the wrong shape and migrating legacy values.
+ * dropping fields with the wrong shape.
  */
 const sanitizeOperationConfig = (value: unknown): OperationMockConfig => {
   if (!isRecord(value)) {
     return { ...defaultConfig };
   }
-  const activeVariantId =
-    typeof value.activeVariantId === "string"
-      ? value.activeVariantId
-      : defaultConfig.activeVariantId;
   return {
-    // Migrate the pre-variant "success" id to the first variant
-    activeVariantId: activeVariantId === "success" ? "variant-0" : activeVariantId,
+    // An id no variant has (the pre-variant "success" included) resolves to
+    // the first variant when it is read, so it is kept as it was saved.
+    activeVariantId:
+      typeof value.activeVariantId === "string"
+        ? value.activeVariantId
+        : defaultConfig.activeVariantId,
     customHeaders: typeof value.customHeaders === "string" ? value.customHeaders : null,
     customJsonOverride:
       typeof value.customJsonOverride === "string" ? value.customJsonOverride : null,
+    ...(typeof value.customJsonOverrideVariantId === "string"
+      ? { customJsonOverrideVariantId: value.customJsonOverrideVariantId }
+      : {}),
     delay: typeof value.delay === "number" ? clampDelay(value.delay) : defaultConfig.delay,
     enabled: typeof value.enabled === "boolean" ? value.enabled : defaultConfig.enabled,
     errorOverride: isOneOf(ERROR_OVERRIDES, value.errorOverride) ? value.errorOverride : null,
     statusCode: typeof value.statusCode === "number" ? value.statusCode : null,
+  };
+};
+
+/** A persisted panel-made mock, or undefined when any of it has the wrong shape. */
+const sanitizePanelMock = (value: unknown): PanelMock | undefined => {
+  if (
+    !isRecord(value) ||
+    typeof value.body !== "string" ||
+    typeof value.method !== "string" ||
+    typeof value.status !== "number" ||
+    typeof value.url !== "string"
+  ) {
+    return undefined;
+  }
+  const { graphql } = value;
+  if (graphql === null || graphql === undefined) {
+    return {
+      body: value.body,
+      graphql: null,
+      method: value.method,
+      status: value.status,
+      url: value.url,
+    };
+  }
+  if (
+    !isRecord(graphql) ||
+    typeof graphql.operationName !== "string" ||
+    !(graphql.operationType === "query" || graphql.operationType === "mutation")
+  ) {
+    return undefined;
+  }
+  return {
+    body: value.body,
+    graphql: { operationName: graphql.operationName, operationType: graphql.operationType },
+    method: value.method,
+    status: value.status,
+    url: value.url,
   };
 };
 
@@ -66,8 +118,27 @@ export interface PersistedMockState {
   filter: FilterOption;
   isGrouped: boolean;
   operations: Record<string, OperationMockConfig>;
+  panelMocks: Record<string, PanelMock>;
   sort: SortOption;
 }
+
+/**
+ * The saved configs, then this tab's configs for operations that are not
+ * saved. Saved order first: two tabs that hold the same settings then write
+ * the same text, and a tab does not save again what another tab just saved.
+ */
+const inSavedOrder = (
+  saved: Record<string, OperationMockConfig>,
+  own: Record<string, OperationMockConfig>
+): Record<string, OperationMockConfig> => {
+  const merged = { ...saved };
+  for (const [name, config] of Object.entries(own)) {
+    if (!Object.hasOwn(saved, name)) {
+      merged[name] = config;
+    }
+  }
+  return merged;
+};
 
 /**
  * @internal — Validate whatever came out of storage before it reaches the
@@ -87,13 +158,26 @@ export const sanitizePersistedState = (
       operations[name] = sanitizeOperationConfig(config);
     }
   }
+  // What is saved is the whole set: a mock deleted in another tab is not in
+  // it, and must not come back from this tab's copy.
+  let { panelMocks } = fallback;
+  if (isRecord(persisted.panelMocks)) {
+    panelMocks = {};
+    for (const [name, value] of Object.entries(persisted.panelMocks)) {
+      const mock = sanitizePanelMock(value);
+      if (mock) {
+        panelMocks[name] = mock;
+      }
+    }
+  }
   return {
     collapsedGroups: Array.isArray(persisted.collapsedGroups)
       ? persisted.collapsedGroups.filter((group): group is string => typeof group === "string")
       : fallback.collapsedGroups,
     filter: isOneOf(FILTER_OPTIONS, persisted.filter) ? persisted.filter : fallback.filter,
     isGrouped: typeof persisted.isGrouped === "boolean" ? persisted.isGrouped : fallback.isGrouped,
-    operations: { ...fallback.operations, ...operations },
+    operations: inSavedOrder(operations, fallback.operations),
+    panelMocks,
     sort: isOneOf(SORT_OPTIONS, persisted.sort) ? persisted.sort : fallback.sort,
   };
 };
@@ -161,13 +245,16 @@ const createSafeStorage = (): StateStorage => {
     },
     setItem: (name, value) => {
       if (value === lastValue) {
+        saveStatus.set(false);
         return;
       }
       try {
         storage.setItem(name, value);
         lastValue = value;
+        saveStatus.set(false);
       } catch {
-        // Quota exceeded or storage blocked — keep the in-memory state
+        // Quota exceeded or storage blocked: the in-memory state is kept, and the panel says so.
+        saveStatus.set(true);
       }
     },
   };
@@ -181,11 +268,21 @@ export const useMockStore = create<MockStoreState>()(
   devtools(
     persist(
       (set) => ({
+        addPanelMock: (operationName, mock) => {
+          set((state) => ({ panelMocks: { ...state.panelMocks, [operationName]: mock } }));
+        },
+
         /** Response data captured from handler execution (not persisted). */
         capturedResponseData: new Map<string, string>(),
 
         clearSeenOperations: () => {
           set({ seenOperations: new Set() });
+        },
+
+        clearUnmockedRequests: () => {
+          set((state) =>
+            state.unmockedRequests.size === 0 ? state : { unmockedRequests: new Map() }
+          );
         },
 
         collapsedGroups: new Set<string>(),
@@ -209,6 +306,59 @@ export const useMockStore = create<MockStoreState>()(
 
         operations: {},
 
+        panelMocks: {},
+
+        recordUnmockedRequest: (request) => {
+          set((state) => {
+            const next = new Map(state.unmockedRequests);
+            const listed = next.get(request.key);
+            if (listed) {
+              next.set(request.key, { ...listed, count: listed.count + 1 });
+            } else {
+              next.set(request.key, { ...request, count: 1, responseJson: null, status: null });
+              // A Map keeps insertion order, so its first key is the oldest request.
+              for (const oldest of next.keys()) {
+                if (next.size <= MAX_UNMOCKED_REQUESTS) {
+                  break;
+                }
+                next.delete(oldest);
+              }
+            }
+            return { unmockedRequests: next };
+          });
+        },
+
+        removePanelMock: (operationName) => {
+          set((state) => {
+            const { [operationName]: _mock, ...panelMocks } = state.panelMocks;
+            const capturedResponseData = new Map(state.capturedResponseData);
+            capturedResponseData.delete(operationName);
+            return { capturedResponseData, panelMocks };
+          });
+        },
+
+        removeUnmockedRequest: (key) => {
+          set((state) => {
+            if (!state.unmockedRequests.has(key)) {
+              return state;
+            }
+            const next = new Map(state.unmockedRequests);
+            next.delete(key);
+            return { unmockedRequests: next };
+          });
+        },
+
+        resetOverrides: (operationName) => {
+          updateOperation(set, operationName, {
+            customHeaders: null,
+            customJsonOverride: null,
+            customJsonOverrideVariantId: undefined,
+            delay: 0,
+            errorOverride: null,
+            statusCode: null,
+          });
+        },
+
         seenOperations: new Set<string>(),
 
         setActiveVariant: (operationName, variantId) => {
@@ -216,6 +366,7 @@ export const useMockStore = create<MockStoreState>()(
             activeVariantId: variantId,
             customHeaders: null,
             customJsonOverride: null,
+            customJsonOverrideVariantId: undefined,
             errorOverride: null,
             statusCode: null,
           });
@@ -233,8 +384,11 @@ export const useMockStore = create<MockStoreState>()(
           updateOperation(set, operationName, { customHeaders: headers });
         },
 
-        setCustomJsonOverride: (operationName, json) => {
-          updateOperation(set, operationName, { customJsonOverride: json });
+        setCustomJsonOverride: (operationName, json, variantId) => {
+          updateOperation(set, operationName, {
+            customJsonOverride: json,
+            customJsonOverrideVariantId: json === null ? undefined : variantId,
+          });
         },
 
         setDelay: (operationName, delayMs) => {
@@ -265,8 +419,20 @@ export const useMockStore = create<MockStoreState>()(
           updateOperation(set, operationName, { statusCode });
         },
 
-        setWorkerStatus: (workerStatus) => {
-          set({ workerStatus });
+        setUnmockedResponse: (key, status, responseJson) => {
+          set((state) => {
+            const listed = state.unmockedRequests.get(key);
+            if (!listed) {
+              return state;
+            }
+            const next = new Map(state.unmockedRequests);
+            next.set(key, { ...listed, responseJson, status });
+            return { unmockedRequests: next };
+          });
+        },
+
+        setWorkerStatus: (workerStatus, error) => {
+          set({ workerError: workerStatus === "error" ? (error ?? null) : null, workerStatus });
         },
 
         sort: "default" as SortOption,
@@ -300,6 +466,9 @@ export const useMockStore = create<MockStoreState>()(
           });
         },
 
+        unmockedRequests: new Map(),
+
+        workerError: null,
         workerStatus: "idle",
       }),
       {
@@ -309,6 +478,7 @@ export const useMockStore = create<MockStoreState>()(
             filter: current.filter,
             isGrouped: current.isGrouped,
             operations: current.operations,
+            panelMocks: current.panelMocks,
             sort: current.sort,
           });
 
@@ -324,6 +494,7 @@ export const useMockStore = create<MockStoreState>()(
           filter: state.filter,
           isGrouped: state.isGrouped,
           operations: state.operations,
+          panelMocks: state.panelMocks,
           sort: state.sort,
         }),
         storage: createJSONStorage(createSafeStorage),

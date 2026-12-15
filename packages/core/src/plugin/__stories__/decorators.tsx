@@ -4,13 +4,15 @@ import { theme } from "#/plugin/theme";
 import { mockRegistry } from "#/registry/registry";
 import type { MockOperationDescriptor } from "#/registry/types";
 import { useMockStore } from "#/store/store";
-import type { OperationMockConfig, WorkerStatus } from "#/store/types";
-import { allDescriptors, defaultConfig } from "./fixtures";
+import type { OperationMockConfig, UnmockedRequest, WorkerStatus } from "#/store/types";
+import { allDescriptors, buildUnmockedRequests, defaultConfig } from "./fixtures";
 
 interface MockSeedOptions {
   descriptors?: MockOperationDescriptor[];
   operations?: Record<string, OperationMockConfig>;
   seenOperations?: Set<string>;
+  /** Requests to list as unmocked, oldest first. */
+  unmockedRequests?: UnmockedRequest[];
   workerStatus?: WorkerStatus;
 }
 
@@ -23,6 +25,7 @@ export const withMockSeed = (options: MockSeedOptions = {}): Decorator => {
     descriptors = allDescriptors,
     operations,
     seenOperations = new Set<string>(),
+    unmockedRequests = [],
     workerStatus = "active",
   } = options;
 
@@ -36,11 +39,13 @@ export const withMockSeed = (options: MockSeedOptions = {}): Decorator => {
       useMockStore.setState({
         operations: seedOperations,
         seenOperations,
+        unmockedRequests: buildUnmockedRequests(unmockedRequests),
         workerStatus,
       });
 
       return () => {
-        for (const d of descriptors) {
+        // Everything registered, mocks a story created in the panel included.
+        for (const d of mockRegistry.getAll()) {
           mockRegistry.unregister(d.operationName);
         }
         useMockStore.setState({
@@ -49,8 +54,11 @@ export const withMockSeed = (options: MockSeedOptions = {}): Decorator => {
           filter: "all",
           isGrouped: true,
           operations: {},
+          panelMocks: {},
           seenOperations: new Set(),
           sort: "default",
+          unmockedRequests: new Map(),
+          workerError: null,
           workerStatus: "idle",
         });
       };

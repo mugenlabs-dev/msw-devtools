@@ -152,7 +152,8 @@ export const ApiReferenceSection = () => (
               type: "HttpHandler",
             },
             {
-              description: "Multiple handler variants for the same endpoint",
+              description:
+                "Multiple handler variants for the same endpoint: a bare handler or { handler, label, schema }",
               name: "def.variants",
               type: "HandlerVariantInput<HttpHandler>[]",
             },
@@ -165,6 +166,12 @@ export const ApiReferenceSection = () => (
               description: "Optional grouping label",
               name: "def.group",
               type: "string",
+            },
+            {
+              description:
+                "Standard Schema (zod, valibot, arktype) for the JSON body. The editor warns where an edit does not match.",
+              name: "def.schema",
+              type: "ResponseSchema",
             },
           ]}
         />
@@ -202,6 +209,12 @@ export const ApiReferenceSection = () => (
               description: "Optional grouping label",
               name: "def.group",
               type: "string",
+            },
+            {
+              description:
+                "Standard Schema (zod, valibot, arktype) for the JSON body. The editor warns where an edit does not match.",
+              name: "def.schema",
+              type: "ResponseSchema",
             },
           ]}
         />
@@ -248,7 +261,7 @@ export const ApiReferenceSection = () => (
       <ApiEntry
         badge="void"
         badgeVariant="muted"
-        description="Listens for mock update events matching the given operation and calls your refetch callback. Accepts either an OperationHandle (recommended — returned from registration, so typos are caught at build time) or a raw operation name string. Matches per-operation events and bulk Enable all / Disable all via affectsOperation. Use with Axios or plain fetch."
+        description="Listens for mock update events matching the given operation and calls your refetch callback. Accepts either an OperationHandle (recommended — returned from registration, so typos are caught at build time) or a raw operation name string. Matches per-operation events and bulk All on / All off via affectsOperation. Use with Axios or plain fetch."
         name="useMockRefetch"
         signature="useMockRefetch(operation: OperationHandle | string, refetch: () => void): void"
       >
@@ -323,14 +336,14 @@ void startWorker({
       <ApiEntry
         badge="Promise<void>"
         badgeVariant="default"
-        description="Stops the MSW service worker started by startWorker() and detaches everything the devtools attached to it (registry subscription, request tracker, SPA navigation patch). Registered mocks and persisted configuration are kept, so a later startWorker() resumes where it left off. Useful in tests and hot-reload setups."
+        description="Stops the MSW service worker started by startWorker() and detaches everything the devtools attached to it (registry subscription, request tracker, SPA navigation patch). Registered mocks and persisted configuration are kept, so a later startWorker() resumes where it left off; the LIVE list and the Unmocked list are emptied, since nothing is intercepted while the worker is stopped. Useful in tests and hot-reload setups."
         name="stopWorker"
         signature="stopWorker(): Promise<void>"
       />
       <ApiEntry
         badge='"*"'
         badgeVariant="muted"
-        description='Sentinel operationName ("*") on bulk enable-all / disable-all events. Built-in cache adapters ignore the name and refetch everything; custom adapters that compare operationName with === miss Enable all / Disable all. Match with affectsOperation instead.'
+        description='Sentinel operationName ("*") on bulk enable-all / disable-all events. Built-in cache adapters ignore the name and refetch everything; custom adapters that compare operationName with === miss All on / All off. Match with affectsOperation instead.'
         name="ALL_OPERATIONS"
         signature='const ALL_OPERATIONS: "*"'
       />
@@ -344,11 +357,39 @@ void startWorker({
       <ApiEntry
         badge="union"
         badgeVariant="default"
-        description='Change kind on each adapter event. Status code and header edits dispatch "status-override" and "headers-override" so clients refetch the overridden response. Enable all / Disable all dispatch a single event whose operationName is ALL_OPERATIONS.'
+        description='Change kind on each adapter event. Every edit in the panel dispatches one, so clients refetch the overridden response: "status-override" and "headers-override" for a status code or header edit, "reset" when Reset all puts a mock back. All on / All off dispatch a single event whose operationName is ALL_OPERATIONS.'
         name="MockChangeType"
         signature={
-          '"toggle" | "variant" | "json-override" | "status-override" | "headers-override" | "enable-all" | "disable-all"'
+          '"toggle" | "variant" | "json-override" | "status-override" | "headers-override" | "delay-override" | "error-override" | "reset" | "enable-all" | "disable-all"'
         }
+      />
+      <ApiEntry
+        badge="type"
+        badgeVariant="default"
+        description="A schema for a mock's JSON body: any object that implements Standard Schema (zod, valibot, arktype). Pass it as schema on a mock or on a variant."
+        name="ResponseSchema"
+        signature="schema?: ResponseSchema"
+      />
+      <ApiEntry
+        badge="type"
+        badgeVariant="default"
+        description="An entry of the Unmocked list, read from the store's unmockedRequests. status and responseJson are null until the real answer arrives, or when it was not JSON or too long to keep."
+        name="UnmockedRequest"
+        signature="{ key, method, url, graphql: GraphQLRequestOperation | null, count, status, responseJson }"
+      />
+      <ApiEntry
+        badge="type"
+        badgeVariant="default"
+        description="A mock created in the panel, as saved in the store's panelMocks under its operation name."
+        name="PanelMock"
+        signature="{ method, url, graphql, status, body }"
+      />
+      <ApiEntry
+        badge="type"
+        badgeVariant="default"
+        description="The GraphQL operation of an unmocked request or a panel-made mock. operationName is null for an operation sent without a name."
+        name="GraphQLRequestOperation"
+        signature='{ operationName: string | null, operationType: "query" | "mutation" }'
       />
     </ApiCategory>
   </section>

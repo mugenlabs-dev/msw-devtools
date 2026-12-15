@@ -1,4 +1,4 @@
-import { defaultConfig, useMockStore } from "./store";
+import { defaultConfig, MAX_UNMOCKED_REQUESTS, useMockStore } from "./store";
 
 const resetStore = () => {
   useMockStore.setState({
@@ -91,6 +91,23 @@ describe("mockStore - setCustomJsonOverride", () => {
     useMockStore.getState().setCustomJsonOverride("GetUser", null);
     expect(useMockStore.getState().operations.GetUser.customJsonOverride).toBeNull();
   });
+
+  it("records the variant the override is written for", () => {
+    resetStore();
+    useMockStore.getState().setCustomJsonOverride("GetUser", '{"test":true}', "error");
+    expect(useMockStore.getState().operations.GetUser.customJsonOverrideVariantId).toBe("error");
+  });
+
+  it("forgets that variant when the override is cleared or another variant is selected", () => {
+    resetStore();
+    useMockStore.getState().setCustomJsonOverride("GetUser", '{"test":true}', "error");
+    useMockStore.getState().setCustomJsonOverride("GetUser", null, "error");
+    expect(useMockStore.getState().operations.GetUser.customJsonOverrideVariantId).toBeUndefined();
+
+    useMockStore.getState().setCustomJsonOverride("GetUser", '{"test":true}', "error");
+    useMockStore.getState().setActiveVariant("GetUser", "success");
+    expect(useMockStore.getState().operations.GetUser.customJsonOverrideVariantId).toBeUndefined();
+  });
 });
 
 describe("mockStore - setDelay", () => {
@@ -179,6 +196,51 @@ describe("mockStore - workerStatus", () => {
 
     useMockStore.getState().setWorkerStatus("error");
     expect(useMockStore.getState().workerStatus).toBe("error");
+  });
+
+  it("keeps why the worker did not start, and only with the error status", () => {
+    resetStore();
+    expect(useMockStore.getState().workerError).toBeNull();
+
+    useMockStore.getState().setWorkerStatus("error", "script not found");
+    expect(useMockStore.getState().workerError).toBe("script not found");
+
+    useMockStore.getState().setWorkerStatus("error");
+    expect(useMockStore.getState().workerError).toBeNull();
+
+    useMockStore.getState().setWorkerStatus("error", "script not found");
+    useMockStore.getState().setWorkerStatus("starting");
+    expect(useMockStore.getState().workerError).toBeNull();
+
+    // A reason given with another status is not kept.
+    useMockStore.getState().setWorkerStatus("active", "stale");
+    expect(useMockStore.getState().workerError).toBeNull();
+  });
+});
+
+describe("mockStore - resetOverrides", () => {
+  it("puts back the delay, status, headers, body and error, and keeps the rest", () => {
+    resetStore();
+    const store = useMockStore.getState();
+    store.setEnabled("GetUser", true);
+    store.setActiveVariant("GetUser", "empty");
+    store.setDelay("GetUser", 1500);
+    store.setStatusCode("GetUser", 503);
+    store.setCustomHeaders("GetUser", '{"x-test":"1"}');
+    store.setCustomJsonOverride("GetUser", '{"id":1}', "empty");
+    store.setErrorOverride("GetUser", 404);
+    store.setDelay("Other", 200);
+
+    useMockStore.getState().resetOverrides("GetUser");
+
+    expect(useMockStore.getState().operations.GetUser).toStrictEqual({
+      ...defaultConfig,
+      activeVariantId: "empty",
+      customJsonOverrideVariantId: undefined,
+      enabled: true,
+    });
+    // Another mock is left alone.
+    expect(useMockStore.getState().operations.Other?.delay).toBe(200);
   });
 });
 
@@ -272,5 +334,109 @@ describe("mockStore - syncWithRegistry", () => {
 
     useMockStore.getState().syncWithRegistry(["GetUser", "GetPosts"]);
     expect(useMockStore.getState().operations.GetPosts?.statusCode).toBe(500);
+  });
+});
+
+describe("mockStore - unmocked requests", () => {
+  const request = (path: string) => ({
+    graphql: null,
+    key: `GET https://api.example.com${path}`,
+    method: "GET",
+    url: `https://api.example.com${path}`,
+  });
+
+  beforeEach(() => {
+    useMockStore.getState().clearUnmockedRequests();
+  });
+
+  it("lists a request with a count of one and no answer yet", () => {
+    useMockStore.getState().recordUnmockedRequest(request("/a"));
+
+    expect([...useMockStore.getState().unmockedRequests.values()]).toStrictEqual([
+      { ...request("/a"), count: 1, responseJson: null, status: null },
+    ]);
+  });
+
+  it("counts a listed request again and keeps its answer and its place", () => {
+    const store = useMockStore.getState();
+    store.recordUnmockedRequest(request("/a"));
+    store.setUnmockedResponse(request("/a").key, 200, "{}");
+    store.recordUnmockedRequest(request("/b"));
+
+    store.recordUnmockedRequest(request("/a"));
+
+    expect([...useMockStore.getState().unmockedRequests.values()]).toStrictEqual([
+      { ...request("/a"), count: 2, responseJson: "{}", status: 200 },
+      { ...request("/b"), count: 1, responseJson: null, status: null },
+    ]);
+  });
+
+  it("drops the oldest request once the list is full", () => {
+    const store = useMockStore.getState();
+    for (let index = 0; index <= MAX_UNMOCKED_REQUESTS; index += 1) {
+      store.recordUnmockedRequest(request(`/${index}`));
+    }
+
+    const keys = [...useMockStore.getState().unmockedRequests.keys()];
+    expect(keys).toHaveLength(MAX_UNMOCKED_REQUESTS);
+    expect(keys[0]).toBe(request("/1").key);
+    expect(keys.at(-1)).toBe(request(`/${MAX_UNMOCKED_REQUESTS}`).key);
+  });
+
+  it("does not list a request by recording an answer for it", () => {
+    useMockStore.getState().setUnmockedResponse(request("/a").key, 200, "{}");
+
+    expect(useMockStore.getState().unmockedRequests.size).toBe(0);
+  });
+
+  it("removes one request and leaves the others", () => {
+    const store = useMockStore.getState();
+    store.recordUnmockedRequest(request("/a"));
+    store.recordUnmockedRequest(request("/b"));
+
+    store.removeUnmockedRequest(request("/a").key);
+
+    expect([...useMockStore.getState().unmockedRequests.keys()]).toStrictEqual([request("/b").key]);
+  });
+
+  it("empties the list", () => {
+    useMockStore.getState().recordUnmockedRequest(request("/a"));
+
+    useMockStore.getState().clearUnmockedRequests();
+
+    expect(useMockStore.getState().unmockedRequests.size).toBe(0);
+  });
+});
+
+describe("mockStore - panel-made mocks", () => {
+  const mock = {
+    body: "{}",
+    graphql: null,
+    method: "GET",
+    status: 200,
+    url: "https://api.example.com/a",
+  };
+
+  beforeEach(() => {
+    useMockStore.setState({ capturedResponseData: new Map(), operations: {}, panelMocks: {} });
+  });
+
+  it("saves a mock under its operation name", () => {
+    useMockStore.getState().addPanelMock("GET /a", mock);
+
+    expect(useMockStore.getState().panelMocks).toStrictEqual({ "GET /a": mock });
+  });
+
+  it("forgets a mock and its captured response, and keeps the others", () => {
+    const store = useMockStore.getState();
+    store.addPanelMock("GET /a", mock);
+    store.addPanelMock("GET /b", mock);
+    store.setCapturedResponse("GET /a", "{}");
+    store.setCapturedResponse("GET /b", "{}");
+
+    store.removePanelMock("GET /a");
+
+    expect(useMockStore.getState().panelMocks).toStrictEqual({ "GET /b": mock });
+    expect([...useMockStore.getState().capturedResponseData.keys()]).toStrictEqual(["GET /b"]);
   });
 });

@@ -14,7 +14,7 @@ import {
 const REST_FILTER_REGEX = /^rest$/iu;
 const GRAPHQL_FILTER_REGEX = /^graphql$/iu;
 const LIVE_FILTER_REGEX = /^live$/iu;
-const ENABLED_FILTER_REGEX = /^enabled$/iu;
+const ON_FILTER_REGEX = /^on$/iu;
 const ALL_FILTER_REGEX = /^all$/iu;
 
 const collectOperationTexts = async (page: Page): Promise<string[]> => {
@@ -35,7 +35,7 @@ test.describe("Filter & Sort", () => {
   });
 
   test("filter buttons are visible", async ({ page }) => {
-    for (const label of ["all", "live", "enabled", "rest", "graphql"]) {
+    for (const label of ["all", "live", "on", "edited", "rest", "graphql"]) {
       await expect(
         page
           .locator("button")
@@ -107,8 +107,8 @@ test.describe("Filter & Sort", () => {
     expect(combinedText).not.toContain("GetEevee");
   });
 
-  test("Enabled filter shows only enabled operations", async ({ page }) => {
-    await page.locator("button").filter({ hasText: ENABLED_FILTER_REGEX }).first().click();
+  test("On filter shows only the mocks that are on", async ({ page }) => {
+    await page.locator("button").filter({ hasText: ON_FILTER_REGEX }).first().click();
     await waitForOperationCount(page, TOTAL_OPERATIONS);
 
     const opTexts = await page.locator("[data-testid='operation-row']").allTextContents();

@@ -3,13 +3,16 @@ import type { SetupWorker } from "msw/browser";
 import { mockRegistry } from "#/registry/registry";
 import { useMockStore } from "#/store/store";
 
-import { createDynamicHandler } from "./create-handler";
+import { installedHandlerFor } from "./create-handler";
 import { setupOperationTracker, teardownOperationTracker } from "./operation-tracker";
+import { restorePanelMocks, syncPanelMocks } from "./panel-mocks";
+import { watchUnmockedRequests } from "./unmocked-requests";
 
 let worker: SetupWorker | null = null;
 let started = false;
 let starting: Promise<SetupWorker> | null = null;
 let unsubscribeFromRegistry: (() => void) | null = null;
+let stopWatchingUnmocked: (() => void) | null = null;
 /** Options of the call that started the worker, to spot later calls whose options are ignored. */
 let startOptions: WorkerOptions | undefined;
 /** The handlers the devtools installed, as opposed to ones the app added with `worker.use()`. */
@@ -27,10 +30,12 @@ export interface WorkerOptions {
 const initializeWorker = async (options?: WorkerOptions): Promise<SetupWorker> => {
   const { setupWorker } = await import("msw/browser");
   const descriptors = mockRegistry.getAll();
-  const handlers = descriptors.map(createDynamicHandler);
+  const handlers = descriptors.map(installedHandlerFor);
   devtoolsHandlers = new Set(handlers);
 
   const instance = setupWorker(...handlers);
+  stopWatchingUnmocked?.();
+  stopWatchingUnmocked = watchUnmockedRequests(instance);
   const onUnhandled = options?.onUnhandledRequest ?? "bypass";
 
   // MSW 2 reads `onUnhandledRequest`; MSW 3 renamed it to `onUnhandledFrame`
@@ -48,20 +53,34 @@ const initializeWorker = async (options?: WorkerOptions): Promise<SetupWorker> =
   return instance;
 };
 
-const syncAndTrack = (instance: SetupWorker): void => {
+const syncAndTrack = (): void => {
   const descriptors = mockRegistry.getAll();
   useMockStore.getState().syncWithRegistry(descriptors.map((d) => d.operationName));
-  setupOperationTracker(instance);
+  setupOperationTracker();
 };
 
-const activateWorker = (instance: SetupWorker): void => {
+const activateWorker = (): void => {
   started = true;
   useMockStore.getState().setWorkerStatus("active");
-  syncAndTrack(instance);
+  syncAndTrack();
   // Mocks registered after start (route-level or code-split registrations)
   // need their handlers installed on the running worker too.
   unsubscribeFromRegistry?.();
-  unsubscribeFromRegistry = mockRegistry.subscribe(refreshHandlers);
+  const unsubscribeRefresh = mockRegistry.subscribe(refreshHandlers);
+  // A saved GraphQL mock made in the panel can only be built once the app has
+  // registered a GraphQL mock, which may happen after the worker started.
+  const unsubscribeRestore = mockRegistry.subscribe(restorePanelMocks);
+  // Another tab that deletes a panel-made mock, or makes one, changes the saved set.
+  const unsubscribeSync = useMockStore.subscribe((state, previous) => {
+    if (state.panelMocks !== previous.panelMocks) {
+      syncPanelMocks();
+    }
+  });
+  unsubscribeFromRegistry = () => {
+    unsubscribeRefresh();
+    unsubscribeRestore();
+    unsubscribeSync();
+  };
 };
 
 const warnIfOptionsIgnored = (options: WorkerOptions | undefined): void => {
@@ -80,8 +99,7 @@ export const startWorker = (options?: WorkerOptions): Promise<SetupWorker> => {
     return Promise.resolve(worker);
   }
 
-  // Reuse the in-flight start so concurrent callers don't each create a worker
-  // and attach duplicate `request:start` listeners.
+  // Reuse the in-flight start so concurrent callers don't each create a worker.
   if (starting) {
     return starting;
   }
@@ -90,12 +108,18 @@ export const startWorker = (options?: WorkerOptions): Promise<SetupWorker> => {
   starting = (async () => {
     try {
       useMockStore.getState().setWorkerStatus("starting");
+      restorePanelMocks();
       const instance = await initializeWorker(options);
       worker = instance;
-      activateWorker(instance);
+      activateWorker();
       return instance;
     } catch (caughtError: unknown) {
-      useMockStore.getState().setWorkerStatus("error");
+      useMockStore
+        .getState()
+        .setWorkerStatus(
+          "error",
+          caughtError instanceof Error ? caughtError.message : String(caughtError)
+        );
       throw caughtError;
     } finally {
       starting = null;
@@ -111,8 +135,10 @@ export const getWorker = (): SetupWorker | null => worker;
 /**
  * Stops the MSW service worker started by {@link startWorker} and tears down
  * everything the devtools attached to it: the registry subscription, the
- * request tracker and the SPA navigation patch. Registered mocks and persisted
- * configuration are kept, so a later `startWorker()` picks up where it left off.
+ * request tracker and the SPA navigation patch. The LIVE list and the list of
+ * unmocked requests are emptied, since nothing is intercepted while the worker
+ * is stopped. Registered mocks and persisted configuration are kept, so a
+ * later `startWorker()` picks up where it left off.
  */
 export const stopWorker = async (): Promise<void> => {
   if (starting) {
@@ -122,10 +148,16 @@ export const stopWorker = async (): Promise<void> => {
   unsubscribeFromRegistry?.();
   unsubscribeFromRegistry = null;
   teardownOperationTracker();
+  stopWatchingUnmocked?.();
+  stopWatchingUnmocked = null;
   // MSW 3's stop() returns a Promise; MSW 2 returns void. Always await.
   await worker?.stop();
   worker = null;
   started = false;
+  // Nothing is intercepted from here on, so no operation is LIVE and no
+  // request is seen going unmocked.
+  useMockStore.getState().clearSeenOperations();
+  useMockStore.getState().clearUnmockedRequests();
   useMockStore.getState().setWorkerStatus("idle");
 };
 
@@ -142,7 +174,7 @@ export const refreshHandlers = (): void => {
   // put those back in front of the devtools handlers, in the same order.
   const appHandlers = worker.listHandlers().filter((handler) => !devtoolsHandlers.has(handler));
   const descriptors = mockRegistry.getAll();
-  const handlers = descriptors.map(createDynamicHandler);
+  const handlers = descriptors.map(installedHandlerFor);
   devtoolsHandlers = new Set(handlers);
   worker.resetHandlers(...handlers);
   if (appHandlers.length > 0) {

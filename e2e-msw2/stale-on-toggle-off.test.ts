@@ -22,7 +22,7 @@ test.describe("stale mock after toggle off", () => {
     });
   }
 
-  test("All Off then Charizard Refetch returns live PokeAPI", async ({ page }) => {
+  test("All off then Charizard Refetch returns live PokeAPI", async ({ page }) => {
     test.setTimeout(60_000);
     await expectAllOffReturnsLive(page, {
       path: "./query",
@@ -30,7 +30,7 @@ test.describe("stale mock after toggle off", () => {
     });
   });
 
-  test("All On → Refetch → All Off → Refetch shows live Charizard sprite", async ({ page }) => {
+  test("All on → Refetch → All off → Refetch shows live Charizard sprite", async ({ page }) => {
     test.setTimeout(60_000);
     await expectAllOffShowsLiveCharizardSprite(page, {
       path: "./query",
