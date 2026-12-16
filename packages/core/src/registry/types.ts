@@ -188,19 +188,35 @@ export const resolveActiveVariant = (
 ): HandlerVariant | undefined =>
   descriptor.variants.find((v) => v.id === activeVariantId) ?? descriptor.variants[0];
 
+/** Whether an override recorded for `writtenFor` applies while `variant` answers. None recorded: it does. */
+const isWrittenFor = (
+  writtenFor: string | undefined,
+  variant: HandlerVariant | undefined
+): boolean => writtenFor === undefined || writtenFor === variant?.id;
+
 /**
- * The JSON override to apply while `variant` answers. An override written for
- * another variant is left out: when the selected variant is renamed or removed
- * the first variant answers, and a body edited for the old one is not its own.
+ * The configuration in force while `variant` answers: a status, header or JSON
+ * override written for another variant is left out. When the selected variant
+ * is renamed or removed the first variant answers, and what was set for the old
+ * one is not its own. The same object when nothing is left out.
  */
-export const jsonOverrideFor = (
+export const overridesFor = (
   config: OperationMockConfig,
   variant: HandlerVariant | undefined
-): string | null =>
-  config.customJsonOverrideVariantId === undefined ||
-  config.customJsonOverrideVariantId === variant?.id
-    ? config.customJsonOverride
-    : null;
+): OperationMockConfig => {
+  const keepsHeaders = isWrittenFor(config.customHeadersVariantId, variant);
+  const keepsJson = isWrittenFor(config.customJsonOverrideVariantId, variant);
+  const keepsStatus = isWrittenFor(config.statusCodeVariantId, variant);
+  if (keepsHeaders && keepsJson && keepsStatus) {
+    return config;
+  }
+  return {
+    ...config,
+    customHeaders: keepsHeaders ? config.customHeaders : null,
+    customJsonOverride: keepsJson ? config.customJsonOverride : null,
+    statusCode: keepsStatus ? config.statusCode : null,
+  };
+};
 
 export const isGraphQLDescriptor = (d: MockOperationDescriptor): d is GraphQLMockDescriptor =>
   d.type === "graphql";

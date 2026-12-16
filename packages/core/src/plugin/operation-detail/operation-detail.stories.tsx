@@ -310,6 +310,58 @@ export const EditedThenReset: Story = {
   },
 };
 
+/**
+ * The selected variant was renamed in code, so the first one answers. What was
+ * set for the old one is not served, and the pane does not show it as set.
+ */
+export const OverridesOfAVariantThatIsGone: Story = {
+  args: { operationName: "GET /api/users" },
+  decorators: [
+    withMockSeed({
+      operations: {
+        ...buildOperations(allDescriptors, enabledConfig),
+        "GET /api/users": {
+          ...enabledConfig,
+          activeVariantId: "renamed-since",
+          customHeaders: '{"x-old":"1"}',
+          customHeadersVariantId: "renamed-since",
+          customJsonOverride: '{"old":true}',
+          customJsonOverrideVariantId: "renamed-since",
+          statusCode: 503,
+          statusCodeVariantId: "renamed-since",
+        },
+      },
+    }),
+  ],
+  name: "Overrides Of A Variant That Is Gone",
+  play: async ({ canvas, userEvent, step }) => {
+    await step("Nothing reads as set", async () => {
+      await canvas.findByRole("button", { name: "Toggle mock" });
+      await expect(canvas.getByRole("combobox", { name: "Variant" })).toHaveValue("variant-0");
+      await expect(canvas.getByLabelText("Status")).not.toHaveValue(503);
+      await expect(canvas.getByRole("button", { name: "Headers" })).toHaveAttribute(
+        "aria-expanded",
+        "false"
+      );
+      await expect(canvas.queryByText("edited")).not.toBeInTheDocument();
+      await expect(canvas.getByLabelText("Response JSON")).not.toHaveValue('{"old":true}');
+      await expect(canvas.queryByRole("button", { name: "Reset all" })).not.toBeInTheDocument();
+    });
+    await step("A status typed now is written for the variant that answers", async () => {
+      const status = canvas.getByLabelText("Status");
+      await userEvent.clear(status);
+      await userEvent.type(status, "404");
+      await waitFor(() =>
+        expect(useMockStore.getState().operations["GET /api/users"]).toMatchObject({
+          statusCode: 404,
+          statusCodeVariantId: "variant-0",
+        })
+      );
+      await expect(canvas.getByRole("button", { name: "Reset all" })).toBeVisible();
+    });
+  },
+};
+
 export const HeadersBehindAButton: Story = {
   args: { operationName: "GET /api/products" },
   decorators: [withMockSeed({ operations: buildOperations(allDescriptors, enabledConfig) })],

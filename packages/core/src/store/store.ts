@@ -79,6 +79,9 @@ const sanitizeOperationConfig = (value: unknown): OperationMockConfig => {
         ? value.activeVariantId
         : defaultConfig.activeVariantId,
     customHeaders: typeof value.customHeaders === "string" ? value.customHeaders : null,
+    ...(typeof value.customHeadersVariantId === "string"
+      ? { customHeadersVariantId: value.customHeadersVariantId }
+      : {}),
     customJsonOverride:
       typeof value.customJsonOverride === "string" ? value.customJsonOverride : null,
     ...(typeof value.customJsonOverrideVariantId === "string"
@@ -88,6 +91,9 @@ const sanitizeOperationConfig = (value: unknown): OperationMockConfig => {
     enabled: typeof value.enabled === "boolean" ? value.enabled : defaultConfig.enabled,
     errorOverride: isOneOf(ERROR_OVERRIDES, value.errorOverride) ? value.errorOverride : null,
     statusCode: typeof value.statusCode === "number" ? value.statusCode : null,
+    ...(typeof value.statusCodeVariantId === "string"
+      ? { statusCodeVariantId: value.statusCodeVariantId }
+      : {}),
   };
 };
 
@@ -376,11 +382,13 @@ export const useMockStore = create<MockStoreState>()(
         resetOverrides: (operationName) => {
           updateOperation(set, operationName, {
             customHeaders: null,
+            customHeadersVariantId: undefined,
             customJsonOverride: null,
             customJsonOverrideVariantId: undefined,
             delay: 0,
             errorOverride: null,
             statusCode: null,
+            statusCodeVariantId: undefined,
           });
         },
 
@@ -390,10 +398,12 @@ export const useMockStore = create<MockStoreState>()(
           updateOperation(set, operationName, {
             activeVariantId: variantId,
             customHeaders: null,
+            customHeadersVariantId: undefined,
             customJsonOverride: null,
             customJsonOverrideVariantId: undefined,
             errorOverride: null,
             statusCode: null,
+            statusCodeVariantId: undefined,
           });
         },
 
@@ -419,8 +429,11 @@ export const useMockStore = create<MockStoreState>()(
           });
         },
 
-        setCustomHeaders: (operationName, headers) => {
-          updateOperation(set, operationName, { customHeaders: headers });
+        setCustomHeaders: (operationName, headers, variantId) => {
+          updateOperation(set, operationName, {
+            customHeaders: headers,
+            customHeadersVariantId: headers === null ? undefined : variantId,
+          });
         },
 
         setCustomJsonOverride: (operationName, json, variantId) => {
@@ -454,8 +467,11 @@ export const useMockStore = create<MockStoreState>()(
           set({ sort });
         },
 
-        setStatusCode: (operationName, statusCode) => {
-          updateOperation(set, operationName, { statusCode });
+        setStatusCode: (operationName, statusCode, variantId) => {
+          updateOperation(set, operationName, {
+            statusCode,
+            statusCodeVariantId: statusCode === null ? undefined : variantId,
+          });
         },
 
         setUnmockedResponse: (key, status, responseJson) => {

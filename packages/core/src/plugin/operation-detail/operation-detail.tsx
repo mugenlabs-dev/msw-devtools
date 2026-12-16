@@ -6,7 +6,7 @@ import { useRegistryDescriptors } from "#/plugin/operation-list/hooks";
 import { hasOverrides } from "#/plugin/operation-list/utils";
 import { focusableInputStyle, theme } from "#/plugin/theme";
 import { mockRegistry } from "#/registry/registry";
-import { jsonOverrideFor, resolveActiveVariant } from "#/registry/types";
+import { overridesFor, resolveActiveVariant } from "#/registry/types";
 import { MAX_DELAY_MS, useMockStore } from "#/store/store";
 import { ErrorOverrideNotice } from "./error-override-notice";
 import { ErrorOverrideSelector } from "./error-override-selector";
@@ -45,12 +45,14 @@ const OperationDetailInner = ({
   operationName: string;
 }) => {
   const handlers = useDetailHandlers(operationName);
-  const { config } = handlers;
+  const { config: saved } = handlers;
 
   const descriptor = mockRegistry.get(operationName);
 
-  const activeVariant = descriptor && resolveActiveVariant(descriptor, config?.activeVariantId);
-  const jsonOverride = config ? jsonOverrideFor(config, activeVariant) : null;
+  const activeVariant = descriptor && resolveActiveVariant(descriptor, saved?.activeVariantId);
+  // What is in force: an override written for a variant that no longer answers is not served, and not shown.
+  const config = saved && overridesFor(saved, activeVariant);
+  const jsonOverride = config?.customJsonOverride ?? null;
   const hasJsonOverride = jsonOverride != null && jsonOverride !== "";
   // What the selected variant answered with. What another one gave says nothing of it.
   const answeringVariantId = activeVariant?.id;

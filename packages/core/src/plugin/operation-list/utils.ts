@@ -1,7 +1,7 @@
 import { panelMockUrl } from "#/msw/panel-mocks";
 import { theme } from "#/plugin/theme";
 import type { HandlerVariant, MockOperationDescriptor } from "#/registry/types";
-import { jsonOverrideFor, resolveActiveVariant } from "#/registry/types";
+import { overridesFor, resolveActiveVariant } from "#/registry/types";
 import { isServedStatus, MAX_STATUS_CODE, MIN_STATUS_CODE } from "#/store/store";
 import type { OperationMockConfig, WorkerStatus } from "#/store/types";
 
@@ -76,17 +76,17 @@ export const buildGroups = (
 export const STATUS_RANGE_HINT = `use ${MIN_STATUS_CODE} to ${MAX_STATUS_CODE}`;
 
 /**
- * What the panel has changed on a mock, for its row. A status override the
- * handler does not serve is marked as an error, so the row does not read as
- * answering with it.
- * `variant` is the one that
- * answers now: a body written for another variant is not served and not listed.
- * While an error is forced, the status override is not served and not listed.
+ * What the panel has changed on a mock, for its row. `variant` is the one that
+ * answers now: a status, headers or a body written for another variant are not
+ * served and not listed. While an error is forced, the status override is not
+ * served and not listed. A status override the handler does not serve is marked
+ * as an error, so the row does not read as answering with it.
  */
 export const getOverrideMarks = (
-  config: OperationMockConfig,
+  saved: OperationMockConfig,
   variant: HandlerVariant | undefined
 ): OverrideMark[] => {
+  const config = overridesFor(saved, variant);
   const marks: OverrideMark[] = [];
   if (config.errorOverride === "networkError") {
     marks.push({ label: "network error", title: "Answers with a network error", tone: "error" });
@@ -112,7 +112,7 @@ export const getOverrideMarks = (
       tone: "changed",
     });
   }
-  const body = jsonOverrideFor(config, variant);
+  const body = config.customJsonOverride;
   if (body !== null && body !== "") {
     marks.push({ label: "body", title: "Body edited", tone: "changed" });
   }

@@ -10,6 +10,11 @@ export interface OperationMockConfig {
   activeVariantId: string;
   /** Custom headers override as JSON string. null = use handler default. */
   customHeaders: string | null;
+  /**
+   * Id of the variant the headers override was written for, as
+   * `customJsonOverrideVariantId` is for the JSON override.
+   */
+  customHeadersVariantId?: string | undefined;
   /** Custom JSON body override. null = use handler response. */
   customJsonOverride: string | null;
   /**
@@ -28,6 +33,11 @@ export interface OperationMockConfig {
   errorOverride: ErrorOverride;
   /** Status code override. null = use handler default. */
   statusCode: number | null;
+  /**
+   * Id of the variant the status override was written for, as
+   * `customJsonOverrideVariantId` is for the JSON override.
+   */
+  statusCodeVariantId?: string | undefined;
 }
 
 export type WorkerStatus = "idle" | "starting" | "active" | "error";
@@ -129,7 +139,8 @@ export interface MockStoreState {
    * the same variant gave before.
    */
   setCapturedResponse: (operationName: string, variantId: string, answer: CapturedResponse) => void;
-  setCustomHeaders: (operationName: string, headers: string | null) => void;
+  /** `variantId` is the variant the override is written for: the one that answers now. */
+  setCustomHeaders: (operationName: string, headers: string | null, variantId?: string) => void;
   /** `variantId` is the variant the override is written for: the one that answers now. */
   setCustomJsonOverride: (operationName: string, json: string | null, variantId?: string) => void;
   setDelay: (operationName: string, delay: number) => void;
@@ -138,7 +149,8 @@ export interface MockStoreState {
   setFilter: (filter: FilterOption) => void;
   setIsGrouped: (isGrouped: boolean) => void;
   setSort: (sort: SortOption) => void;
-  setStatusCode: (operationName: string, statusCode: number | null) => void;
+  /** `variantId` is the variant the override is written for: the one that answers now. */
+  setStatusCode: (operationName: string, statusCode: number | null, variantId?: string) => void;
   /** Records the real answer to a listed request. Does nothing for a request that is not listed. */
   setUnmockedResponse: (key: string, status: number | null, responseJson: string | null) => void;
   /** `error` is why the worker did not start. It is kept only with the `error` status. */

@@ -439,6 +439,54 @@ describe("createDynamicHandler", () => {
       await expect(response?.json()).resolves.toStrictEqual({ users: [1, 2] });
     });
 
+    it("leaves out a status and headers written for a variant that no longer answers", async () => {
+      const descriptor = restDescriptor();
+      configure(descriptor.operationName, {
+        activeVariantId: "renamed-since",
+        customHeaders: '{"x-old":"1"}',
+        customHeadersVariantId: "renamed-since",
+        statusCode: 404,
+        statusCodeVariantId: "renamed-since",
+      });
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(response?.status).toBe(200);
+      expect(response?.headers.get("x-old")).toBeNull();
+      await expect(response?.json()).resolves.toStrictEqual({ users: [1, 2] });
+    });
+
+    it("applies a status and headers written for the variant that answers", async () => {
+      const descriptor = restDescriptor();
+      configure(descriptor.operationName, {
+        customHeaders: '{"x-mine":"1"}',
+        customHeadersVariantId: "variant-0",
+        statusCode: 404,
+        statusCodeVariantId: "variant-0",
+      });
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(response?.status).toBe(404);
+      expect(response?.headers.get("x-mine")).toBe("1");
+    });
+
+    it("leaves out one override and applies another, each by the variant it was written for", async () => {
+      const descriptor = restDescriptor();
+      configure(descriptor.operationName, {
+        activeVariantId: "renamed-since",
+        customHeaders: '{"x-mine":"1"}',
+        customHeadersVariantId: "variant-0",
+        statusCode: 404,
+        statusCodeVariantId: "renamed-since",
+      });
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(response?.status).toBe(200);
+      expect(response?.headers.get("x-mine")).toBe("1");
+    });
+
     it("falls back to the handler body when the override is not valid JSON", async () => {
       const descriptor = restDescriptor();
       configure(descriptor.operationName, { customJsonOverride: "{not json" });

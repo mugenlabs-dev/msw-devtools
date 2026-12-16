@@ -349,7 +349,7 @@ registerGraphqlMocks({
 
 Each variant gets an id of its own, derived from its label (or from the handler when it has none), so a saved selection survives reloads and reordering. Give variants distinct labels: variants with the same label are told apart by their order. The devtools log a console warning when two variants of an operation can only be told apart that way.
 
-A JSON override belongs to the variant it was written for. Selecting another variant clears it, and when its variant is renamed or removed in code, so that the first variant answers, the override is no longer applied.
+An override of the status, the headers or the body belongs to the variant it was written for. Selecting another variant clears them, and when that variant is renamed or removed in code, so that the first variant answers, they are no longer applied.
 
 Two things to know about how variants run:
 
@@ -443,7 +443,7 @@ The API is the same on MSW 2 and MSW 3. Only your MSW imports differ: on MSW 3, 
 | `RestMockDescriptor` | Internal descriptor for a registered REST operation -- `{ type: "rest", method, path: string \| RegExp, operationName, group?, variants }` |
 | `GraphQLMockDescriptor` | Internal descriptor for a registered GraphQL operation -- `{ type: "graphql", operationName, graphqlOperationName, operationType, endpoint, group?, variants }`. `graphqlOperationName` is what the handler matches on; `operationName` is the display name |
 | `MockOperationDescriptor` | Union of `RestMockDescriptor` and `GraphQLMockDescriptor` |
-| `OperationMockConfig` | Per-operation runtime state (enabled, active variant, overrides). `customJsonOverrideVariantId` is the variant a JSON override was written for |
+| `OperationMockConfig` | Per-operation runtime state (enabled, active variant, overrides). `customJsonOverrideVariantId`, `statusCodeVariantId` and `customHeadersVariantId` are the variant each override was written for |
 | `UnmockedRequest` | An entry of the unmocked list in the store -- `{ key, method, url, graphql, count, status, responseJson }` |
 | `GraphQLRequestOperation` | The GraphQL operation of an unmocked request or a panel-made mock -- `{ operationName, operationType }` |
 | `PanelMock` | A mock created in the panel, as saved in the store -- `{ method, url, graphql, status, body }` |

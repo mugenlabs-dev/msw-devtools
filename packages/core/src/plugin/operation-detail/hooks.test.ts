@@ -4,7 +4,7 @@ import type { ChangeEvent } from "react";
 import { onMockUpdate } from "#/adapter/event-bus";
 import { mockRegistry, registerRestMocks } from "#/registry/registry";
 import { defaultConfig, useMockStore } from "#/store/store";
-import { useErrorOverrideHandler, useFieldHandlers } from "./hooks";
+import { useErrorOverrideHandler, useFieldHandlers, useHeaderAndResetHandlers } from "./hooks";
 
 const inputChange = (value: string): ChangeEvent<HTMLInputElement> =>
   ({
@@ -37,6 +37,34 @@ describe("operation-detail handlers", () => {
     useMockStore.getState().setActiveVariant("GetUser", "error");
     result.current.handleJsonChange('{"a":2}');
     expect(useMockStore.getState().operations.GetUser.customJsonOverrideVariantId).toBe("error");
+    mockRegistry.unregister("GetUser");
+  });
+
+  it("writes a status and headers for the variant that answers", () => {
+    registerRestMocks({
+      operationName: "GetUser",
+      variants: [
+        { handler: http.get("/api/user", () => HttpResponse.json({})), label: "Success" },
+        { handler: http.get("/api/user", () => HttpResponse.json({})), label: "Error" },
+      ],
+    });
+    const fields = renderHook(() => useFieldHandlers("GetUser"));
+    const headers = renderHook(() => useHeaderAndResetHandlers("GetUser"));
+
+    fields.result.current.handleStatusCodeChange(inputChange("404"));
+    headers.result.current.handleHeadersChange('{"x-a":"1"}');
+    expect(useMockStore.getState().operations.GetUser).toMatchObject({
+      customHeadersVariantId: "success",
+      statusCodeVariantId: "success",
+    });
+
+    useMockStore.getState().setActiveVariant("GetUser", "error");
+    fields.result.current.handleStatusCodeChange(inputChange("500"));
+    headers.result.current.handleHeadersChange('{"x-a":"2"}');
+    expect(useMockStore.getState().operations.GetUser).toMatchObject({
+      customHeadersVariantId: "error",
+      statusCodeVariantId: "error",
+    });
     mockRegistry.unregister("GetUser");
   });
 

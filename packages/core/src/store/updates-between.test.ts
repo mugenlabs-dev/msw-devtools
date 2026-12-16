@@ -54,6 +54,21 @@ describe("updatesBetween", () => {
     ]);
   });
 
+  it("tells a status or headers that now belong to another variant as their change", () => {
+    expect(
+      updatesBetween(
+        { A: mock({ statusCode: 404, statusCodeVariantId: "variant-0" }) },
+        { A: mock({ statusCode: 404, statusCodeVariantId: "variant-1" }) }
+      )
+    ).toStrictEqual([{ changeType: "status-override", operationName: "A" }]);
+    expect(
+      updatesBetween(
+        { A: mock({ customHeaders: "{}", customHeadersVariantId: "variant-0" }) },
+        { A: mock({ customHeaders: "{}", customHeadersVariantId: "variant-1" }) }
+      )
+    ).toStrictEqual([{ changeType: "headers-override", operationName: "A" }]);
+  });
+
   it("tells a mock that came or went as switched", () => {
     expect(updatesBetween({}, { A: mock() })).toStrictEqual([
       { changeType: "toggle", operationName: "A" },

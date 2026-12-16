@@ -162,6 +162,68 @@ describe("isServedStatus", () => {
   });
 });
 
+describe("mockStore - the variant a status or headers override is written for", () => {
+  it("records the variant", () => {
+    resetStore();
+    useMockStore.getState().setStatusCode("GetUser", 404, "error");
+    useMockStore.getState().setCustomHeaders("GetUser", '{"x-a":"1"}', "error");
+
+    expect(useMockStore.getState().operations.GetUser).toMatchObject({
+      customHeaders: '{"x-a":"1"}',
+      customHeadersVariantId: "error",
+      statusCode: 404,
+      statusCodeVariantId: "error",
+    });
+  });
+
+  it("records none when none is given", () => {
+    resetStore();
+    useMockStore.getState().setStatusCode("GetUser", 404);
+    useMockStore.getState().setCustomHeaders("GetUser", "{}");
+
+    const config = useMockStore.getState().operations.GetUser;
+    expect(config.statusCodeVariantId).toBeUndefined();
+    expect(config.customHeadersVariantId).toBeUndefined();
+  });
+
+  it("forgets the variant when the override is cleared", () => {
+    resetStore();
+    useMockStore.getState().setStatusCode("GetUser", 404, "error");
+    useMockStore.getState().setCustomHeaders("GetUser", "{}", "error");
+    useMockStore.getState().setStatusCode("GetUser", null, "error");
+    useMockStore.getState().setCustomHeaders("GetUser", null, "error");
+
+    const config = useMockStore.getState().operations.GetUser;
+    expect(config.statusCodeVariantId).toBeUndefined();
+    expect(config.customHeadersVariantId).toBeUndefined();
+  });
+
+  it("forgets the variant when another one is selected or the mock is reset", () => {
+    resetStore();
+    useMockStore.getState().setStatusCode("GetUser", 404, "error");
+    useMockStore.getState().setCustomHeaders("GetUser", "{}", "error");
+    useMockStore.getState().setActiveVariant("GetUser", "success");
+
+    expect(useMockStore.getState().operations.GetUser).toMatchObject({
+      customHeaders: null,
+      customHeadersVariantId: undefined,
+      statusCode: null,
+      statusCodeVariantId: undefined,
+    });
+
+    useMockStore.getState().setStatusCode("GetUser", 404, "success");
+    useMockStore.getState().setCustomHeaders("GetUser", "{}", "success");
+    useMockStore.getState().resetOverrides("GetUser");
+
+    expect(useMockStore.getState().operations.GetUser).toMatchObject({
+      customHeaders: null,
+      customHeadersVariantId: undefined,
+      statusCode: null,
+      statusCodeVariantId: undefined,
+    });
+  });
+});
+
 describe("mockStore - setCustomHeaders", () => {
   it("sets custom headers JSON string", () => {
     resetStore();
@@ -242,8 +304,8 @@ describe("mockStore - resetOverrides", () => {
     store.setEnabled("GetUser", true);
     store.setActiveVariant("GetUser", "empty");
     store.setDelay("GetUser", 1500);
-    store.setStatusCode("GetUser", 503);
-    store.setCustomHeaders("GetUser", '{"x-test":"1"}');
+    store.setStatusCode("GetUser", 503, "empty");
+    store.setCustomHeaders("GetUser", '{"x-test":"1"}', "empty");
     store.setCustomJsonOverride("GetUser", '{"id":1}', "empty");
     store.setErrorOverride("GetUser", 404);
     store.setDelay("Other", 200);
@@ -253,8 +315,10 @@ describe("mockStore - resetOverrides", () => {
     expect(useMockStore.getState().operations.GetUser).toStrictEqual({
       ...defaultConfig,
       activeVariantId: "empty",
+      customHeadersVariantId: undefined,
       customJsonOverrideVariantId: undefined,
       enabled: true,
+      statusCodeVariantId: undefined,
     });
     // Another mock is left alone.
     expect(useMockStore.getState().operations.Other?.delay).toBe(200);

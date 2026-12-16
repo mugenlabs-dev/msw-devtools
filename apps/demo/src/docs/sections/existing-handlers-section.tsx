@@ -76,8 +76,9 @@ registerRestMocks({
         and the devtools log a console warning when that is the case.
       </li>
       <li>
-        A JSON override belongs to the variant it was written for. Selecting another variant clears
-        it.
+        An override of the status, the headers or the body belongs to the variant it was written
+        for. Selecting another variant clears them, and they are no longer applied when that variant
+        is renamed or removed in code.
       </li>
       <li>
         <code className={inlineCode}>{"{ once: true }"}</code> is read from the first variant and

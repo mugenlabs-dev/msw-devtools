@@ -102,6 +102,18 @@ describe("getOverrideMarks", () => {
     expect(labels(written, second)).toStrictEqual(["body"]);
   });
 
+  it("leaves out a status and headers written for a variant that is not answering", () => {
+    const written = {
+      customHeaders: "{}",
+      customHeadersVariantId: "second",
+      statusCode: 404,
+      statusCodeVariantId: "second",
+    };
+    expect(labels(written, first)).toStrictEqual([]);
+    expect(labels(written, second)).toStrictEqual(["404", "headers"]);
+    expect(hasOverrides(config(written), first)).toBe(false);
+  });
+
   it("does not count an empty body", () => {
     expect(labels({ customJsonOverride: "" })).toStrictEqual([]);
   });

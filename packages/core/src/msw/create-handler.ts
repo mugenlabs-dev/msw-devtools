@@ -4,7 +4,7 @@ import type { HandlerVariant, MockOperationDescriptor } from "#/registry/types";
 import {
   isGraphQLDescriptor,
   isRestDescriptor,
-  jsonOverrideFor,
+  overridesFor,
   resolveActiveVariant,
 } from "#/registry/types";
 import { isServedStatus, useMockStore } from "#/store/store";
@@ -421,7 +421,7 @@ const resolveAndRespond = async (
   return applyOverrides(
     { operationName: descriptor.operationName, variantId: variant.id },
     response,
-    { ...config, customJsonOverride: jsonOverrideFor(config, variant) }
+    overridesFor(config, variant)
   );
 };
 

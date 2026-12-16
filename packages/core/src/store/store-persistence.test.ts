@@ -119,11 +119,20 @@ describe("sanitizePersistedState", () => {
           Legacy: { activeVariantId: "success", enabled: true },
           Partial: {
             delay: -5,
+            customHeadersVariantId: 7,
             customJsonOverrideVariantId: 7,
+            statusCodeVariantId: 7,
             errorOverride: 418,
             statusCode: "500",
           },
-          Written: { customJsonOverride: "{}", customJsonOverrideVariantId: "error" },
+          Written: {
+            customHeaders: "{}",
+            customHeadersVariantId: "error",
+            customJsonOverride: "{}",
+            customJsonOverrideVariantId: "error",
+            statusCode: 404,
+            statusCodeVariantId: "error",
+          },
         },
       },
       fallback
@@ -140,8 +149,12 @@ describe("sanitizePersistedState", () => {
     expect(result.operations.Partial).toStrictEqual(defaults);
     expect(result.operations.Written).toStrictEqual({
       ...defaults,
+      customHeaders: "{}",
+      customHeadersVariantId: "error",
       customJsonOverride: "{}",
       customJsonOverrideVariantId: "error",
+      statusCode: 404,
+      statusCodeVariantId: "error",
     });
   });
 });
