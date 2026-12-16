@@ -109,16 +109,27 @@ export const readJsonForEditor = async (
   }
 };
 
-const storeCaptured = (operationName: string, json: { value: unknown } | undefined): void => {
-  if (json) {
-    useMockStore.getState().setCapturedResponse(operationName, JSON.stringify(json.value, null, 2));
-  }
+/** The mock an answer is captured for, and the variant that gave the answer. */
+interface CaptureTarget {
+  operationName: string;
+  variantId: string;
+}
+
+/** Records the answer for the editor; `json` is undefined when it had no JSON to show. */
+const storeCaptured = (target: CaptureTarget, json: { value: unknown } | undefined): void => {
+  useMockStore
+    .getState()
+    .setCapturedResponse(
+      target.operationName,
+      target.variantId,
+      json ? JSON.stringify(json.value, null, 2) : null
+    );
 };
 
 /** Fire-and-forget capture of a body the client will not receive. */
-const captureUnsentBody = (operationName: string, response: Response): void => {
+const captureUnsentBody = (target: CaptureTarget, response: Response): void => {
   readJsonForEditor(response)
-    .then((json) => storeCaptured(operationName, json))
+    .then((json) => storeCaptured(target, json))
     .catch(() => {
       // The handler's stream failed — skip capture
     });
@@ -130,17 +141,16 @@ const captureUnsentBody = (operationName: string, response: Response): void => {
  * cancel by the client reaches the handler's stream, so a streamed response
  * behaves as it does without the devtools.
  */
-const bodyToPassOn = (operationName: string, response: Response): ReadableStream | null => {
+const bodyToPassOn = (target: CaptureTarget, response: Response): ReadableStream | null => {
   if (!(response.body && isJsonResponse(response))) {
+    storeCaptured(target, undefined);
     return response.body;
   }
   let chunks: Uint8Array[] | null = [];
   let size = 0;
   const copy = new TransformStream<Uint8Array, Uint8Array>({
     flush: () => {
-      if (chunks) {
-        storeCaptured(operationName, parseChunks(chunks, size));
-      }
+      storeCaptured(target, chunks ? parseChunks(chunks, size) : undefined);
     },
     transform: (chunk, controller) => {
       size += chunk.byteLength;
@@ -233,7 +243,7 @@ const jsonResponse = (value: unknown, init: ResponseInit & { headers: Headers })
  * (204, 205, 304) empties it.
  */
 const applyOverrides = (
-  operationName: string,
+  target: CaptureTarget,
   original: Response,
   config: OperationMockConfig
 ): Response => {
@@ -249,13 +259,15 @@ const applyOverrides = (
   if (!(jsonOverride || statusOverride != null || hasHeaderOverride)) {
     // Nothing to override: the handler's own response, unless its JSON body
     // has to be copied for the editor on the way.
-    return original.body && isJsonResponse(original)
-      ? new HttpResponse(bodyToPassOn(operationName, original), {
-          headers: copyHeaders(original.headers),
-          status: original.status,
-          statusText: original.statusText,
-        })
-      : original;
+    if (!(original.body && isJsonResponse(original))) {
+      storeCaptured(target, undefined);
+      return original;
+    }
+    return new HttpResponse(bodyToPassOn(target, original), {
+      headers: copyHeaders(original.headers),
+      status: original.status,
+      statusText: original.statusText,
+    });
   }
 
   const status = statusOverride ?? original.status;
@@ -281,14 +293,14 @@ const applyOverrides = (
       : { headers, status };
 
   if (isEmptied) {
-    captureUnsentBody(operationName, original);
+    captureUnsentBody(target, original);
     return new HttpResponse(null, init);
   }
   if (isReplaced) {
-    captureUnsentBody(operationName, original);
+    captureUnsentBody(target, original);
     return jsonResponse(jsonOverride.value, init);
   }
-  return new HttpResponse(bodyToPassOn(operationName, original), init);
+  return new HttpResponse(bodyToPassOn(target, original), init);
 };
 
 // ---------------------------------------------------------------------------
@@ -388,10 +400,11 @@ const resolveAndRespond = async (
   }
 
   // Apply user overrides (custom JSON, status code, headers)
-  return applyOverrides(descriptor.operationName, response, {
-    ...config,
-    customJsonOverride: jsonOverrideFor(config, variant),
-  });
+  return applyOverrides(
+    { operationName: descriptor.operationName, variantId: variant.id },
+    response,
+    { ...config, customJsonOverride: jsonOverrideFor(config, variant) }
+  );
 };
 
 // ---------------------------------------------------------------------------

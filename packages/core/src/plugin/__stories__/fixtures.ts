@@ -36,6 +36,14 @@ const usersDeleteHandler = http.delete(
   () => new HttpResponse(null, { status: 204 })
 );
 
+const userGetHandler = http.get("/api/users/:id", () =>
+  HttpResponse.json({ id: 1, name: "Alice" })
+);
+
+const userGetNotFoundHandler = http.get("/api/users/:id", () =>
+  HttpResponse.text("Not found", { status: 404 })
+);
+
 const productsGetHandler = http.get("/api/products", () =>
   HttpResponse.json([{ id: 1, name: "Widget", price: 9.99 }])
 );
@@ -84,6 +92,19 @@ export const restDeleteDescriptor: RestMockDescriptor = {
   path: "/api/users/:id",
   type: "rest",
   variants: [makeVariant(usersDeleteHandler, "variant-0", "Default")],
+};
+
+/** A mock whose second variant answers with plain text. */
+export const restTextVariantDescriptor: RestMockDescriptor = {
+  group: "Users",
+  method: "get",
+  operationName: "GET /api/users/:id",
+  path: "/api/users/:id",
+  type: "rest",
+  variants: [
+    makeVariant(userGetHandler, "variant-0", "Default"),
+    makeVariant(userGetNotFoundHandler, "not-found", "Not found"),
+  ],
 };
 
 export const restProductsDescriptor: RestMockDescriptor = {

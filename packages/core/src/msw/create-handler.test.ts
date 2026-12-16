@@ -495,9 +495,9 @@ describe("createDynamicHandler", () => {
       const response = await run(createDynamicHandler(descriptor), restRequest());
 
       expect(response?.headers.get("content-type")).toBe("text/event-stream");
-      expect(useMockStore.getState().capturedResponseData.has(descriptor.operationName)).toBe(
-        false
-      );
+      expect(
+        useMockStore.getState().capturedResponseData.get(descriptor.operationName)
+      ).toStrictEqual({ json: null, variantId: "variant-0" });
     });
 
     it("returns a never-ending stream with a status override", async () => {
@@ -518,7 +518,59 @@ describe("createDynamicHandler", () => {
       await response?.text();
 
       const captured = useMockStore.getState().capturedResponseData.get(descriptor.operationName);
-      expect(JSON.parse(captured ?? "null")).toStrictEqual({ users: [1, 2] });
+      expect(captured?.variantId).toBe("variant-0");
+      expect(JSON.parse(captured?.json ?? "null")).toStrictEqual({ users: [1, 2] });
+    });
+
+    it("does not leave one variant's JSON for the editor once another answers without JSON", async () => {
+      const descriptor = restDescriptor({
+        variants: [
+          {
+            handler: http.get("http://localhost/api/users", () => HttpResponse.json({ id: 1 })),
+            id: "variant-0",
+            label: "Default",
+          },
+          {
+            handler: http.get("http://localhost/api/users", () =>
+              HttpResponse.text("Not found", { status: 404 })
+            ),
+            id: "not-found",
+            label: "Not found",
+          },
+        ],
+      });
+      const handler = createDynamicHandler(descriptor);
+      const captured = () =>
+        useMockStore.getState().capturedResponseData.get(descriptor.operationName);
+      configure(descriptor.operationName);
+      const first = await run(handler, restRequest());
+      await first?.text();
+      expect(captured()).toStrictEqual({ json: '{\n  "id": 1\n}', variantId: "variant-0" });
+
+      configure(descriptor.operationName, { activeVariantId: "not-found" });
+      const second = await run(handler, restRequest());
+
+      await expect(second?.text()).resolves.toBe("Not found");
+      expect(captured()).toStrictEqual({ json: null, variantId: "not-found" });
+    });
+
+    it("notes an answer without JSON when a status override is set", async () => {
+      const descriptor = restDescriptor({
+        variants: [
+          {
+            handler: http.get("http://localhost/api/users", () => HttpResponse.text("Not found")),
+            id: "variant-0",
+            label: "Default",
+          },
+        ],
+      });
+      configure(descriptor.operationName, { statusCode: 404 });
+
+      await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(
+        useMockStore.getState().capturedResponseData.get(descriptor.operationName)
+      ).toStrictEqual({ json: null, variantId: "variant-0" });
     });
   });
 

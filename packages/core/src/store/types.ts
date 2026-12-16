@@ -54,6 +54,18 @@ export interface UnmockedRequest {
   url: string;
 }
 
+/** What the editor has of a mock's answers, from the variant that answered last. */
+export interface CapturedResponse {
+  /**
+   * The last JSON body the variant answered with, pretty-printed. `null` when
+   * no answer of its had JSON for the editor: it was another content type, had
+   * no body, or was too long to keep.
+   */
+  json: string | null;
+  /** Id of the variant that answered. Its answer is not shown for another variant. */
+  variantId: string;
+}
+
 /** A mock created in the panel from an unmocked request. Persisted, keyed by operation name. */
 export interface PanelMock {
   /** The JSON text the mock answers with. */
@@ -70,8 +82,8 @@ export interface PanelMock {
 export interface MockStoreState {
   /** Saves a mock created in the panel under its operation name. */
   addPanelMock: (operationName: string, mock: PanelMock) => void;
-  /** Response data captured from the last handler execution, keyed by operation name. */
-  capturedResponseData: Map<string, string>;
+  /** What was captured of each mock's answers for the editor, keyed by operation name. */
+  capturedResponseData: Map<string, CapturedResponse>;
   clearSeenOperations: () => void;
   /** Empties the list of unmocked requests. */
   clearUnmockedRequests: () => void;
@@ -97,7 +109,11 @@ export interface MockStoreState {
   resetOverrides: (operationName: string) => void;
   seenOperations: Set<string>;
   setActiveVariant: (operationName: string, variantId: string) => void;
-  setCapturedResponse: (operationName: string, json: string) => void;
+  /**
+   * Records an answer of the variant for the editor. `json` is `null` for an
+   * answer with no JSON to show, which leaves the JSON the same variant gave before.
+   */
+  setCapturedResponse: (operationName: string, variantId: string, json: string | null) => void;
   setCustomHeaders: (operationName: string, headers: string | null) => void;
   /** `variantId` is the variant the override is written for: the one that answers now. */
   setCustomJsonOverride: (operationName: string, json: string | null, variantId?: string) => void;

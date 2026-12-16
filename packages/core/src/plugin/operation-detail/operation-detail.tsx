@@ -31,6 +31,11 @@ const controlLabelStyle = {
   whiteSpace: "nowrap",
 } as const;
 
+const WAITING_TEXT = "// Waiting for first request...";
+
+const NO_JSON_TEXT =
+  "// No JSON to show. The response is not JSON, has no body, or is too long for the editor.";
+
 const OperationDetailInner = ({
   onDeleted,
   operationName,
@@ -40,23 +45,25 @@ const OperationDetailInner = ({
 }) => {
   const handlers = useDetailHandlers(operationName);
   const { config } = handlers;
-  const capturedData = useMockStore((s) => s.capturedResponseData.get(operationName));
+  const captured = useMockStore((s) => s.capturedResponseData.get(operationName));
 
   const descriptor = mockRegistry.get(operationName);
 
   const activeVariant = descriptor && resolveActiveVariant(descriptor, config?.activeVariantId);
   const jsonOverride = config ? jsonOverrideFor(config, activeVariant) : null;
   const hasJsonOverride = jsonOverride != null && jsonOverride !== "";
+  // What another variant answered says nothing of the selected one.
+  const capturedForVariant = captured?.variantId === activeVariant?.id ? captured : undefined;
 
   const jsonValue = useMemo(() => {
     if (hasJsonOverride) {
       return jsonOverride;
     }
-    if (capturedData != null) {
-      return capturedData;
+    if (capturedForVariant == null) {
+      return WAITING_TEXT;
     }
-    return "// Waiting for first request...";
-  }, [hasJsonOverride, jsonOverride, capturedData]);
+    return capturedForVariant.json ?? NO_JSON_TEXT;
+  }, [hasJsonOverride, jsonOverride, capturedForVariant]);
 
   const headersPanelId = useId();
   // Edited headers are open, so an edit is never out of view, until the button says otherwise.

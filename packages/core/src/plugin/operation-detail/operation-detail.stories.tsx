@@ -9,6 +9,7 @@ import {
   delayedConfig,
   enabledConfig,
   errorOverrideConfig,
+  restTextVariantDescriptor,
 } from "#/plugin/__stories__/fixtures";
 import { theme } from "#/plugin/theme";
 import { useMockStore } from "#/store/store";
@@ -265,6 +266,35 @@ export const HeadersBehindAButton: Story = {
       await expect(canvas.getByLabelText("Headers")).toBeVisible();
       await userEvent.click(button);
       await expect(canvas.queryByLabelText("Headers")).not.toBeInTheDocument();
+    });
+  },
+};
+
+export const VariantWithoutJson: Story = {
+  args: { operationName: "GET /api/users/:id" },
+  decorators: [
+    withMockSeed({
+      descriptors: [restTextVariantDescriptor],
+      operations: buildOperations([restTextVariantDescriptor], enabledConfig),
+    }),
+  ],
+  name: "Variant That Does Not Answer With JSON",
+  play: async ({ canvas, userEvent, step }) => {
+    const editorText = () => (canvas.getByLabelText("Response JSON") as HTMLTextAreaElement).value;
+    const { setCapturedResponse } = useMockStore.getState();
+    await step("The editor shows the JSON the default variant answered with", async () => {
+      await canvas.findByRole("combobox", { name: "Variant" });
+      setCapturedResponse("GET /api/users/:id", "variant-0", '{\n  "id": 1,\n  "name": "Alice"\n}');
+      await waitFor(() => expect(editorText()).toContain("Alice"));
+    });
+    await step("Another variant does not show that JSON as its own", async () => {
+      await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Variant" }), "not-found");
+      await waitFor(() => expect(editorText()).toBe("// Waiting for first request..."));
+    });
+    await step("Once it answers without JSON, the editor says so", async () => {
+      setCapturedResponse("GET /api/users/:id", "not-found", null);
+      await waitFor(() => expect(editorText()).toContain("No JSON to show"));
+      await expect(editorText()).not.toContain("Alice");
     });
   },
 };

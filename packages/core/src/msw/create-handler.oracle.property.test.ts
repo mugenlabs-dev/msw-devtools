@@ -1028,7 +1028,14 @@ const cancelSettled = async (side: Side, patience: number): Promise<void> => {
 const NOTHING_NEW = "nothing new";
 
 const editorHolds = (): string | undefined =>
-  useMockStore.getState().capturedResponseData.get(OPERATION);
+  useMockStore.getState().capturedResponseData.get(OPERATION)?.json ?? undefined;
+
+/** Id of the variant that answers now: an answer without JSON leaves what that variant gave before. */
+const answeringVariantId = (): string => {
+  const descriptor = mockRegistry.get(OPERATION);
+  const config = useMockStore.getState().operations[OPERATION];
+  return (descriptor && resolveActiveVariant(descriptor, config?.activeVariantId)?.id) ?? "";
+};
 
 /** Turns of the event loop, for a capture that runs beside the answer. */
 const turns = async (until: () => boolean): Promise<void> => {
@@ -1114,7 +1121,7 @@ const run = async (
   try {
     for (let index = 0; index < plan.requests; index += 1) {
       if (prefix === "dev") {
-        useMockStore.getState().setCapturedResponse(OPERATION, NOTHING_NEW);
+        useMockStore.getState().setCapturedResponse(OPERATION, answeringVariantId(), NOTHING_NEW);
       }
       // biome-ignore lint/performance/noAwaitInLoops: the requests are a sequence
       const answer = await exchange(shape, side, patience());

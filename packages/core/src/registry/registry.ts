@@ -239,11 +239,18 @@ const eagerCaptureDefaultResponses = async (
       try {
         const resolver = getHandlerResolver(variant.handler);
         const response = await resolver({});
-        const json = response instanceof Response ? await readJsonForEditor(response) : undefined;
-        if (json && !hasCapturedResponse(descriptor.operationName)) {
+        if (!(response instanceof Response)) {
+          return;
+        }
+        const json = await readJsonForEditor(response);
+        if (!hasCapturedResponse(descriptor.operationName)) {
           useMockStore
             .getState()
-            .setCapturedResponse(descriptor.operationName, JSON.stringify(json.value, null, 2));
+            .setCapturedResponse(
+              descriptor.operationName,
+              variant.id,
+              json ? JSON.stringify(json.value, null, 2) : null
+            );
         }
       } catch {
         // Handler may require request context — skip silently

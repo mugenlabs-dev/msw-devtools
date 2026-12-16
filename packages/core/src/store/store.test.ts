@@ -408,6 +408,38 @@ describe("mockStore - unmocked requests", () => {
   });
 });
 
+describe("mockStore - captured responses", () => {
+  const captured = () => useMockStore.getState().capturedResponseData.get("GET /a");
+
+  beforeEach(() => {
+    useMockStore.setState({ capturedResponseData: new Map() });
+  });
+
+  it("keeps a variant's JSON with the variant that gave it", () => {
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", "{}");
+
+    expect(captured()).toStrictEqual({ json: "{}", variantId: "variant-0" });
+  });
+
+  it("keeps a variant's JSON when a later answer of its has none", () => {
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", "{}");
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", null);
+
+    expect(captured()).toStrictEqual({ json: "{}", variantId: "variant-0" });
+  });
+
+  it("drops a variant's JSON when another variant answers, with JSON or without", () => {
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", "{}");
+    useMockStore.getState().setCapturedResponse("GET /a", "not-found", null);
+
+    expect(captured()).toStrictEqual({ json: null, variantId: "not-found" });
+
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", "[]");
+
+    expect(captured()).toStrictEqual({ json: "[]", variantId: "variant-0" });
+  });
+});
+
 describe("mockStore - panel-made mocks", () => {
   const mock = {
     body: "{}",
@@ -431,8 +463,8 @@ describe("mockStore - panel-made mocks", () => {
     const store = useMockStore.getState();
     store.addPanelMock("GET /a", mock);
     store.addPanelMock("GET /b", mock);
-    store.setCapturedResponse("GET /a", "{}");
-    store.setCapturedResponse("GET /b", "{}");
+    store.setCapturedResponse("GET /a", "variant-0", "{}");
+    store.setCapturedResponse("GET /b", "variant-0", "{}");
 
     store.removePanelMock("GET /a");
 

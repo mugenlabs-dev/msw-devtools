@@ -4,6 +4,7 @@ import { createJSONStorage, devtools, persist, type StateStorage } from "zustand
 import { openPersistenceKey } from "./persistence-slot";
 import { saveStatus } from "./save-status";
 import type {
+  CapturedResponse,
   ErrorOverride,
   FilterOption,
   MockStoreState,
@@ -273,7 +274,7 @@ export const useMockStore = create<MockStoreState>()(
         },
 
         /** Response data captured from handler execution (not persisted). */
-        capturedResponseData: new Map<string, string>(),
+        capturedResponseData: new Map<string, CapturedResponse>(),
 
         clearSeenOperations: () => {
           set({ seenOperations: new Set() });
@@ -372,10 +373,16 @@ export const useMockStore = create<MockStoreState>()(
           });
         },
 
-        setCapturedResponse: (operationName, json) => {
+        setCapturedResponse: (operationName, variantId, json) => {
           set((state) => {
+            if (
+              json === null &&
+              state.capturedResponseData.get(operationName)?.variantId === variantId
+            ) {
+              return state;
+            }
             const next = new Map(state.capturedResponseData);
-            next.set(operationName, json);
+            next.set(operationName, { json, variantId });
             return { capturedResponseData: next };
           });
         },

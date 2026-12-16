@@ -37,6 +37,7 @@ export type {
 export { isGraphQLDescriptor, isRestDescriptor, resolveActiveVariant } from "./registry/types";
 export { mockStore, useMockStore } from "./store/store";
 export type {
+  CapturedResponse,
   ErrorOverride,
   GraphQLRequestOperation,
   MockStoreState,
