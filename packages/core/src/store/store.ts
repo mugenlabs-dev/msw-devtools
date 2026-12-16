@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { createJSONStorage, devtools, persist, type StateStorage } from "zustand/middleware";
 
+import { dispatchMockUpdate } from "#/adapter/event-bus";
+
 import { openPersistenceKey } from "./persistence-slot";
 import { saveStatus } from "./save-status";
 import type {
@@ -12,6 +14,7 @@ import type {
   PanelMock,
   SortOption,
 } from "./types";
+import { updatesBetween } from "./updates-between";
 
 export const defaultConfig: OperationMockConfig = {
   activeVariantId: "variant-0",
@@ -540,12 +543,20 @@ export const useMockStore = create<MockStoreState>()(
 );
 
 // Pick up changes made in another tab, so a stale tab does not overwrite them
-// with its own copy on its next write.
+// with its own copy on its next write. The mocks of this tab answer with them
+// from then on, so the adapters are told, as they are for a change made here:
+// without it the page keeps showing what it fetched before.
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (event) => {
-    if (event.key === persistenceKey) {
-      void useMockStore.persist.rehydrate();
+    if (event.key !== persistenceKey) {
+      return;
     }
+    const before = useMockStore.getState().operations;
+    void Promise.resolve(useMockStore.persist.rehydrate()).then(() => {
+      for (const update of updatesBetween(before, useMockStore.getState().operations)) {
+        dispatchMockUpdate(update.operationName, update.changeType);
+      }
+    });
   });
 }
 

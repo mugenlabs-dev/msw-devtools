@@ -1,4 +1,7 @@
+import type { MockUpdateEvent } from "#/adapter/types";
+
 import type { PersistedMockState } from "./store";
+import type { OperationMockConfig } from "./types";
 
 const STORAGE_KEY = "msw-devtools-store";
 
@@ -322,5 +325,127 @@ describe("store persistence writes", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(useMockStore.getState().operations.GetUser.enabled).toBe(true);
+  });
+
+  describe("telling the adapters what another tab changed", () => {
+    afterEach(() => {
+      vi.doUnmock("#/adapter/event-bus");
+    });
+
+    /**
+     * Loads a store and gives what it tells the adapters. Every store loaded by
+     * this file listens to the same window, so only this one's telling is read.
+     */
+    const loadStore = async () => {
+      vi.resetModules();
+      const told: MockUpdateEvent[] = [];
+      vi.doMock("#/adapter/event-bus", () => ({
+        dispatchMockUpdate: (operationName: string, changeType: MockUpdateEvent["changeType"]) => {
+          told.push({ changeType, operationName });
+        },
+      }));
+      return { ...(await import("./store")), told };
+    };
+
+    /** Has a store hold `mine` and another tab save `theirs`, and gives what the adapters were told. */
+    const toldAfter = async (
+      mine: Record<string, Partial<OperationMockConfig>>,
+      theirs: Record<string, Partial<OperationMockConfig>>
+    ) => {
+      const { defaultConfig, told, useMockStore } = await loadStore();
+      useMockStore.setState({
+        operations: Object.fromEntries(
+          Object.entries(mine).map(([name, config]) => [name, { ...defaultConfig, ...config }])
+        ),
+      });
+
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ state: { operations: theirs }, version: 0 })
+      );
+      window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return told;
+    };
+
+    it("tells them the mock another tab switched", async () => {
+      const told = await toldAfter(
+        { GetUser: { enabled: false }, ListUsers: { enabled: true } },
+        { GetUser: { enabled: true }, ListUsers: { enabled: true } }
+      );
+
+      expect(told).toStrictEqual([{ changeType: "toggle", operationName: "GetUser" }]);
+    });
+
+    it("names what another tab changed on the mock", async () => {
+      const mine = { GetUser: { enabled: true } };
+      const theirs = (change: Partial<OperationMockConfig>) => ({
+        GetUser: { enabled: true, ...change },
+      });
+
+      await expect(toldAfter(mine, theirs({ activeVariantId: "empty" }))).resolves.toStrictEqual([
+        { changeType: "variant", operationName: "GetUser" },
+      ]);
+      await expect(toldAfter(mine, theirs({ errorOverride: 500 }))).resolves.toStrictEqual([
+        { changeType: "error-override", operationName: "GetUser" },
+      ]);
+      await expect(toldAfter(mine, theirs({ statusCode: 404 }))).resolves.toStrictEqual([
+        { changeType: "status-override", operationName: "GetUser" },
+      ]);
+      await expect(toldAfter(mine, theirs({ customHeaders: "{}" }))).resolves.toStrictEqual([
+        { changeType: "headers-override", operationName: "GetUser" },
+      ]);
+      await expect(toldAfter(mine, theirs({ customJsonOverride: "{}" }))).resolves.toStrictEqual([
+        { changeType: "json-override", operationName: "GetUser" },
+      ]);
+      await expect(toldAfter(mine, theirs({ delay: 500 }))).resolves.toStrictEqual([
+        { changeType: "delay-override", operationName: "GetUser" },
+      ]);
+    });
+
+    it("tells them nothing when no mock answers differently", async () => {
+      const told = await toldAfter(
+        { GetUser: { enabled: true, statusCode: 404 } },
+        { GetUser: { enabled: true, statusCode: 404 } }
+      );
+
+      expect(told).toStrictEqual([]);
+    });
+
+    it("tells them nothing when another key of the storage changes", async () => {
+      const { told, useMockStore } = await loadStore();
+      useMockStore.getState().setEnabled("GetUser", false);
+
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ state: { operations: { GetUser: { enabled: true } } }, version: 0 })
+      );
+      window.dispatchEvent(new StorageEvent("storage", { key: "something-else" }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(told).toStrictEqual([]);
+      expect(useMockStore.getState().operations.GetUser.enabled).toBe(false);
+    });
+
+    it("tells several mocks as one event, since the adapters refetch on each", async () => {
+      const told = await toldAfter(
+        { GetUser: { enabled: true }, ListUsers: { enabled: true } },
+        { GetUser: { enabled: true, statusCode: 404 }, ListUsers: { delay: 100, enabled: true } }
+      );
+
+      expect(told).toStrictEqual([{ changeType: "status-override", operationName: "*" }]);
+    });
+
+    it("tells All on and All off in another tab as what they are", async () => {
+      const off = { GetUser: { enabled: false }, ListUsers: { enabled: false } };
+      const on = { GetUser: { enabled: true }, ListUsers: { enabled: true } };
+
+      await expect(toldAfter(off, on)).resolves.toStrictEqual([
+        { changeType: "enable-all", operationName: "*" },
+      ]);
+      await expect(toldAfter(on, off)).resolves.toStrictEqual([
+        { changeType: "disable-all", operationName: "*" },
+      ]);
+    });
   });
 });
