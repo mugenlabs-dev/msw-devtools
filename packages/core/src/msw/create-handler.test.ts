@@ -275,6 +275,133 @@ describe("createDynamicHandler", () => {
     });
   });
 
+  describe("a change made while a delayed answer waits", () => {
+    const twoVariants = (calls: string[] = []) =>
+      restDescriptor({
+        variants: [
+          {
+            handler: http.get("http://localhost/api/users", () => {
+              calls.push("variant-0");
+              return HttpResponse.json({ users: [1, 2] });
+            }),
+            id: "variant-0",
+            label: "Default",
+          },
+          {
+            handler: http.get("http://localhost/api/users", () => {
+              calls.push("variant-1");
+              return HttpResponse.text("Not found", { status: 404 });
+            }),
+            id: "variant-1",
+            label: "Not found",
+          },
+        ],
+      });
+
+    /** Answers a request with a delay set, and makes `change` while the answer waits. */
+    const answerWhile = async (
+      descriptor: RestMockDescriptor,
+      change: (store: ReturnType<typeof useMockStore.getState>) => void
+    ) => {
+      configure(descriptor.operationName, { delay: 250 });
+      vi.mocked(delay).mockImplementationOnce(async () => {
+        change(useMockStore.getState());
+        await Promise.resolve();
+      });
+      return await run(createDynamicHandler(descriptor), restRequest());
+    };
+
+    it("leaves the request to the network when the mock is switched off", async () => {
+      const calls: string[] = [];
+      const descriptor = twoVariants(calls);
+
+      const response = await answerWhile(descriptor, (store) =>
+        store.setEnabled(descriptor.operationName, false)
+      );
+
+      expect(response?.headers.get("x-msw-intention")).toBe("passthrough");
+      expect(calls).toStrictEqual([]);
+    });
+
+    it("leaves the request to the network when the mock is removed", async () => {
+      const descriptor = twoVariants();
+
+      const response = await answerWhile(descriptor, () =>
+        useMockStore.setState({ operations: {} })
+      );
+
+      expect(response?.headers.get("x-msw-intention")).toBe("passthrough");
+    });
+
+    it("answers with an error that was forced", async () => {
+      const calls: string[] = [];
+      const descriptor = twoVariants(calls);
+
+      const response = await answerWhile(descriptor, (store) =>
+        store.setErrorOverride(descriptor.operationName, 500)
+      );
+
+      expect(response?.status).toBe(500);
+      expect(calls).toStrictEqual([]);
+    });
+
+    it("answers with the handler once a forced error is taken away", async () => {
+      const descriptor = twoVariants();
+      configure(descriptor.operationName, { delay: 250, errorOverride: 500 });
+      vi.mocked(delay).mockImplementationOnce(async () => {
+        useMockStore.getState().setErrorOverride(descriptor.operationName, null);
+        await Promise.resolve();
+      });
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(response?.status).toBe(200);
+      await expect(response?.json()).resolves.toStrictEqual({ users: [1, 2] });
+    });
+
+    it("answers with the variant that was picked, and tells the panel it was that one", async () => {
+      const calls: string[] = [];
+      const descriptor = twoVariants(calls);
+
+      const response = await answerWhile(descriptor, (store) =>
+        store.setActiveVariant(descriptor.operationName, "variant-1")
+      );
+
+      expect(response?.status).toBe(404);
+      await expect(response?.text()).resolves.toBe("Not found");
+      expect(calls).toStrictEqual(["variant-1"]);
+      expect(capturedFor(descriptor.operationName)).toStrictEqual([
+        ["variant-1", { json: null, status: 404 }],
+      ]);
+    });
+
+    it("applies a status, a header and a body that were set", async () => {
+      const descriptor = twoVariants();
+
+      const response = await answerWhile(descriptor, (store) => {
+        store.setStatusCode(descriptor.operationName, 201);
+        store.setCustomHeaders(descriptor.operationName, '{"x-late":"1"}');
+        store.setCustomJsonOverride(descriptor.operationName, '{"users":[]}', "variant-0");
+      });
+
+      expect(response?.status).toBe(201);
+      expect(response?.headers.get("x-late")).toBe("1");
+      await expect(response?.json()).resolves.toStrictEqual({ users: [] });
+    });
+
+    it("waits once, for the delay that was set when the request came", async () => {
+      const descriptor = twoVariants();
+
+      const response = await answerWhile(descriptor, (store) =>
+        store.setDelay(descriptor.operationName, 5000)
+      );
+
+      expect(delay).toHaveBeenCalledOnce();
+      expect(delay).toHaveBeenCalledWith(250);
+      expect(response?.status).toBe(200);
+    });
+  });
+
   describe("JSON override", () => {
     it("replaces the body with a valid JSON override", async () => {
       const descriptor = restDescriptor();

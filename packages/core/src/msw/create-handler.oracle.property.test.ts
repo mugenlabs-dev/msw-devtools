@@ -86,6 +86,14 @@
  * called. Docs, Toggle Mocks: "Disabled handlers pass requests straight
  * through to the real network".
  *
+ * What is saved while an answer waits applies to it: for every handler and
+ * configuration, when a delay is set and the rest is saved while the first
+ * request's delayed answer waits, each answer is the one the mock gives with
+ * the same configuration saved before the requests. README, Features: "A
+ * change made while a delayed answer waits applies to that answer". When this
+ * breaks, a slow request that is still waiting answers with what the panel
+ * showed when it was sent, not with what it shows now.
+ *
  * The model reads the plan and the referee's answers, which the driver records
  * from a run that loads no devtools code, and applies the configuration to
  * them by the rules above. The driver then registers the same handler
@@ -94,7 +102,10 @@
  *
  * Limits. How long a delayed answer takes is not judged here; unit tests hold
  * it. A delay is set only before a Reset all, where one left behind is seen
- * as its mark. Reset all is the store's action; the button, and the event it
+ * as its mark, and before the requests of a history whose configuration is
+ * saved while the first answer waits. The variant is selected before the
+ * requests, never while an answer waits; unit tests hold that. Reset all is
+ * the store's action; the button, and the event it
  * sends to adapters, are held by unit and browser tests. What registering
  * a mock gives the editor is not judged, only what a request gives it.
  * Handlers come from the fixed shapes below; overrides from fixed lists. The
@@ -548,6 +559,11 @@ interface History {
   error: ErrorOverride;
   headers: string | null;
   json: string | null;
+  /**
+   * True when the mock is on with only a delay as the first request is sent,
+   * and the configuration is saved while that request's answer waits.
+   */
+  late: boolean;
   /** False when the mock is switched off in the panel. */
   on: boolean;
   /** How many times the same request is sent. */
@@ -584,12 +600,17 @@ const maybe = <T>(values: readonly T[], weight = 2): fc.Arbitrary<T | null> =>
  * Built from primitive leaves, so a constructed history can be taken back and
  * shrunk. Reset all, and the delay before it, are fixed per set of histories.
  */
-const historiesWith = (delayed: fc.Arbitrary<boolean>, reset: boolean): fc.Arbitrary<History> =>
+const historiesWith = (
+  delayed: fc.Arbitrary<boolean>,
+  reset: boolean,
+  late: fc.Arbitrary<boolean> = fc.constant(false)
+): fc.Arbitrary<History> =>
   fc.record({
     delayed,
     error: maybe<ErrorOverride>(ERRORS, 1),
     headers: maybe(HEADER_OVERRIDES),
     json: maybe(JSON_OVERRIDES),
+    late,
     on: fc.oneof(
       { arbitrary: fc.constant(true), weight: 6 },
       { arbitrary: fc.constant(false), weight: 1 }
@@ -608,7 +629,18 @@ const historiesWith = (delayed: fc.Arbitrary<boolean>, reset: boolean): fc.Arbit
     ),
   });
 
-const historyArbitrary = historiesWith(fc.constant(false), false);
+/** One in four is saved while the first answer waits, so every law sees that too. */
+const historyArbitrary = historiesWith(
+  fc.constant(false),
+  false,
+  fc.oneof(
+    { arbitrary: fc.constant(false), weight: 3 },
+    { arbitrary: fc.constant(true), weight: 1 }
+  )
+);
+
+/** The same configurations, each saved while the first answer waits. */
+const lateArbitrary = historiesWith(fc.constant(false), false, fc.constant(true));
 
 /** The same configurations, with or without a delay, and Reset all pressed on each. */
 const resetArbitrary = historiesWith(fc.boolean(), true);
@@ -923,6 +955,10 @@ const SECOND_SELECTED = "the second of two variants answers, with a JSON overrid
 const LENGTH_TYPED = "a header override sets content-length";
 const TYPE_NEXT_TO_JSON = "a header override sets content-type next to a JSON override";
 
+const LATE_OVERRIDE = "an override is saved while a delayed answer waits";
+const LATE_ERROR = "an error override is saved while a delayed answer waits";
+const LATE_OFF = "the mock is switched off while a delayed answer waits";
+
 const RESET_OVERRIDES = "Reset all after a status, header or JSON override";
 const RESET_ERROR = "Reset all after an error override";
 const RESET_DELAY = "Reset all after a delay";
@@ -1032,6 +1068,17 @@ const reached = (plan: History): string[] =>
   (plan.reset ? reachedByReset(plan) : reachedWithoutReset(plan)).filter(
     (state) => state !== false
   );
+
+const reachedLate = (plan: History): string[] =>
+  [
+    plan.on &&
+      plan.error === null &&
+      hasOverride(plan) &&
+      SHAPES[plan.shape].responds &&
+      LATE_OVERRIDE,
+    plan.on && plan.error !== null && LATE_ERROR,
+    !plan.on && LATE_OFF,
+  ].filter((state) => state !== false);
 
 // ---------------------------------------------------------------------------
 // The driver: the referee's run, then the same requests through the devtools
@@ -1244,6 +1291,21 @@ const writtenForId = (plan: History, answering: string | undefined): string | un
 /** Long enough to be a delay, short enough not to slow a run where one is left behind. */
 const DELAY_MS = 20;
 
+/**
+ * Calls `save` once the first request is taken and its delayed answer waits.
+ * The handler marks the request as seen, reads the configuration and starts
+ * the delay in one go, so the turn after the mark is inside the wait.
+ */
+const whileTheAnswerWaits = (save: () => void): (() => void) => {
+  const stop = useMockStore.subscribe((state) => {
+    if (state.seenOperations.has(OPERATION)) {
+      stop();
+      queueMicrotask(save);
+    }
+  });
+  return stop;
+};
+
 /** The labels of the marks the panel's list shows on the mock. */
 const marksOf = (descriptor: MockOperationDescriptor): string[] => {
   const config = useMockStore.getState().operations[OPERATION];
@@ -1277,30 +1339,45 @@ const throughDevtools = async (
       // Selecting a variant clears the overrides, so it comes first.
       store.setActiveVariant(OPERATION, answering);
     }
-    store.setEnabled(OPERATION, plan.on);
-    store.setStatusCode(OPERATION, plan.status);
-    store.setCustomHeaders(OPERATION, plan.headers);
-    store.setCustomJsonOverride(OPERATION, plan.json, writtenForId(plan, answering));
-    store.setErrorOverride(OPERATION, plan.error);
-    if (plan.delayed) {
+    const save = (): void => {
+      store.setEnabled(OPERATION, plan.on);
+      store.setStatusCode(OPERATION, plan.status);
+      store.setCustomHeaders(OPERATION, plan.headers);
+      store.setCustomJsonOverride(OPERATION, plan.json, writtenForId(plan, answering));
+      store.setErrorOverride(OPERATION, plan.error);
+      if (plan.delayed) {
+        store.setDelay(OPERATION, DELAY_MS);
+      }
+      if (plan.reset) {
+        store.resetOverrides(OPERATION);
+      }
+      if (descriptor) {
+        if (plan.reset) {
+          observe("reset:marks", marksOf(descriptor));
+        }
+        // With no error forced, a status override is the first thing the list marks.
+        observe("panel:status-mark", marksOf(descriptor)[0] ?? null);
+      }
+    };
+    if (plan.late) {
+      store.setEnabled(OPERATION, true);
       store.setDelay(OPERATION, DELAY_MS);
-    }
-    if (plan.reset) {
-      store.resetOverrides(OPERATION);
+    } else {
+      save();
     }
     if (descriptor) {
-      if (plan.reset) {
-        observe("reset:marks", marksOf(descriptor));
-      }
-      // With no error forced, a status override is the first thing the list marks.
-      observe("panel:status-mark", marksOf(descriptor)[0] ?? null);
       // What registering itself gives the editor is not a request's doing.
       await turns(() => false);
       store.clearSeenOperations();
       for (const id of otherVariantIds()) {
         store.setCapturedResponse(OPERATION, id, { json: ANOTHER_GAVE });
       }
-      await run(createDynamicHandler(descriptor), plan, side, observe, "dev");
+      const stop = plan.late ? whileTheAnswerWaits(save) : undefined;
+      try {
+        await run(createDynamicHandler(descriptor), plan, side, observe, "dev");
+      } finally {
+        stop?.();
+      }
       observe(
         "editor:others",
         otherVariantIds().map((id) => heldFor(id) ?? null)
@@ -1545,6 +1622,34 @@ const checkOff = (
         ),
       ]);
 
+const LATE = "what is saved while an answer waits applies to it";
+
+const checkLate = (
+  plan: History,
+  trace: readonly Observation[],
+  expected: Expectation[]
+): Verdict =>
+  plan.late
+    ? firstVerdict([
+        ...answerVerdicts(
+          LATE,
+          "the configuration was saved while the delayed answer waited, and the answer is not the one the mock gives with it",
+          plan,
+          trace,
+          expected
+        ),
+        plan.on && plan.error === null
+          ? undefined
+          : differs(
+              "dev:calls",
+              LATE,
+              valueAt(trace, "dev:calls"),
+              0,
+              "the mock was switched off or an error was forced while the answer waited, and the handler's resolver was called"
+            ),
+      ])
+    : pass;
+
 const RESET = "Reset all puts a mock back";
 
 const checkReset = (
@@ -1635,6 +1740,7 @@ const UNSET = {
   error: null,
   headers: null,
   json: null,
+  late: false,
   on: true,
   reset: false,
   selected: "only",
@@ -1918,6 +2024,44 @@ const histories = {
     LENGTH_TYPED,
     TYPE_NEXT_TO_JSON,
   ],
+};
+
+const lateHistories = {
+  arbitrary: lateArbitrary,
+  constructed: [
+    {
+      build: (): History => one("json", { late: true, status: 404 }),
+      enters: [LATE_OVERRIDE],
+      name: "a status override saved while a delayed answer waits",
+    },
+    {
+      build: (): History => one("json", { error: 500, late: true }),
+      enters: [LATE_ERROR],
+      name: "a 500 error override saved while a delayed answer waits",
+    },
+    {
+      build: (): History => one("json", { late: true, on: false }),
+      enters: [LATE_OFF],
+      name: "a mock switched off while a delayed answer waits",
+    },
+  ],
+  fixed: [
+    {
+      history: one("text", { headers: '{"x-a":"9"}', json: '{"a":2}', late: true, requests: 2 }),
+      name: "a header and a JSON override saved while the first of two answers waits",
+    },
+    {
+      history: one("json", { error: "networkError", late: true }),
+      name: "the network error override saved while a delayed answer waits",
+    },
+    {
+      history: one("stream", { late: true, status: 204 }),
+      name: "a 204 saved while a delayed stream waits",
+    },
+  ],
+  fixedSeeds: [20_261_213],
+  runs: 60,
+  states: [LATE_OVERRIDE, LATE_ERROR, LATE_OFF],
 };
 
 const resetHistories = {
@@ -2389,4 +2533,49 @@ oracleProperty<History, Expectation[]>({
   model,
   owns: ["src/msw/create-handler.ts"],
   reached,
+});
+
+oracleProperty<History, Expectation[]>({
+  calibrations: [
+    {
+      corrupt: (trace) => rewrite(trace, "dev:0", (answer) => ({ ...answer, status: 200 })),
+      history: { constructed: "a status override saved while a delayed answer waits" },
+      law: LATE,
+      name: "a status saved while the answer waited that is left out of it",
+    },
+    {
+      corrupt: (trace) => rewrite(trace, "dev:0", (answer) => ({ ...answer, status: 200 })),
+      history: { constructed: "a 500 error override saved while a delayed answer waits" },
+      law: LATE,
+      name: "an error forced while the answer waited that does not answer",
+    },
+    {
+      corrupt: (trace) => replaceAt(trace, "dev:calls", 1),
+      history: { constructed: "a 500 error override saved while a delayed answer waits" },
+      law: LATE,
+      name: "an error forced while the answer waited whose resolver still runs",
+    },
+    {
+      corrupt: (trace) =>
+        rewrite(trace, "dev:0", () => ({ body: "7b7d", outcome: "response", status: 200 })),
+      history: { constructed: "a mock switched off while a delayed answer waits" },
+      law: LATE,
+      name: "a mock switched off while the answer waited that still answers",
+    },
+  ],
+  check: checkLate,
+  driver,
+  histories: lateHistories,
+  id: "response-saved-while-an-answer-waits-applies-to-it",
+  law: {
+    authority:
+      'README, Features: "A change made while a delayed answer waits applies to that answer". Project decision, 2026-12-16: a delayed answer is given with what the panel holds once the delay is over.',
+    limits:
+      "The delay is a fixed 20 ms and how long the answer takes is not judged. Only the first request of a history is waiting when the configuration is saved; the rest find it saved. The variant is selected before the requests. A delay that is changed while an answer waits does not change that wait.",
+    statement:
+      "For every handler, configuration and sequence of requests, when a mock is on with a delay and the rest of its configuration is saved while the first request's delayed answer waits, each answer is the one the mock gives with the same configuration saved before the requests: a mock switched off leaves the request to the network, an error override replaces the answer, in both cases without the handler's resolver being called, and a status, header or JSON override is applied.",
+  },
+  model,
+  owns: ["src/msw/create-handler.ts"],
+  reached: reachedLate,
 });

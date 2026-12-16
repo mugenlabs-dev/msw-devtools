@@ -18,7 +18,10 @@ export interface OperationMockConfig {
    * version that did not record it; such an override applies to any variant.
    */
   customJsonOverrideVariantId?: string | undefined;
-  /** Response delay in milliseconds. 0 = no delay. */
+  /**
+   * Response delay in milliseconds. 0 = no delay. An answer that waits is given
+   * with the configuration held once the wait is over.
+   */
   delay: number;
   enabled: boolean;
   /** When set, the handler resolver is NOT called — a generic error is returned instead. */

@@ -355,6 +355,28 @@ const callResolver = async (
 // Core handler resolution — shared logic for REST and GraphQL wrappers
 // ---------------------------------------------------------------------------
 
+/**
+ * The configuration a request is answered with, or none when the mock is off.
+ * A delayed answer is given with what the panel holds once the delay is over:
+ * a mock switched off, an error forced, a variant picked or an override set
+ * while the answer waits applies to it. The wait itself is the delay that was
+ * set when the request came.
+ */
+const configToAnswerWith = async (
+  operationName: string
+): Promise<OperationMockConfig | undefined> => {
+  const asked = useMockStore.getState().operations[operationName];
+  if (!asked?.enabled) {
+    return undefined;
+  }
+  if (asked.delay <= 0) {
+    return asked;
+  }
+  await delay(asked.delay);
+  const now = useMockStore.getState().operations[operationName];
+  return now?.enabled ? now : undefined;
+};
+
 const resolveAndRespond = async (
   descriptor: MockOperationDescriptor,
   resolverInfo: unknown
@@ -363,14 +385,9 @@ const resolveAndRespond = async (
   // a request is known to belong to this operation, switched on or not.
   trackOperationRequest(descriptor.operationName, (resolverInfo as { request: Request }).request);
 
-  const config = useMockStore.getState().operations[descriptor.operationName];
-  if (!config?.enabled) {
+  const config = await configToAnswerWith(descriptor.operationName);
+  if (!config) {
     return passthrough() as unknown as Response;
-  }
-
-  // Apply delay
-  if (config.delay > 0) {
-    await delay(config.delay);
   }
 
   // Error override takes priority
