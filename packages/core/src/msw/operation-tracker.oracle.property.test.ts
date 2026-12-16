@@ -16,6 +16,7 @@
  * link.dispatchEvent(new Event("pointerdown"));   // a press: what is requested next belongs to the move it starts
  * await fetch("/api/users");                      // → Users is LIVE (a route loader runs before the URL changes)
  * history.pushState(null, "", "/users");          // → the list is ["Users"]: the new page asked for it
+ * history.pushState(null, "", "/users#/orders");  // → a hash router's route changed: a new page, the list is empty
  * await stopWorker();                             // → the list is empty, history.pushState is the browser's own again
  * ```
  *
@@ -29,7 +30,11 @@
  * Four parts decide the result. The referee is plain MSW with the handlers as
  * the app registered them: the handler it picks for a request is the only
  * operation that request may mark. The LIVE list is the set the panel reads to
- * draw badges. The page is `location.pathname`: the list belongs to one page.
+ * draw badges. The page is `location.pathname`, and with it the route a hash
+ * router keeps in the hash (`#/users`, `#!/users`), because such an app has
+ * one pathname for every page. The list belongs to one page. A hash that names
+ * a place on the page (`#pricing`) is not a route, and the root route (`#/`)
+ * is the page with no hash.
  * A press is a `pointerdown` or `keydown` on the page: the user starting
  * something. It counts even when the page stops the event from bubbling.
  *
@@ -49,12 +54,12 @@
  * or `y` flag the next reader starts mid-string and the mock stops answering.
  *
  * A page change keeps only what the navigation requested: for every sequence
- * of requests, presses and navigations, a navigation that changes the pathname
+ * of requests, presses and navigations, a navigation that changes the page
  * leaves on the LIVE list exactly the operations requested since the user's
  * last press, when the app made the move itself (pushState or replaceState)
- * and no page change has used that press already. A back, or a move with no
- * press before it, leaves the list empty. A navigation that keeps the pathname
- * leaves the list as it was. Why keep anything? A router with loaders asks for
+ * and no page change has used that press already. A back, a link to another
+ * hash, or a move with no press before it, leaves the list empty. A navigation
+ * that keeps the page leaves the list as it was. Why keep anything? A router with loaders asks for
  * the new page's data before it changes the URL, so a list emptied at the URL
  * change drops the badges of the very requests the new page made. When this
  * breaks, a page shows badges for requests it never made, or none for the
@@ -201,8 +206,10 @@ interface GraphqlRequest {
 }
 
 interface Navigation {
-  how: "back" | "push" | "replace";
+  /** A link is one to a hash on the page (`<a href="#/orders">`): the browser moves, not the app. */
+  how: "back" | "link" | "push" | "replace";
   kind: "navigate";
+  /** A URL, or for a link the hash it points to. */
   to: string;
 }
 
@@ -325,11 +332,36 @@ const graphqlRequest: fc.Arbitrary<GraphqlRequest> = fc.record({
   via: fc.constantFrom("post", "get"),
 });
 
-const navigation: fc.Arbitrary<Navigation> = fc.record({
-  how: fc.constantFrom("push", "replace", "back"),
-  kind: fc.constant("navigate"),
-  to: fc.constantFrom("/", "/other", "/other?tab=2", "/?q=1", "/third"),
-});
+const navigation: fc.Arbitrary<Navigation> = fc.oneof(
+  {
+    arbitrary: fc.record({
+      how: fc.constantFrom<Navigation["how"]>("push", "replace", "back"),
+      kind: fc.constant<"navigate">("navigate"),
+      to: fc.constantFrom(
+        "/",
+        "/other",
+        "/other?tab=2",
+        "/?q=1",
+        "/third",
+        "/#/users",
+        "/#/users?page=2",
+        "/#/orders",
+        "/#!/orders",
+        "/#pricing",
+        "/#/"
+      ),
+    }),
+    weight: 4,
+  },
+  {
+    arbitrary: fc.record({
+      how: fc.constant<Navigation["how"]>("link"),
+      kind: fc.constant<"navigate">("navigate"),
+      to: fc.constantFrom("#/users", "#/orders", "#pricing", "#/users?page=2"),
+    }),
+    weight: 1,
+  }
+);
 
 const press: fc.Arbitrary<Press> = fc.record({
   how: fc.constantFrom("pointer", "key"),
@@ -364,16 +396,66 @@ const nameOf = (history: History, index: number): string =>
 
 const pathnameOf = (url: string): string => url.split(/[?#]/u)[0] ?? url;
 
+/** What follows the `#` of a URL, or nothing. */
+const hashOf = (url: string): string => (url.includes("#") ? url.slice(url.indexOf("#") + 1) : "");
+
+/**
+ * The route a hash router keeps in the hash: `/users` for `#/users`,
+ * `#!/users` and `#/users?page=2`. Nothing for a hash that names a place on
+ * the page, and nothing for the root route, which is the page with no hash.
+ */
+const routeOf = (url: string): string => {
+  const hash = hashOf(url);
+  const [path = ""] = (hash.startsWith("!") ? hash.slice(1) : hash).split("?");
+  return path.startsWith("/") && path !== "/" ? path : "";
+};
+
+/** The page a URL names: its pathname and the route in its hash. */
+const pageOf = (url: string): string => `${pathnameOf(url)} ${routeOf(url)}`;
+
+interface Session {
+  cursor: number;
+  entries: string[];
+}
+
+const urlOf = (session: Session): string => session.entries[session.cursor] ?? "/";
+
+/**
+ * The session history as the HTML standard keeps it: a stack and a cursor. A
+ * link to the hash the URL already has is no navigation, and gives the session
+ * back as it was.
+ */
+const navigate = (session: Session, step: Navigation): Session => {
+  if (step.how === "back") {
+    return { cursor: session.cursor - 1, entries: session.entries };
+  }
+  if (step.how === "replace") {
+    return {
+      cursor: session.cursor,
+      entries: session.entries.map((entry, index) => (index === session.cursor ? step.to : entry)),
+    };
+  }
+  const to = step.how === "link" ? `${urlOf(session).split("#")[0]}${step.to}` : step.to;
+  if (step.how === "link" && to === urlOf(session)) {
+    return session;
+  }
+  return {
+    cursor: session.cursor + 1,
+    entries: [...session.entries.slice(0, session.cursor + 1), to],
+  };
+};
+
 /*
- * Two kinds of step are not legal everywhere, and the plan drops them where
+ * Three kinds of step are not legal everywhere, and the plan drops them where
  * they are not. `history.back()` with nothing behind it would leave this
  * history's own entries and land on a page an earlier history left: a back is
- * kept only after a push that is still on the stack. A stop is kept only while
- * the worker runs and a start only while it is stopped: the other two do
- * nothing.
+ * kept only after a push or a link that is still on the stack. A link to the
+ * hash the URL already has moves nothing and fires nothing. A stop is kept
+ * only while the worker runs and a start only while it is stopped: the other
+ * two do nothing.
  */
 const resolve = (history: History): History => {
-  let depth = 0;
+  let session: Session = { cursor: 0, entries: ["/"] };
   let running = true;
   const steps = history.steps.filter((step) => {
     if (step.kind === "stop" || step.kind === "start") {
@@ -381,18 +463,16 @@ const resolve = (history: History): History => {
       running = legal ? !running : running;
       return legal;
     }
-    if (step.kind !== "navigate" || step.how === "replace") {
+    if (step.kind !== "navigate") {
       return true;
     }
-    if (step.how === "push") {
-      depth += 1;
-      return true;
-    }
-    if (depth === 0) {
+    if (step.how === "back" && session.cursor === 0) {
       return false;
     }
-    depth -= 1;
-    return true;
+    const next = navigate(session, step);
+    const moved = next !== session;
+    session = next;
+    return moved;
   });
   return { ...history, steps };
 };
@@ -439,29 +519,17 @@ const KEPT_PAST_SAME_PAGE =
   "a page change keeps an operation requested before a navigation that kept the page";
 const KEPT_PAST_BACK =
   "a page change keeps an operation requested before a back that kept the page";
+const ROUTE_CHANGE = "only the route in the hash changes while an operation is LIVE";
+const ROUTE_KEPT =
+  "a change of only the route in the hash keeps an operation requested since the press";
+const LINK_PAGE_CHANGE = "a link to another route is followed while an operation is LIVE";
+const PRESS_THEN_LINK = "a link to another route is followed after a press and a request";
+const PLACE_ON_PAGE = "the hash names another place on the page while an operation is LIVE";
+const ROUTE_QUERY = "only the query of the route in the hash changes while an operation is LIVE";
+const ROOT_ROUTE = "the root route is added to the URL while an operation is LIVE";
 
 const valueAt = (trace: readonly Observation[], checkpoint: string): unknown =>
   trace.find((observation) => observation.checkpoint === checkpoint)?.value;
-
-/** The session history as the HTML standard keeps it: a stack and a cursor. */
-const navigate = (
-  session: { cursor: number; entries: string[] },
-  step: Navigation
-): { cursor: number; entries: string[] } => {
-  if (step.how === "back") {
-    return { cursor: session.cursor - 1, entries: session.entries };
-  }
-  if (step.how === "replace") {
-    return {
-      cursor: session.cursor,
-      entries: session.entries.map((entry, index) => (index === session.cursor ? step.to : entry)),
-    };
-  }
-  return {
-    cursor: session.cursor + 1,
-    entries: [...session.entries.slice(0, session.cursor + 1), step.to],
-  };
-};
 
 /** What the model keeps between steps. None of it is read from the code under test. */
 interface World {
@@ -481,7 +549,7 @@ interface World {
   pressUsed: boolean;
   restarted: boolean;
   running: boolean;
-  session: { cursor: number; entries: string[] };
+  session: Session;
   /** True when a press was waiting at the last stop and none has come since. */
   stalePress: boolean;
   /** How the app moved without leaving the page since the last press with a request waiting. */
@@ -499,10 +567,22 @@ const quiet = (
 const reachedOf = (states: (string | false)[]): string[] =>
   states.filter((state) => state !== false);
 
+/** The states a navigation that keeps the page reaches by what it does to the hash. */
+const hashStatesOnOnePage = (before: string, after: string): (string | false)[] => {
+  const hash = hashOf(after);
+  const moved = hash !== hashOf(before);
+  return [
+    moved && routeOf(after) !== "" && ROUTE_QUERY,
+    moved && (hash === "/" || hash === "!/") && ROOT_ROUTE,
+    moved && hash !== "" && !hash.startsWith("/") && !hash.startsWith("!/") && PLACE_ON_PAGE,
+  ];
+};
+
 const modelNavigation = (world: World, step: Navigation): Expectation => {
-  const before = pathnameOf(world.session.entries[world.session.cursor] ?? "/");
+  const before = urlOf(world.session);
   world.session = navigate(world.session, step);
-  const changed = pathnameOf(world.session.entries[world.session.cursor] ?? "/") !== before;
+  const after = urlOf(world.session);
+  const changed = pageOf(after) !== pageOf(before);
   if (!world.running) {
     return quiet("navigate", true, reachedOf([changed && NAV_WHILE_STOPPED]));
   }
@@ -510,32 +590,43 @@ const modelNavigation = (world: World, step: Navigation): Expectation => {
     if (world.pending !== null && world.pending.size > 0) {
       world.stayed.add(step.how);
     }
-    // README, Features: the list resets "not on query-string or history-state updates".
+    // README, Features: the list resets "not on query-string or history-state
+    // updates or on a hash that names a place on the page".
     return quiet(
       "navigate",
       false,
       reachedOf([
         world.live.size > 0 && SAME_PAGE,
         world.live.size > 0 && step.how === "back" && BACK_SAME_PAGE,
+        ...(world.live.size > 0 ? hashStatesOnOnePage(before, after) : []),
       ])
     );
   }
   const isBack = step.how === "back";
+  const isLink = step.how === "link";
+  // The browser made the move, not the app: the URL changed before the new
+  // page could ask for anything.
+  const byBrowser = isBack || isLink;
+  const onlyRoute = pathnameOf(after) === pathnameOf(before);
   const waiting = world.pending ?? new Set<string>();
   // Project decision, 2026-12-12: a badge goes when its request "is
   // not in the new page". What the app requested since the press is the new
   // page's; a back has the URL changed before anything can be requested.
-  const kept = isBack ? [] : [...waiting].toSorted();
+  const kept = byBrowser ? [] : [...waiting].toSorted();
   const hadLive = world.live.size > 0;
   const states = reachedOf([
     hadLive && PAGE_CHANGE,
     hadLive && isBack && BACK_PAGE_CHANGE,
+    hadLive && onlyRoute && ROUTE_CHANGE,
+    hadLive && isLink && LINK_PAGE_CHANGE,
     kept.length > 0 && KEPT,
+    kept.length > 0 && onlyRoute && ROUTE_KEPT,
     kept.length > 0 && world.pressSwallowed && SWALLOWED_KEPT,
     isBack && waiting.size > 0 && PRESS_THEN_BACK,
-    !isBack && world.pending === null && world.pressUsed && hadLive && PRESS_USED_UP,
-    !isBack && world.pending === null && world.stalePress && STALE_PRESS,
-    !isBack && [...world.beforeLastPress].some((name) => !waiting.has(name)) && SECOND_PRESS,
+    isLink && waiting.size > 0 && PRESS_THEN_LINK,
+    !byBrowser && world.pending === null && world.pressUsed && hadLive && PRESS_USED_UP,
+    !byBrowser && world.pending === null && world.stalePress && STALE_PRESS,
+    !byBrowser && [...world.beforeLastPress].some((name) => !waiting.has(name)) && SECOND_PRESS,
     kept.length > 0 &&
       (world.stayed.has("push") || world.stayed.has("replace")) &&
       KEPT_PAST_SAME_PAGE,
@@ -801,9 +892,14 @@ const go = async (step: Navigation): Promise<void> => {
   const arrived = new Promise<void>((resolveArrival) => {
     window.addEventListener("popstate", () => resolveArrival(), { once: true });
   });
-  window.history.back();
+  if (step.how === "link") {
+    // What following `<a href="#/orders">` does: the browser changes the hash itself.
+    window.location.hash = step.to;
+  } else {
+    window.history.back();
+  }
   if (!(await withinTurns(arrived, POPSTATE_TURNS))) {
-    throw new Error("history.back() fired no popstate");
+    throw new Error(`a ${step.how} fired no popstate`);
   }
 };
 
@@ -1043,7 +1139,7 @@ const checkPageChange = (
             liveAfter(trace, index),
             expectation.owes ?? liveAfter(trace, index - 1),
             expectation.owes === null
-              ? "the pathname did not change and the LIVE list changed"
+              ? "the page did not change and the LIVE list changed"
               : "after the page change the LIVE list is not exactly what was requested since the last press"
           )
         : undefined
@@ -1145,6 +1241,8 @@ const askGetUser = (overrides: Partial<GraphqlRequest> = {}): GraphqlRequest => 
 });
 
 const push = (to: string): Navigation => ({ how: "push", kind: "navigate", to });
+const replace = (to: string): Navigation => ({ how: "replace", kind: "navigate", to });
+const link = (to: string): Navigation => ({ how: "link", kind: "navigate", to });
 const BACK: Navigation = { how: "back", kind: "navigate", to: "/" };
 const PRESS: Press = { how: "pointer", kind: "press", swallowed: false };
 const KEY: Press = { how: "key", kind: "press", swallowed: false };
@@ -1303,6 +1401,54 @@ const histories = {
       name: "two page changes after one press",
     },
     {
+      // A hash router: the pathname stays and the page is in the hash.
+      build: (generated: History): History =>
+        lead(USERS, [push("/#/users"), getUsers("/api/users"), push("/#/orders")], generated),
+      enters: [ROUTE_CHANGE],
+      name: "a change of the route in the hash after an answer",
+    },
+    {
+      build: (generated: History): History =>
+        lead(
+          USERS,
+          [push("/#/users"), PRESS, getUsers("/api/users"), push("/#/orders")],
+          generated
+        ),
+      enters: [ROUTE_KEPT],
+      name: "a request after a press, then a change of the route in the hash",
+    },
+    {
+      build: (generated: History): History =>
+        lead(USERS, [push("/#/users"), getUsers("/api/users"), link("#/orders")], generated),
+      enters: [LINK_PAGE_CHANGE],
+      name: "a link to another route after an answer",
+    },
+    {
+      build: (generated: History): History =>
+        lead(USERS, [push("/#/users"), PRESS, getUsers("/api/users"), link("#/orders")], generated),
+      enters: [PRESS_THEN_LINK],
+      name: "a press and a request, then a link to another route",
+    },
+    {
+      build: (generated: History): History =>
+        lead(USERS, [getUsers("/api/users"), link("#pricing")], generated),
+      enters: [PLACE_ON_PAGE],
+      name: "a link to a place on the page after an answer",
+    },
+    {
+      build: (generated: History): History =>
+        lead(USERS, [push("/#/users"), getUsers("/api/users"), push("/#/users?page=2")], generated),
+      enters: [ROUTE_QUERY],
+      name: "a change of the query of the route in the hash after an answer",
+    },
+    {
+      // A hash router that starts on a URL with no hash writes its root route into it.
+      build: (generated: History): History =>
+        lead(USERS, [getUsers("/api/users"), replace("/#/")], generated),
+      enters: [ROOT_ROUTE],
+      name: "the root route added to the URL after an answer",
+    },
+    {
       build: (generated: History): History =>
         lead(USERS, [getUsers("/api/users"), STOP], generated),
       enters: [STOP_WHILE_LIVE],
@@ -1415,6 +1561,13 @@ const histories = {
     KEPT_PAST_SAME_PAGE,
     KEPT_PAST_BACK,
     ONCE_AFTER_RESTART,
+    ROUTE_CHANGE,
+    ROUTE_KEPT,
+    LINK_PAGE_CHANGE,
+    PRESS_THEN_LINK,
+    PLACE_ON_PAGE,
+    ROUTE_QUERY,
+    ROOT_ROUTE,
   ],
 };
 
@@ -1559,6 +1712,48 @@ oracleProperty<History, Expectation[]>({
       law: KEEPS,
       name: "a list that keeps a request made after the press was used",
     },
+    {
+      corrupt: (trace) => rewrite(trace, "live:2", () => ["op0"]),
+      history: { constructed: "a change of the route in the hash after an answer" },
+      law: KEEPS,
+      name: "a list that survives a change of the route in the hash",
+    },
+    {
+      corrupt: (trace) => rewrite(trace, "live:3", () => []),
+      history: { constructed: "a request after a press, then a change of the route in the hash" },
+      law: KEEPS,
+      name: "a list that drops what a change of the route in the hash requested",
+    },
+    {
+      corrupt: (trace) => rewrite(trace, "live:2", () => ["op0"]),
+      history: { constructed: "a link to another route after an answer" },
+      law: KEEPS,
+      name: "a list that survives a link to another route",
+    },
+    {
+      corrupt: (trace) => rewrite(trace, "live:3", () => ["op0"]),
+      history: { constructed: "a press and a request, then a link to another route" },
+      law: KEEPS,
+      name: "a list that survives a link to another route after a press",
+    },
+    {
+      corrupt: (trace) => rewrite(trace, "live:1", () => []),
+      history: { constructed: "a link to a place on the page after an answer" },
+      law: KEEPS,
+      name: "a list that a link to a place on the page empties",
+    },
+    {
+      corrupt: (trace) => rewrite(trace, "live:2", () => []),
+      history: { constructed: "a change of the query of the route in the hash after an answer" },
+      law: KEEPS,
+      name: "a list that the query of the route in the hash empties",
+    },
+    {
+      corrupt: (trace) => rewrite(trace, "live:1", () => []),
+      history: { constructed: "the root route added to the URL after an answer" },
+      law: KEEPS,
+      name: "a list that the root route empties",
+    },
   ],
   check: checkPageChange,
   driver,
@@ -1566,11 +1761,11 @@ oracleProperty<History, Expectation[]>({
   id: "live-page-change-keeps-navigation-requests",
   law: {
     authority:
-      'README, Features: "The list resets when the page (pathname) changes, not on query-string or history-state updates". Project decision, 2026-12-12: "if navigating out of the current page, the LIVE badge should disappear if said request is not in the new page", and requests the new page makes before the URL changes must keep their badge ("Fix it"). The rule for which requests those are (everything requested since the last press, for a pushState or replaceState) was decided on 2026-12-12, with its edge cases: one press covers one page change, a back or forward move empties the list, and so does a page change with no press.',
+      'README, Features: "The list resets when the page changes, which is its pathname or the route a hash router keeps in the hash (#/users), not on query-string or history-state updates or on a hash that names a place on the page". Project decision, 2026-12-16: a change of the route in the hash counts as a page change ("go for it"). Project decision, 2026-12-12: "if navigating out of the current page, the LIVE badge should disappear if said request is not in the new page", and requests the new page makes before the URL changes must keep their badge ("Fix it"). The rule for which requests those are (everything requested since the last press, for a pushState or replaceState) was decided on 2026-12-12, with its edge cases: one press covers one page change, a back or forward move empties the list, and so does a page change with no press.',
     limits:
-      "Navigations are pushState, replaceState and back; forward, hash-only changes and full page loads are not driven. A press is a pointerdown or a keydown; the tracker cannot know which press started a move.",
+      "Navigations are pushState, replaceState, back and a link to a hash; forward and full page loads are not driven. The page is the pathname and the route in the hash; a route is a hash that starts with #/ or #!/, read up to its query. An app that sets location.hash itself after it has asked for the new route's data is taken for a link, so that data loses its badge. A press is a pointerdown or a keydown; the tracker cannot know which press started a move.",
     statement:
-      "For every sequence of requests, presses and navigations: a pushState or replaceState that changes location.pathname leaves on the LIVE list exactly the operations requested since the last press, when no page change has used that press already, and leaves it empty otherwise; a back that changes the pathname leaves it empty; a navigation that keeps the pathname, and a press, leave it as it was.",
+      "For every sequence of requests, presses and navigations: a pushState or replaceState that changes the page (location.pathname, or the route in location.hash) leaves on the LIVE list exactly the operations requested since the last press, when no page change has used that press already, and leaves it empty otherwise; a back or a link that changes the page leaves it empty; a navigation that keeps the page, and a press, leave it as it was.",
   },
   model,
   owns: ["src/msw/operation-tracker.ts"],
