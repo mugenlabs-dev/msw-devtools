@@ -100,6 +100,56 @@ export const WithCustomOverride: Story = {
   },
 };
 
+/** Reset puts the value back even when what was typed is not JSON. */
+export const ResetAfterInvalidText: Story = {
+  args: {
+    hasOverride: true,
+    value: '{"custom": true}',
+  },
+  name: "Reset After Invalid Text",
+  play: async ({ canvas, userEvent, step, args }) => {
+    const textarea = canvas.getByRole("textbox");
+    await step("Text that is not JSON is marked", async () => {
+      await userEvent.clear(textarea);
+      await userEvent.type(textarea, "not valid json");
+      await expect(canvas.getByText("Invalid JSON")).toBeInTheDocument();
+      await expect(textarea).toHaveAttribute("aria-invalid", "true");
+    });
+    await step("Reset shows the value again, with no error", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Reset" }));
+      await expect(args.onReset).toHaveBeenCalledTimes(1);
+      await expect(textarea).toHaveValue('{"custom": true}');
+      await expect(canvas.queryByText("Invalid JSON")).not.toBeInTheDocument();
+      await expect(textarea).not.toHaveAttribute("aria-invalid");
+    });
+  },
+};
+
+/** Text typed just before Reset is dropped: saving it afterwards would bring the override back. */
+export const ResetBeforeTheTextIsSaved: Story = {
+  args: {
+    hasOverride: true,
+    value: '{"custom": true}',
+  },
+  name: "Reset Before The Text Is Saved",
+  play: async ({ canvas, userEvent, step, args }) => {
+    const textarea = canvas.getByRole("textbox");
+    await step("Type JSON and reset before it is saved", async () => {
+      await userEvent.clear(textarea);
+      await userEvent.type(textarea, '{{"typed": 1}');
+      await userEvent.click(canvas.getByRole("button", { name: "Reset" }));
+      await expect(textarea).toHaveValue('{"custom": true}');
+    });
+    await step("Nothing is saved once the wait is over", async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 900);
+      });
+      await expect(args.onChange).not.toHaveBeenCalled();
+      await expect(textarea).toHaveValue('{"custom": true}');
+    });
+  },
+};
+
 export const WaitingForRequest: Story = {
   args: {
     value: "// Waiting for first request...",

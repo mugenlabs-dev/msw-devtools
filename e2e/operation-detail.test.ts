@@ -124,6 +124,25 @@ test.describe("Operation Detail Panel", () => {
     await expect(resetButton).not.toBeVisible();
   });
 
+  test("Reset drops text that is not JSON", async ({ page }) => {
+    await waitForLiveBadges(page, 6);
+    await selectOperation(page, "GET Gengar");
+
+    const jsonTextarea = page.locator("textarea").last();
+    const resetButton = page.getByRole("button", { exact: true, name: "Reset" });
+    await jsonTextarea.fill('{"custom":"data"}');
+    await expect(resetButton).toBeVisible({ timeout: 5000 });
+
+    await jsonTextarea.fill("not json");
+    await expect(page.getByText("Invalid JSON")).toBeVisible();
+
+    await resetButton.click();
+
+    await expect(jsonTextarea).toHaveValue(/gengar/u, { timeout: 5000 });
+    await expect(page.getByText("Invalid JSON")).not.toBeVisible();
+    await expect(resetButton).not.toBeVisible();
+  });
+
   test("the JSON editor colours its text and keeps the caret in view while typing at the end", async ({
     page,
   }) => {
