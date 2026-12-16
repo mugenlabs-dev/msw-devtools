@@ -6,6 +6,17 @@ import type { SiteChange } from "../changelog/types";
  */
 export const SITE_CHANGES: SiteChange[] = [
   {
+    date: "2026-12-16",
+    items: [
+      {
+        tag: "Playground",
+        text: "The panel's text, the outlines of its fields and its switches that are off have more contrast, and the status, headers and body stay at full strength while a forced error is on.",
+      },
+    ],
+    prs: [63],
+    title: "Easier-to-read panel",
+  },
+  {
     date: "2026-12-15",
     items: [
       {

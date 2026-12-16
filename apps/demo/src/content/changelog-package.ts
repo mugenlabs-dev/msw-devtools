@@ -8,6 +8,25 @@ import type { PackageRelease } from "../changelog/types";
  */
 export const PACKAGE_RELEASES: PackageRelease[] = [
   {
+    added: [],
+    breaking: [],
+    bump: "patch",
+    changed: [
+      "While a forced error is on, the status, headers and body are no longer dimmed. The dimming took their text under 4.5:1, and the notice above them already says they are not served.",
+    ],
+    date: "2026-12-16",
+    fixed: [
+      "Every text colour in the panel has at least 4.5:1 against the surface under it, at rest and under the pointer. The grey secondary text, the active filter and Group buttons, error text, the LIVE and POST badges and Mock this request were below that.",
+      "The outline of a text field or select, and the track of a switch that is off, have 3:1 against the panel, where they were close to its colour.",
+      "A row in the Mocks and Unmocked lists is named by everything it shows (name, type, method, variant and what was edited), where an `aria-label` named it by the mock's name alone. Its accessible name now holds its visible text, so voice control finds it by any of it. A test that finds a row by its exact accessible name needs the longer name.",
+    ],
+    headline:
+      "The panel's text, field outlines and switches meet WCAG 2 AA contrast, and a row's accessible name holds its visible text.",
+    prs: [63, 64],
+    url: "https://github.com/mugenlabs-dev/msw-devtools/commit/026483a",
+    version: "0.11.1",
+  },
+  {
     added: [
       "A new Unmocked tab lists the data requests your app makes that no MSW handler takes, with how often each was seen and the status and JSON body of its last real answer. Page navigations, static files and a dev server's own requests are left out.",
       'Mock this request turns a listed request into a mock that is switched on and answers with that real answer, or with an empty one when there was none or it was longer than 500,000 characters. The mock is saved in the browser, is listed under "Created in the panel", can be deleted from the panel, and is made or deleted in the app\'s other open tabs straight away. A GraphQL request needs a named operation and one GraphQL mock registered in code.',
