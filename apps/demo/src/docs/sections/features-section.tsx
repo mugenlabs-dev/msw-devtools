@@ -123,7 +123,7 @@ const FEATURES: {
   {
     demo: LiveOverridesDemo,
     description:
-      "Edit response JSON, status codes, headers and delays directly in the panel. Need to test how your UI handles a 500? A missing field? Just change it and the response updates instantly — no handler code to touch. Until you override it, the status field shows the status the selected variant answered with. An override changes only what it names: header overrides are merged into the handler's own headers, which the panel lists above them, a content-type set there is kept next to a JSON override, and a content-length is ignored. The list marks each mock you have changed, and Reset all puts a mock back.",
+      "Edit response JSON, status codes, headers and delays directly in the panel. Need to test how your UI handles a 500? A missing field? Just change it and the response updates instantly — no handler code to touch. Until you override it, the status field shows the status the selected variant answered with. A status outside 200 to 599 is not served, and the status field and the list say so. An override changes only what it names: header overrides are merged into the handler's own headers, which the panel lists above them, a content-type set there is kept next to a JSON override, and a content-length is ignored. The list marks each mock you have changed, and Reset all puts a mock back.",
     icon: () => <PenLine className="size-[1cap]" size={ICON_SIZE} />,
     title: "Live Overrides",
   },

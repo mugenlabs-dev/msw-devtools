@@ -128,6 +128,11 @@ const text: Record<string, { color: string; on: Record<string, string> }> = {
  * no rule for these.
  */
 const shapes: Record<string, { color: string; on: Record<string, string> }> = {
+  // The outline of a field that holds something not served.
+  error: {
+    color: colors.error,
+    on: { background: colors.background, surface: colors.surface },
+  },
   borderField: {
     color: colors.borderField,
     on: { background: colors.background, surface: colors.surface },

@@ -29,6 +29,17 @@ export const MAX_UNMOCKED_REQUESTS = 50;
 /** Longest delay the panel accepts, so a typo cannot stall a request indefinitely. */
 export const MAX_DELAY_MS = 60_000;
 
+/** The `Response` constructor only accepts status codes in this range. */
+export const MIN_STATUS_CODE = 200;
+export const MAX_STATUS_CODE = 599;
+
+/**
+ * Whether a status override is one the handler serves. The status field can hold
+ * any number, such as "4" on the way to "404": the others are left out of the answer.
+ */
+export const isServedStatus = (statusCode: number): boolean =>
+  Number.isInteger(statusCode) && statusCode >= MIN_STATUS_CODE && statusCode <= MAX_STATUS_CODE;
+
 const clampDelay = (delayMs: number): number =>
   Number.isFinite(delayMs) ? Math.min(Math.max(0, delayMs), MAX_DELAY_MS) : 0;
 

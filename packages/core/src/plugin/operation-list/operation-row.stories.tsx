@@ -202,6 +202,23 @@ export const RestDelete: Story = {
   },
 };
 
+/** A status the handler does not serve is marked as one, so the row does not read as answering with it. */
+export const StatusNotServed: Story = {
+  args: {
+    isEnabled: true,
+    marks: [{ label: "4?", title: "Status 4 is not served: use 200 to 599", tone: "error" }],
+    variantLabel: "Default",
+  },
+  name: "Status Not Served",
+  play: async ({ canvas, step }) => {
+    await step("The mark says the status is not served", async () => {
+      const mark = canvas.getByTestId("override-mark");
+      await expect(mark).toHaveTextContent("4?");
+      await expect(mark).toHaveAttribute("title", "Status 4 is not served: use 200 to 599");
+    });
+  },
+};
+
 export const Edited: Story = {
   args: {
     isEnabled: true,

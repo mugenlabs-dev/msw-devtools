@@ -1,4 +1,4 @@
-import { defaultConfig, MAX_UNMOCKED_REQUESTS, useMockStore } from "./store";
+import { defaultConfig, isServedStatus, MAX_UNMOCKED_REQUESTS, useMockStore } from "./store";
 
 const resetStore = () => {
   useMockStore.setState({
@@ -142,6 +142,23 @@ describe("mockStore - setStatusCode", () => {
     useMockStore.getState().setStatusCode("GetUser", 500);
     useMockStore.getState().setStatusCode("GetUser", null);
     expect(useMockStore.getState().operations.GetUser.statusCode).toBeNull();
+  });
+});
+
+describe("isServedStatus", () => {
+  it("takes whole numbers from 200 to 599", () => {
+    expect([200, 204, 404, 599].map(isServedStatus)).toStrictEqual([true, true, true, true]);
+  });
+
+  it("refuses what a response cannot carry", () => {
+    expect([4, 42, 199, 600, 200.5, Number.NaN].map(isServedStatus)).toStrictEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 });
 

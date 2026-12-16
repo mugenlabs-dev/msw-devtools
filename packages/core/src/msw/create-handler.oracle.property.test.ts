@@ -39,7 +39,9 @@
  * JSON override; everything else is the referee's. A status that cannot carry
  * a body (204, 205, 304) empties it. An override that is not valid is ignored,
  * and so is a JSON override written for another variant than the one that
- * answers, as after the selected variant is renamed or removed.
+ * answers, as after the selected variant is renamed or removed. The panel's
+ * list says which it is: a status override that is served is marked with its
+ * number, and one that is not with its number and a question mark.
  * A network error, a passthrough and a request the handler leaves to the next
  * handler stay what they were. Two headers have a rule of their own. A
  * `content-type` in a header override wins over the one a JSON override gives
@@ -1290,6 +1292,8 @@ const throughDevtools = async (
       if (plan.reset) {
         observe("reset:marks", marksOf(descriptor));
       }
+      // With no error forced, a status override is the first thing the list marks.
+      observe("panel:status-mark", marksOf(descriptor)[0] ?? null);
       // What registering itself gives the editor is not a request's doing.
       await turns(() => false);
       store.clearSeenOperations();
@@ -1452,6 +1456,28 @@ const checkUnchanged = (
       ])
     : pass;
 
+/** The mark the list owes a status override: its number, and a question mark when it is not served. */
+const statusMarkOwed = (plan: History): string | null => {
+  const { status } = inForce(plan);
+  if (status === null) {
+    return null;
+  }
+  return validStatus(status) === null ? `${status}?` : String(status);
+};
+
+const statusMarkVerdict = (plan: History, trace: readonly Observation[]): Verdict | undefined => {
+  const mark = statusMarkOwed(plan);
+  return mark === null
+    ? undefined
+    : differs(
+        "panel:status-mark",
+        NAMED,
+        valueAt(trace, "panel:status-mark"),
+        mark,
+        "the list does not say whether the status override is served"
+      );
+};
+
 const checkNamed = (
   plan: History,
   trace: readonly Observation[],
@@ -1459,6 +1485,7 @@ const checkNamed = (
 ): Verdict =>
   plan.on && plan.error === null && hasOverride(plan)
     ? firstVerdict([
+        statusMarkVerdict(plan, trace),
         ...answerVerdicts(
           NAMED,
           "the answer is not plain MSW's answer with exactly the overrides applied",
@@ -1681,6 +1708,11 @@ const histories = {
       build: (): History => one("json", { headers: "not json" }),
       enters: [IGNORED],
       name: "a header override that is not JSON",
+    },
+    {
+      build: (): History => one("json", { status: 600 }),
+      enters: [IGNORED],
+      name: "a status override above 599",
     },
     {
       build: (): History => one("json", { headers: '{"content-length":"1","x-ok":"2"}' }),
@@ -2091,6 +2123,18 @@ oracleProperty<History, Expectation[]>({
       law: NAMED,
       name: "a JSON override that takes the content type from a header override",
     },
+    {
+      corrupt: (trace) => replaceAt(trace, "panel:status-mark", "600"),
+      history: { constructed: "a status override above 599" },
+      law: NAMED,
+      name: "a status that is not served, marked in the list as set",
+    },
+    {
+      corrupt: (trace) => replaceAt(trace, "panel:status-mark", "204?"),
+      history: { constructed: "a 204 override on a JSON response" },
+      law: NAMED,
+      name: "a status that is served, marked in the list as not served",
+    },
   ],
   check: checkNamed,
   driver,
@@ -2098,11 +2142,11 @@ oracleProperty<History, Expectation[]>({
   id: "response-override-changes-only-what-it-names",
   law: {
     authority:
-      'README, Features: "Edit JSON response bodies, status codes, headers, and delays in real time. Header overrides are merged into the handler\'s own headers. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". Project decision, 2026-12-12: a JSON override is dropped when the variant it was written for is gone. README, Features: "A `content-type` set there is kept next to a JSON override, and a `content-length` is ignored, so the length always matches the body". Project decision, 2026-12-14: a header override\'s content-type wins over a JSON override\'s, and a content-length in a header override is ignored.',
+      'README, Features: "Edit JSON response bodies, status codes, headers, and delays in real time. Header overrides are merged into the handler\'s own headers. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". Project decision, 2026-12-12: a JSON override is dropped when the variant it was written for is gone. README, Features: "A `content-type` set there is kept next to a JSON override, and a `content-length` is ignored, so the length always matches the body". Project decision, 2026-12-14: a header override\'s content-type wins over a JSON override\'s, and a content-length in a header override is ignored. Project decision, 2026-12-16: the list marks a status override that is not served with a question mark.',
     limits:
       "Overrides come from fixed lists. One variant, or the second of two of the same shape. The status text is not judged once the status is overridden. A header cannot be removed by an override. Delays are not judged. The new body of an answer to a HEAD request is not judged: the platform drops it and MSW 2.0 delivers it.",
     statement:
-      "For every handler, configuration and request, the answer of a switched-on mock is plain MSW's answer with the status replaced by a status override from 200 to 599, each header of a valid header override set to its value, except content-length, which a header override never sets, and the body replaced by a valid JSON override and described as JSON, or as the content-type a header override names, unless the override was written for another variant than the one that answers; a replaced or emptied body loses the headers that described the old one (content-encoding, content-length, transfer-encoding); a status of 204, 205 or 304 empties the body; an override that is not valid changes nothing; and a network error, a passthrough, a thrown error and a request left to the next handler are answered as plain MSW answers them.",
+      "For every handler, configuration and request, the answer of a switched-on mock is plain MSW's answer with the status replaced by a status override from 200 to 599, each header of a valid header override set to its value, except content-length, which a header override never sets, and the body replaced by a valid JSON override and described as JSON, or as the content-type a header override names, unless the override was written for another variant than the one that answers; a replaced or emptied body loses the headers that described the old one (content-encoding, content-length, transfer-encoding); a status of 204, 205 or 304 empties the body; an override that is not valid changes nothing, and the list marks a status override with its number when it is served and with its number and a question mark when it is not; and a network error, a passthrough, a thrown error and a request left to the next handler are answered as plain MSW answers them.",
   },
   model,
   owns: ["src/msw/create-handler.ts"],

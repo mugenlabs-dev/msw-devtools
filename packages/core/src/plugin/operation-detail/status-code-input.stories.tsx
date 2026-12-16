@@ -73,6 +73,25 @@ export const OwnStatus: Story = {
   },
 };
 
+/** The field holds whatever is typed. A status the handler does not serve is said so. */
+export const NotServed: Story = {
+  args: {
+    config: { ...customStatusConfig, statusCode: 4 },
+    effectiveStatusCode: 4,
+  },
+  name: "Not Served (4)",
+  play: async ({ canvas, step }) => {
+    await step("The field is marked and says what to type", async () => {
+      const input = canvas.getByRole("spinbutton");
+      await expect(input).toHaveValue(4);
+      await expect(input).toHaveAttribute("aria-invalid", "true");
+      await expect(input).toHaveAccessibleDescription("Not served: use 200 to 599");
+      await expect(canvas.getByText("Not served: use 200 to 599")).toBeVisible();
+      await expect(canvas.getByText("Reset")).toBeInTheDocument();
+    });
+  },
+};
+
 export const CustomOverride: Story = {
   args: {
     config: customStatusConfig,
@@ -83,6 +102,8 @@ export const CustomOverride: Story = {
     await step("Verify custom status code", async () => {
       const input = canvas.getByRole("spinbutton");
       await expect(input).toHaveValue(201);
+      await expect(input).not.toHaveAttribute("aria-invalid");
+      await expect(canvas.queryByText(/Not served/u)).not.toBeInTheDocument();
       await expect(canvas.getByText("Reset")).toBeInTheDocument();
     });
     await step("Click reset triggers callback", async () => {

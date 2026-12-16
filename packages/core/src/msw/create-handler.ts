@@ -7,7 +7,7 @@ import {
   jsonOverrideFor,
   resolveActiveVariant,
 } from "#/registry/types";
-import { useMockStore } from "#/store/store";
+import { isServedStatus, useMockStore } from "#/store/store";
 import type { ErrorOverride, OperationMockConfig } from "#/store/types";
 import { createGraphqlHandlerFrom, getHandlerResolver, isGraphqlHandler } from "./msw-internals";
 import { trackOperationRequest } from "./operation-tracker";
@@ -30,10 +30,6 @@ const buildErrorResponse = (code: number): Response =>
 // Status code overrides
 // ---------------------------------------------------------------------------
 
-/** The `Response` constructor only accepts status codes in this range. */
-const MIN_STATUS_CODE = 200;
-const MAX_STATUS_CODE = 599;
-
 /** Statuses that must not carry a body (the `Response` constructor throws otherwise). */
 const NULL_BODY_STATUS_CODES = new Set([204, 205, 304]);
 
@@ -43,12 +39,7 @@ const NULL_BODY_STATUS_CODES = new Set([204, 205, 304]);
  * rather than crashing the resolver.
  */
 const resolveStatusOverride = (statusCode: number | null): number | null =>
-  statusCode != null &&
-  Number.isInteger(statusCode) &&
-  statusCode >= MIN_STATUS_CODE &&
-  statusCode <= MAX_STATUS_CODE
-    ? statusCode
-    : null;
+  statusCode != null && isServedStatus(statusCode) ? statusCode : null;
 
 // ---------------------------------------------------------------------------
 // Response capture — store the handler's JSON body for the editor

@@ -86,6 +86,22 @@ test.describe("Panel layout", () => {
     await expect(page.getByRole("button", { exact: true, name: "Edited" })).toBeVisible();
   });
 
+  test("a status that is not served is said so in the field and in the list", async ({ page }) => {
+    await selectOperation(page, "GET Gengar");
+    const marks = page.locator(rows).filter({ hasText: "GET Gengar" }).getByTestId("override-mark");
+    const status = page.getByLabel("Status");
+
+    await status.fill("4");
+    await expect(page.getByText("Not served: use 200 to 599")).toBeVisible();
+    await expect(status).toHaveAttribute("aria-invalid", "true");
+    await expect(marks).toHaveText(["4?"]);
+
+    await status.fill("404");
+    await expect(page.getByText("Not served: use 200 to 599")).toHaveCount(0);
+    await expect(status).not.toHaveAttribute("aria-invalid");
+    await expect(marks).toHaveText(["404"]);
+  });
+
   test("Reset all is not undone by a keystroke that was still waiting to be saved", async ({
     page,
   }) => {
