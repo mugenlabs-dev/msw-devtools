@@ -8,6 +8,7 @@ import { focusableInputStyle, theme } from "#/plugin/theme";
 import { mockRegistry } from "#/registry/registry";
 import { jsonOverrideFor, resolveActiveVariant } from "#/registry/types";
 import { MAX_DELAY_MS, useMockStore } from "#/store/store";
+import { ErrorOverrideNotice } from "./error-override-notice";
 import { ErrorOverrideSelector } from "./error-override-selector";
 import { HeadersEditor } from "./headers-editor";
 import { useDetailHandlers } from "./hooks";
@@ -229,47 +230,12 @@ const OperationDetailInner = ({
           </button>
         </div>
 
-        {/* A forced error answers alone. The editors stay, so nothing typed in them is lost from view. */}
         {derived.isErrorOverrideActive ? (
-          <div
-            data-testid="error-override-notice"
-            role="status"
-            style={{
-              alignItems: "center",
-              border: `1px solid ${theme.colors.error}`,
-              borderRadius: theme.radius.lg,
-              color: theme.colors.error,
-              display: "flex",
-              fontSize: theme.fontSize.md,
-              gap: theme.spacing.lg,
-              padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
-            }}
-          >
-            <span style={{ flex: 1 }}>
-              {config.errorOverride === "networkError"
-                ? "Answering with a network error."
-                : `Answering with error ${config.errorOverride}.`}{" "}
-              The status, headers and body below are not served.
-            </span>
-            <button
-              data-msw-dt-input=""
-              onClick={turnErrorOff}
-              style={{
-                background: "transparent",
-                border: `1px solid ${theme.colors.error}`,
-                borderRadius: theme.radius.md,
-                color: theme.colors.error,
-                cursor: "pointer",
-                flexShrink: 0,
-                fontSize: theme.fontSize.md,
-                ...focusableInputStyle,
-                padding: `${theme.spacing.xs} ${theme.spacing.lg}`,
-              }}
-              type="button"
-            >
-              Turn off
-            </button>
-          </div>
+          <ErrorOverrideNotice
+            errorOverride={config.errorOverride}
+            isMockOn={config.enabled}
+            onRemove={turnErrorOff}
+          />
         ) : null}
 
         {isHeadersOpen ? (

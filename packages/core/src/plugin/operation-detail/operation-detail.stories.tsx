@@ -81,9 +81,9 @@ export const RestEndpoint: Story = {
       const errorBtn = canvas.getByRole("button", { name: "Set error override to 404" });
       await userEvent.click(errorBtn);
       await waitFor(() => {
-        expect(canvas.getByText(/Answering with error 404\./u)).toBeInTheDocument();
+        expect(canvas.getByText(/Once on, it answers with error 404\./u)).toBeInTheDocument();
       });
-      // The editors stay: the notice says they are not served.
+      // The editors stay.
       await expect(canvas.getByLabelText("Status")).toBeVisible();
       await expect(canvas.getByLabelText("Response JSON")).toBeVisible();
     });
@@ -92,6 +92,71 @@ export const RestEndpoint: Story = {
       await expect(select).toHaveValue("variant-0");
       await userEvent.selectOptions(select, "variant-1");
       await expect(select).toHaveValue("variant-1");
+    });
+  },
+};
+
+/** While the mock is off the error does not answer either, and the notice must not say it does. */
+export const ErrorOverrideWhileOff: Story = {
+  args: { operationName: "GET /api/users" },
+  decorators: [
+    withMockSeed({
+      operations: {
+        ...buildOperations(allDescriptors, enabledConfig),
+        "GET /api/users": { ...errorOverrideConfig, enabled: false },
+      },
+    }),
+  ],
+  name: "Error Override While The Mock Is Off",
+  play: async ({ canvas, userEvent, step }) => {
+    const toggle = await canvas.findByRole("button", { name: "Toggle mock" });
+    await step("On, the notice says the error answers", async () => {
+      await userEvent.click(toggle);
+      await expect(canvas.getByTestId("error-override-notice")).toHaveTextContent(
+        "Answering with error 500. The status, headers and body below are not served."
+      );
+      await expect(canvas.getByRole("button", { name: "Turn off" })).toBeVisible();
+    });
+    await step("Off, it says the real network answers", async () => {
+      await userEvent.click(toggle);
+      await expect(canvas.getByTestId("mock-state")).toHaveTextContent("Off, real answer");
+      await expect(canvas.getByTestId("error-override-notice")).toHaveTextContent(
+        "The mock is off, so the real network answers. Once on, it answers with error 500."
+      );
+      await expect(canvas.queryByRole("button", { name: "Turn off" })).not.toBeInTheDocument();
+      await expect(canvas.getByRole("button", { name: "Remove error" })).toBeVisible();
+      await expect(useMockStore.getState().operations["GET /api/users"]?.errorOverride).toBe(500);
+    });
+  },
+};
+
+/** The same for a network error, and Remove error takes it away while the mock stays off. */
+export const NetworkErrorWhileOff: Story = {
+  args: { operationName: "GET /api/users" },
+  decorators: [
+    withMockSeed({
+      operations: {
+        ...buildOperations(allDescriptors, enabledConfig),
+        "GET /api/users": { ...errorOverrideConfig, enabled: false, errorOverride: "networkError" },
+      },
+    }),
+  ],
+  name: "Network Error While The Mock Is Off",
+  play: async ({ canvas, userEvent, step }) => {
+    await step("The notice names the network error", async () => {
+      await canvas.findByRole("button", { name: "Toggle mock" });
+      await expect(canvas.getByTestId("error-override-notice")).toHaveTextContent(
+        "The mock is off, so the real network answers. Once on, it answers with a network error."
+      );
+    });
+    await step("Remove error takes the error away and leaves the mock off", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Remove error" }));
+      await waitFor(() =>
+        expect(canvas.queryByTestId("error-override-notice")).not.toBeInTheDocument()
+      );
+      const config = useMockStore.getState().operations["GET /api/users"];
+      await expect(config?.errorOverride).toBeNull();
+      await expect(config?.enabled).toBe(false);
     });
   },
 };

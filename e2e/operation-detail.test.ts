@@ -216,4 +216,24 @@ test.describe("Operation Detail Panel", () => {
     await expect(notice).toHaveCount(0);
     await expect(networkBtn).toHaveAttribute("aria-pressed", "false");
   });
+
+  test("with the mock off, the error notice says the real network answers", async ({ page }) => {
+    await selectOperation(page, "GET Gengar");
+
+    await page.getByRole("button", { name: "Set error override to 500" }).click();
+    const notice = page.getByTestId("error-override-notice");
+    await expect(notice).toContainText("Answering with error 500.");
+
+    await page.getByRole("button", { name: "Toggle mock" }).click();
+    await expect(notice).toHaveText(
+      "The mock is off, so the real network answers. Once on, it answers with error 500.Remove error"
+    );
+
+    await page.getByRole("button", { name: "Remove error" }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Toggle mock" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+  });
 });
