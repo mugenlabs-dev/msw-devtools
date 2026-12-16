@@ -1,5 +1,28 @@
 # @mugenlabs/msw-devtools
 
+## 0.11.2
+
+### Patch Changes
+
+- c6baa8c: **All on** and **All off** now switch only the mocks the panel lists. They used to switch every saved mock, including ones registered by a route that is not loaded: pressing **All on** on one page silently turned on mocks of another, which then answered as soon as that page was opened. What is saved for a mock that is not registered on the current page now stays as it was.
+- 075e955: A change made in the panel while a delayed answer waits now applies to that answer. Before, a request that was waiting out its delay answered with what the panel held when the request was sent: switching the mock off, forcing an error, picking another variant or editing the status, headers or body had no effect until the next request. The wait itself is still the delay that was set when the request came.
+- f2d0258: Deleting a mock made in the panel now removes everything kept under its name. Its settings used to stay saved, so a mock registered under the same name later came up switched on with the deleted mock's overrides. In another open tab the deleted mock also kept its captured response and its LIVE mark, and the page there was not told to fetch again, so it went on showing the mocked answer after the mock had stopped answering.
+- 0df64a8: The response editor no longer shows one variant's JSON after another variant is selected. A captured body is kept with the variant that answered: selecting another variant shows that variant's own last body, or waits for its first answer, and a slow answer from the variant selected before no longer takes its place.
+  
+  A variant that answers without JSON (plain text, no body, or a body too long for the editor) now says so in the editor, where it used to keep the last JSON seen or wait for a first request forever.
+  
+  `MockStoreState.capturedResponseData` now holds, for each operation, a map from variant id to what that variant last answered with (`{ json, status, headers }`), where it held the JSON text, and `setCapturedResponse` takes the variant's id and that object. A store object built by hand needs the new shape.
+- 6319805: The notice of a forced error no longer says the error answers while the mock is off. A mock that is off answers nothing, so the notice now reads "The mock is off, so the real network answers. Once on, it answers with error 500.", in a neutral colour, and its button is **Remove error**. What is served is unchanged.
+- b3f78b0: The headers of a mock list what its selected variant itself sends, above the editor, which is now labelled **Headers to add or replace**. Before, a mock with no header override showed only `{}`, which read as "no headers" when it meant "no changes". The list is known once the variant has answered, and is not changed by what is typed under it.
+- ec0bc60: Reset on the response editor now drops what was typed and not yet saved. Text that was not JSON used to stay in the field under "Invalid JSON" after a reset, and JSON typed just before a reset was saved a moment later, which brought the override back.
+- 34ac504: LIVE badges now reset when the route of a hash router changes. An app that keeps its pages in the hash (`#/users`, `#!/users`) has one pathname for all of them, so the LIVE list was never reset and every page showed the badges of the pages visited before it. A change of the route in the hash now counts as a page change, with the same rules as a change of pathname. A hash that names a place on the page (`#pricing`) and a change of the query inside the route (`#/users?page=2`) still leave the list as it is.
+- 7b846ad: A mock changed in another tab is now refetched in this one. The other tabs already picked up the change, and their mocks answered with it, but their adapters were not told, so the page kept showing what it had fetched before until something else made it fetch again. A change to one mock sends its usual event (`toggle`, `variant`, `status-override` and so on); a change to several sends one event with `operationName` set to `ALL_OPERATIONS`.
+- 397cd52: A status or headers override now belongs to the variant it was written for, as a body override already did. When the selected variant is renamed or removed in code, the first variant answers: its body was already left alone, but a status and headers set for the old variant were still applied to it. They are now left out, and the panel does not show them as set.
+  
+  `OperationMockConfig` gains two optional fields, `statusCodeVariantId` and `customHeadersVariantId`. An override saved by an earlier version records no variant and applies as before.
+- 5629c38: The status field of a mock shows the status its selected variant answered with, where it showed 200 whenever no status override was set. A variant that answers 404 now reads 404, and the field shows a dash until the variant has answered. Typing a status still overrides it, and Reset puts the variant's own status back.
+- ad32187: A status override outside 200 to 599 is now shown as not served. The handler has always ignored such a status, for example the "4" on the way to "404", but the panel showed it like any other: the field now has a red outline and reads "Not served: use 200 to 599", and the list marks the mock with **4?** in place of **4**. What is served is unchanged.
+
 ## 0.11.1
 
 ### Patch Changes
