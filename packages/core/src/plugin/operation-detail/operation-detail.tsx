@@ -281,6 +281,7 @@ const OperationDetailInner = ({
               onHeadersChange={handlers.handleHeadersChange}
               onHeadersReset={handlers.handleHeadersReset}
               operationName={operationName}
+              ownHeaders={derived.ownHeaders}
             />
           </div>
         ) : null}

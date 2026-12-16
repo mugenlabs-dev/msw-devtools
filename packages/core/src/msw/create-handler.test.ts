@@ -79,10 +79,18 @@ const run = async (handler: ReturnType<typeof createDynamicHandler>, request: Re
 
 const restRequest = () => new Request("http://localhost/api/users");
 
-/** What the editor holds for the mock, as `[variant id, what it gave]` pairs. */
-const capturedFor = (operationName: string) => [
-  ...(useMockStore.getState().capturedResponseData.get(operationName) ?? []),
-];
+/**
+ * What the panel holds for the mock, as `[variant id, what it gave]` pairs.
+ * The headers are left out: `ownHeadersFor` reads them.
+ */
+const capturedFor = (operationName: string) =>
+  [...(useMockStore.getState().capturedResponseData.get(operationName) ?? [])].map(
+    ([variantId, { headers: _headers, ...answer }]): [string, typeof answer] => [variantId, answer]
+  );
+
+/** The headers the panel holds as the handler's own, for a variant of the mock. */
+const ownHeadersFor = (operationName: string, variantId = "variant-0") =>
+  useMockStore.getState().capturedResponseData.get(operationName)?.get(variantId)?.headers;
 
 const graphqlRequest = (operationName: string) =>
   new Request("http://localhost/graphql", {
@@ -649,6 +657,62 @@ describe("createDynamicHandler", () => {
 
       expect(capturedFor(descriptor.operationName)).toStrictEqual([
         ["variant-0", { json: '{\n  "id": 3\n}', status: 201 }],
+      ]);
+    });
+
+    it("tells the panel the handler's own headers, not the ones set in the panel", async () => {
+      const descriptor = restDescriptor({
+        variants: [
+          {
+            handler: http.get("http://localhost/api/users", () =>
+              HttpResponse.text("a,b", {
+                headers: { "content-type": "text/csv", "x-total-count": "2" },
+              })
+            ),
+            id: "variant-0",
+            label: "Default",
+          },
+        ],
+      });
+      configure(descriptor.operationName, {
+        customHeaders: '{"x-total-count":"9","x-added":"1"}',
+      });
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(response?.headers.get("x-total-count")).toBe("9");
+      expect(response?.headers.get("x-added")).toBe("1");
+      // The length is MSW's, stated for a text body.
+      expect(ownHeadersFor(descriptor.operationName)).toStrictEqual([
+        ["content-length", "3"],
+        ["content-type", "text/csv"],
+        ["x-total-count", "2"],
+      ]);
+    });
+
+    it("lists a header the handler sends twice as two headers", async () => {
+      const descriptor = restDescriptor({
+        variants: [
+          {
+            handler: http.get("http://localhost/api/users", () => {
+              const headers = new Headers({ "content-type": "text/plain" });
+              headers.append("set-cookie", "a=1");
+              headers.append("set-cookie", "b=2");
+              return new HttpResponse("ok", { headers });
+            }),
+            id: "variant-0",
+            label: "Default",
+          },
+        ],
+      });
+      configure(descriptor.operationName);
+
+      await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(ownHeadersFor(descriptor.operationName)).toStrictEqual([
+        ["content-type", "text/plain"],
+        ["set-cookie", "a=1"],
+        ["set-cookie", "b=2"],
       ]);
     });
 

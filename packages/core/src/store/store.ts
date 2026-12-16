@@ -183,6 +183,16 @@ export const sanitizePersistedState = (
   };
 };
 
+const sameHeaders = (
+  a: [string, string][] | undefined,
+  b: [string, string][] | undefined
+): boolean =>
+  a === b ||
+  (a !== undefined &&
+    b !== undefined &&
+    a.length === b.length &&
+    a.every(([name, value], index) => name === b[index]?.[0] && value === b[index]?.[1]));
+
 /** Set all operations' enabled flag to the given value. */
 const setAllEnabled = (
   set: (fn: (state: MockStoreState) => Partial<MockStoreState>) => void,
@@ -381,7 +391,12 @@ export const useMockStore = create<MockStoreState>()(
             if (answer.json === null && known?.json != null) {
               held.json = known.json;
             }
-            if (known && known.json === held.json && known.status === held.status) {
+            if (
+              known &&
+              known.json === held.json &&
+              known.status === held.status &&
+              sameHeaders(known.headers, held.headers)
+            ) {
               return state;
             }
             const next = new Map(state.capturedResponseData);

@@ -177,6 +177,15 @@ const copyHeaders = (source: Headers): Headers => {
   return headers;
 };
 
+/** The headers as `[name, value]` pairs, a header that is sent twice listed twice. */
+export const headerPairs = (source: Headers): [string, string][] => {
+  const pairs: [string, string][] = [];
+  source.forEach((value, name) => {
+    pairs.push([name, value]);
+  });
+  return pairs;
+};
+
 /** Headers that describe the body's bytes, so they go when the body does. */
 const ENTITY_HEADERS = ["content-length", "content-encoding", "transfer-encoding"];
 
@@ -249,9 +258,10 @@ const applyOverrides = (
     return original;
   }
   // The panel shows what the handler answered with, next to what it overrides.
-  useMockStore
-    .getState()
-    .setCapturedResponse(target.operationName, target.variantId, { status: original.status });
+  useMockStore.getState().setCapturedResponse(target.operationName, target.variantId, {
+    headers: headerPairs(original.headers),
+    status: original.status,
+  });
   const jsonOverride = parseJsonOverride(config.customJsonOverride);
   const hasHeaderOverride = config.customHeaders != null && config.customHeaders !== "";
   const statusOverride = resolveStatusOverride(config.statusCode);

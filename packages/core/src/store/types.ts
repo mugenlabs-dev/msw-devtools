@@ -57,6 +57,11 @@ export interface UnmockedRequest {
 /** What the panel has of the answers of one variant of a mock, before the panel's overrides. */
 export interface CapturedResponse {
   /**
+   * The headers the variant's handler last answered with, as `[name, value]`
+   * pairs with lower-case names. A header sent twice is listed twice.
+   */
+  headers?: [string, string][];
+  /**
    * The last JSON body the variant answered with, pretty-printed. `null` when
    * no answer of its had JSON for the editor: it was another content type, had
    * no body, or was too long to keep. Unset until the body of its first answer
@@ -116,8 +121,8 @@ export interface MockStoreState {
   setActiveVariant: (operationName: string, variantId: string) => void;
   /**
    * Records what is known of an answer of the variant, on top of what is held
-   * for it: its status once the handler answers, its JSON once the body is
-   * read. An answer with no JSON to show (`json` is `null`) leaves the JSON
+   * for it: its status and headers once the handler answers, its JSON once the
+   * body is read. An answer with no JSON to show (`json` is `null`) leaves the JSON
    * the same variant gave before.
    */
   setCapturedResponse: (operationName: string, variantId: string, answer: CapturedResponse) => void;

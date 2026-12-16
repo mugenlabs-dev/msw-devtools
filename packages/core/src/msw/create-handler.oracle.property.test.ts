@@ -70,9 +70,10 @@
  * that body is described as JSON, parses, and is at most 5 MB, whether or not
  * an override kept it from the client; any other body gives the editor
  * nothing, and a stream kept from the client is read no further than 5 MB.
- * The panel is told the status the handler answered with as soon as the
- * handler answers, whatever status the panel then sets on the answer: the
- * status field shows it while nothing is overridden.
+ * The panel is told the status and the headers the handler answered with as
+ * soon as the handler answers, whatever the panel then sets on the answer: the
+ * status field shows that status while nothing is overridden, and the headers
+ * are listed above the header overrides, which are merged into them.
  * Each variant has a place of its own in the editor: what a request gives is
  * held for the variant that answered, and what another variant gave before
  * stays as it was. README, Features: "Only JSON responses are read for the
@@ -711,6 +712,8 @@ interface Expectation {
   editor: string | null;
   /** True when the body was replaced or emptied, so `content-length` is held to the new body. */
   newBody: boolean;
+  /** The headers the request tells the panel the handler answered with; null for nothing. */
+  ownHeaders: [string, string][] | null;
   /** The status the request tells the panel the handler answered with; null for nothing. */
   ownStatus: number | null;
   /** True when plain MSW cannot run the handler, so nothing is owed. */
@@ -766,6 +769,14 @@ const answersItself = (plan: History, plain: Answer, index: number): boolean => 
  */
 const statusToldToPanel = (plan: History, plain: Answer, index: number): number | null =>
   answersItself(plan, plain, index) ? (plain.status ?? null) : null;
+
+/** The headers listed as the mock's own are the referee's, whatever header override is set. */
+const headersToldToPanel = (
+  plan: History,
+  plain: Answer,
+  index: number
+): [string, string][] | null =>
+  answersItself(plan, plain, index) ? (plain.headers ?? null) : null;
 
 const givenToEditor = (plan: History, plain: Answer, index: number): string | null => {
   const shape: Shape = SHAPES[plan.shape];
@@ -872,6 +883,7 @@ const model = (plan: History, trace: readonly Observation[]): Expectation[] => {
     return {
       ...answerOwed(config, plain, index),
       editor: givenToEditor(config, plain, index),
+      ownHeaders: headersToldToPanel(config, plain, index),
       ownStatus: statusToldToPanel(config, plain, index),
       ...(unjudged ? { unjudged } : {}),
     };
@@ -1073,13 +1085,22 @@ const editorHolds = (): string | undefined => heldFor(answeringVariantId());
 /** Stands in the status field's place before a request: no response has it. */
 const NO_STATUS = 0;
 
+/** Stands in the place of the mock's own headers before a request: no response has it. */
+const NO_HEADERS: [string, string][] = [["x-nothing-new", "1"]];
+
+const toldToPanel = () =>
+  useMockStore.getState().capturedResponseData.get(OPERATION)?.get(answeringVariantId());
+
 /** The status the last request told the panel the handler answered with; null for none. */
 const statusTold = (): number | null => {
-  const status = useMockStore
-    .getState()
-    .capturedResponseData.get(OPERATION)
-    ?.get(answeringVariantId())?.status;
+  const status = toldToPanel()?.status;
   return status === undefined || status === NO_STATUS ? null : status;
+};
+
+/** The headers the last request told the panel the handler answered with; null for none. */
+const headersTold = (): [string, string][] | null => {
+  const headers = toldToPanel()?.headers;
+  return headers === undefined || headers === NO_HEADERS ? null : sortHeaders(headers);
 };
 
 /** Stands in the editor's place of a variant that does not answer, to tell that no request touches it. */
@@ -1178,6 +1199,7 @@ const run = async (
     for (let index = 0; index < plan.requests; index += 1) {
       if (prefix === "dev") {
         useMockStore.getState().setCapturedResponse(OPERATION, answeringVariantId(), {
+          headers: NO_HEADERS,
           json: NOTHING_NEW,
           status: NO_STATUS,
         });
@@ -1191,6 +1213,7 @@ const run = async (
       if (prefix === "dev") {
         observe(`editor:${index}`, await editorAfterRequest());
         observe(`own-status:${index}`, statusTold());
+        observe(`own-headers:${index}`, headersTold());
         observe(`live:${index}`, useMockStore.getState().seenOperations.has(OPERATION));
       }
     }
@@ -1547,6 +1570,15 @@ const checkEditor = (
             valueAt(trace, `own-status:${index}`) ?? null,
             expectation.ownStatus,
             "the panel was not told the status the handler answered with, and no other"
+          ),
+      expectation.unjudged
+        ? undefined
+        : differs(
+            `own-headers:${index}`,
+            EDITOR,
+            valueAt(trace, `own-headers:${index}`) ?? null,
+            expectation.ownHeaders,
+            "the panel was not told the headers the handler answered with, and no others"
           ),
       (SHAPES[plan.shape] as Shape).cancels && expectation.newBody
         ? differs(
@@ -2159,6 +2191,12 @@ oracleProperty<History, Expectation[]>({
       name: "a status field that shows the override as the handler's own status",
     },
     {
+      corrupt: (trace) => replaceAt(trace, "own-headers:0", [["x-a", "9"]]),
+      history: { constructed: "a header override on a gzipped body" },
+      law: EDITOR,
+      name: "a list of the mock's own headers that shows the override alone",
+    },
+    {
       corrupt: (trace) => replaceAt(trace, "own-status:0", null),
       history: { constructed: "a JSON response, nothing set" },
       law: EDITOR,
@@ -2177,11 +2215,11 @@ oracleProperty<History, Expectation[]>({
   id: "response-editor-is-given-the-handlers-json",
   law: {
     authority:
-      'README, Features: "Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". The limit of 5 MB is not in the README; the code sets it. Project decision, 2026-12-16: the editor holds what each variant answered with apart from the others, and the status field shows the status the handler answered with.',
+      'README, Features: "Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". The limit of 5 MB is not in the README; the code sets it. Project decision, 2026-12-16: the editor holds what each variant answered with apart from the others, and the status field and the list of headers from the mock show what the handler answered with.',
     limits:
       "What registering a mock gives the editor is not judged, only what a request gives it. The limit is driven at exactly 5 MB and at one byte more. A HEAD request is driven with a handler that has no body. Nothing is owed for a generator resolver that plain MSW of the installed version does not run.",
     statement:
-      "For every handler, configuration and request of a switched-on mock, once the client has read the answer the editor holds the JSON value of the body the handler answered with, printed with two-space indentation, when that body is described as JSON, parses as JSON and is at most 5 MB long, whether or not an override kept the body from the client; the request gives the editor nothing when the body is anything else, when the client cancelled its read, when the handler gave no response of its own, or when an error override is set; a stream that an override keeps from the client is cancelled once more than 5 MB of it has been read; the panel is told the status the handler answered with, whatever status override is set, and no status when the handler gave no response of its own, when an error override is set or when the mock is switched off; and what the editor holds for a variant that did not answer stays as it was.",
+      "For every handler, configuration and request of a switched-on mock, once the client has read the answer the editor holds the JSON value of the body the handler answered with, printed with two-space indentation, when that body is described as JSON, parses as JSON and is at most 5 MB long, whether or not an override kept the body from the client; the request gives the editor nothing when the body is anything else, when the client cancelled its read, when the handler gave no response of its own, or when an error override is set; a stream that an override keeps from the client is cancelled once more than 5 MB of it has been read; the panel is told the status and the headers the handler answered with, whatever status and header overrides are set, and neither when the handler gave no response of its own, when an error override is set or when the mock is switched off; and what the editor holds for a variant that did not answer stays as it was.",
   },
   model,
   owns: ["src/msw/create-handler.ts"],

@@ -27,7 +27,8 @@ export const getTypeBadge = (descriptor: MockOperationDescriptor) => {
 /**
  * What the detail pane shows. `captured` is what the selected variant last
  * answered with: without a status override the status field shows its status,
- * and nothing until it has answered.
+ * and nothing until it has answered. Its headers are listed above the header
+ * overrides, which are merged into them.
  */
 export const getDerivedState = (
   descriptor: MockOperationDescriptor,
@@ -38,5 +39,6 @@ export const getDerivedState = (
   effectiveStatusCode: config.statusCode ?? captured?.status ?? null,
   hasHeadersOverride: config.customHeaders !== null,
   isErrorOverrideActive: config.errorOverride != null,
+  ownHeaders: captured?.headers,
   typeBadge: getTypeBadge(descriptor),
 });

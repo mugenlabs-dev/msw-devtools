@@ -153,7 +153,7 @@ export const ErrorOverrideWithHeadersOpen: Story = {
       await userEvent.click(await canvas.findByRole("button", { name: "Headers" }));
       await expect(canvas.getByTestId("error-override-notice")).toBeVisible();
       // The notice says it. Dimming the editors took their text under 4.5:1.
-      for (const label of ["Status", "Headers", "Response JSON"]) {
+      for (const label of ["Status", "Headers to add or replace", "Response JSON"]) {
         await expect(opacityAround(canvas.getByLabelText(label))).toBe(1);
       }
     });
@@ -223,7 +223,7 @@ export const EditedThenReset: Story = {
         "aria-expanded",
         "true"
       );
-      await expect(canvas.getByLabelText("Headers")).toBeVisible();
+      await expect(canvas.getByLabelText("Headers to add or replace")).toBeVisible();
     });
     await step("Reset all puts everything back and goes away", async () => {
       await userEvent.click(canvas.getByRole("button", { name: "Reset all" }));
@@ -253,7 +253,7 @@ export const HeadersBehindAButton: Story = {
     await step("The body is in view and the headers are closed", async () => {
       await canvas.findByRole("button", { name: "Toggle mock" });
       await expect(canvas.getByLabelText("Response JSON")).toBeVisible();
-      await expect(canvas.queryByLabelText("Headers")).not.toBeInTheDocument();
+      await expect(canvas.queryByLabelText("Headers to add or replace")).not.toBeInTheDocument();
     });
     await step("A mock with one variant has no variant choice", async () => {
       await expect(canvas.queryByRole("combobox", { name: "Variant" })).not.toBeInTheDocument();
@@ -263,9 +263,26 @@ export const HeadersBehindAButton: Story = {
       await expect(button).toHaveAttribute("aria-expanded", "false");
       await userEvent.click(button);
       await expect(button).toHaveAttribute("aria-expanded", "true");
-      await expect(canvas.getByLabelText("Headers")).toBeVisible();
+      await expect(canvas.getByLabelText("Headers to add or replace")).toBeVisible();
       await userEvent.click(button);
-      await expect(canvas.queryByLabelText("Headers")).not.toBeInTheDocument();
+      await expect(canvas.queryByLabelText("Headers to add or replace")).not.toBeInTheDocument();
+    });
+    await step("Opened, they list what the mock itself sends once it has answered", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Headers" }));
+      await expect(canvas.queryByTestId("own-headers")).not.toBeInTheDocument();
+      useMockStore.getState().setCapturedResponse("GET /api/products", "variant-0", {
+        headers: [
+          ["content-type", "application/json"],
+          ["x-total-count", "1"],
+        ],
+        json: "[]",
+        status: 200,
+      });
+      const own = await canvas.findByRole("list", { name: "Headers from the mock" });
+      await expect(own).toHaveTextContent("content-type: application/json");
+      await expect(own).toHaveTextContent("x-total-count: 1");
+      // Nothing is added or replaced: the mock's own headers are what is served.
+      await expect(canvas.getByLabelText("Headers to add or replace")).toHaveValue("{}");
     });
   },
 };

@@ -481,6 +481,38 @@ describe("mockStore - captured responses", () => {
     expect(captured()).toStrictEqual([["variant-0", { json: "{}", status: 404 }]]);
   });
 
+  it("holds the headers the variant answered with, a header sent twice listed twice", () => {
+    const headers: [string, string][] = [
+      ["content-type", "application/json"],
+      ["set-cookie", "a=1"],
+      ["set-cookie", "b=2"],
+    ];
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { headers, status: 200 });
+
+    expect(captured()).toStrictEqual([["variant-0", { headers, status: 200 }]]);
+  });
+
+  it("keeps the same state for an answer with the same status and headers", () => {
+    const answer = (): { headers: [string, string][]; status: number } => ({
+      headers: [["content-type", "text/plain"]],
+      status: 200,
+    });
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", answer());
+    const before = useMockStore.getState().capturedResponseData;
+
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", answer());
+
+    expect(useMockStore.getState().capturedResponseData).toBe(before);
+
+    useMockStore
+      .getState()
+      .setCapturedResponse("GET /a", "variant-0", { headers: [["content-type", "text/csv"]] });
+
+    expect(captured()).toStrictEqual([
+      ["variant-0", { headers: [["content-type", "text/csv"]], status: 200 }],
+    ]);
+  });
+
   it("holds one mock's answers apart from another's", () => {
     useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: "{}" });
     useMockStore.getState().setCapturedResponse("GET /b", "variant-0", { json: "[]" });

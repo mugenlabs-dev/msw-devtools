@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, fn, waitFor } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
 import { theme } from "#/plugin/theme";
 import { HeadersEditor } from "./headers-editor";
 
@@ -29,10 +29,48 @@ export const Default: Story = {
   name: "No Override",
   play: async ({ canvas, step }) => {
     await step("Verify default state", async () => {
-      await expect(canvas.getByText("Headers")).toBeInTheDocument();
+      await expect(canvas.getByText("Headers to add or replace")).toBeInTheDocument();
+      // The variant has not answered yet, so its own headers are not known.
+      await expect(canvas.queryByTestId("own-headers")).not.toBeInTheDocument();
       const textarea = canvas.getByRole("textbox");
       await expect(textarea).toHaveValue("{}");
       await expect(canvas.queryByText("Reset")).not.toBeInTheDocument();
+    });
+  },
+};
+
+export const WithOwnHeaders: Story = {
+  args: {
+    ownHeaders: [
+      ["cache-control", "no-store"],
+      ["content-type", "application/json"],
+      ["set-cookie", "a=1"],
+      ["set-cookie", "b=2"],
+    ],
+  },
+  name: "The Mock's Own Headers Above",
+  play: async ({ canvas, step }) => {
+    await step("The mock's own headers are listed, to read", async () => {
+      const own = within(canvas.getByRole("list", { name: "Headers from the mock" }));
+      await expect(own.getAllByRole("listitem").map((item) => item.textContent)).toStrictEqual([
+        "cache-control: no-store",
+        "content-type: application/json",
+        "set-cookie: a=1",
+        "set-cookie: b=2",
+      ]);
+    });
+    await step("The editor under them holds only what is added or replaced", async () => {
+      await expect(canvas.getByLabelText("Headers to add or replace")).toHaveValue("{}");
+    });
+  },
+};
+
+export const WithNoOwnHeaders: Story = {
+  args: { ownHeaders: [] },
+  name: "A Mock That Sends No Headers",
+  play: async ({ canvas, step }) => {
+    await step("It says so", async () => {
+      await expect(within(canvas.getByTestId("own-headers")).getByText("None")).toBeVisible();
     });
   },
 };

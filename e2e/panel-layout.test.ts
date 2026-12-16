@@ -168,7 +168,11 @@ test.describe("Panel layout", () => {
     const headers = page.getByRole("button", { exact: true, name: "Headers" });
     await headers.click();
     await expect(headers).toHaveAttribute("aria-expanded", "true");
-    const editor = page.locator("textarea[id^='headers-']");
+    // What the mock itself sends is listed, so an empty editor does not read as "no headers".
+    const own = page.getByRole("list", { name: "Headers from the mock" });
+    await expect(own).toContainText("content-type: application/json");
+    const editor = page.getByLabel("Headers to add or replace");
+    await expect(editor).toHaveValue("{}");
     await editor.fill('{"x-test":"1"}');
 
     await expect(page.getByRole("button", { name: "Headers (edited)" })).toBeVisible({
@@ -176,6 +180,8 @@ test.describe("Panel layout", () => {
     });
     const row = page.locator(rows).filter({ hasText: "GET Gengar" });
     await expect(row.getByTestId("override-mark")).toHaveText(["headers"]);
+    // The list stays the mock's own: the typed header is not one of them.
+    await expect(own).not.toContainText("x-test");
   });
 
   test("a long address is cut short and the switch stays in view", async ({ page }) => {

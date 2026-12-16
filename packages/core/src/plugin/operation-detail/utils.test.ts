@@ -18,6 +18,20 @@ const descriptor: RestMockDescriptor = {
 };
 
 describe("getDerivedState", () => {
+  describe("the mock's own headers", () => {
+    it("are not known before the variant has answered", () => {
+      expect(getDerivedState(descriptor, defaultConfig).ownHeaders).toBeUndefined();
+    });
+
+    it("are the headers the variant answered with, whatever is overridden", () => {
+      const headers: [string, string][] = [["content-type", "application/json"]];
+      const config = { ...defaultConfig, customHeaders: '{"x-a":"1"}' };
+
+      expect(getDerivedState(descriptor, config, { headers }).ownHeaders).toBe(headers);
+      expect(getDerivedState(descriptor, config, { headers }).effectiveHeaders).toBe('{"x-a":"1"}');
+    });
+  });
+
   describe("the status shown", () => {
     it("is not known before the variant has answered", () => {
       expect(getDerivedState(descriptor, defaultConfig).effectiveStatusCode).toBeNull();

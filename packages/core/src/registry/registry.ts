@@ -1,4 +1,4 @@
-import { readJsonForEditor } from "#/msw/create-handler";
+import { headerPairs, readJsonForEditor } from "#/msw/create-handler";
 import type { GraphqlHandlerLike, RestHandlerLike } from "#/msw/msw-internals";
 import {
   getGraphQLEndpoint,
@@ -216,7 +216,8 @@ const hasCapturedResponse = (operationName: string, variantId: string): boolean 
 
 /**
  * Runs each handler's selected variant once, without a request, to fill the
- * JSON editor and the status field before the app makes a real request. Browser only: on the
+ * JSON editor, the status field and the list of the mock's own headers before
+ * the app makes a real request. Browser only: on the
  * server there is no editor and handlers may have server-side effects. A body
  * captured from a real request is never replaced.
  */
@@ -242,6 +243,7 @@ const eagerCaptureDefaultResponses = async (
         const json = await readJsonForEditor(response);
         if (!hasCapturedResponse(descriptor.operationName, variant.id)) {
           useMockStore.getState().setCapturedResponse(descriptor.operationName, variant.id, {
+            headers: headerPairs(response.headers),
             json: json ? JSON.stringify(json.value, null, 2) : null,
             status: response.status,
           });

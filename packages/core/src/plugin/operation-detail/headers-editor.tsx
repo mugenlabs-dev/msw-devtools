@@ -1,5 +1,5 @@
 import { Debouncer } from "@tanstack/pacer";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { AlertCircle, RotateCcw } from "#/plugin/icons";
 import { focusableInputStyle, theme, transition } from "#/plugin/theme";
 import { useHover } from "#/plugin/use-hover";
@@ -21,12 +21,68 @@ const isValidHeadersJson = (text: string): boolean => {
   }
 };
 
+const sectionLabelStyle = {
+  color: theme.colors.textSecondary,
+  fontSize: theme.fontSize.md,
+  fontWeight: 600,
+  textTransform: "uppercase",
+} as const;
+
+/**
+ * The headers the mock answers with on its own, to read and not to edit: what
+ * is typed under them is merged into them, so an empty editor is not "no headers".
+ */
+const OwnHeaders = ({ headers }: { headers: [string, string][] }) => {
+  // An operation name has spaces in it, and `aria-labelledby` reads a space as the end of an id.
+  const id = useId();
+  return (
+    <div
+      data-testid="own-headers"
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: theme.spacing.xs,
+        paddingBottom: theme.spacing.md,
+      }}
+    >
+      <span id={id} style={sectionLabelStyle}>
+        Headers from the mock
+      </span>
+      {headers.length === 0 ? (
+        <span style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.md }}>None</span>
+      ) : (
+        <ul
+          aria-labelledby={id}
+          style={{
+            color: theme.colors.textPrimary,
+            fontFamily: theme.fontFamily.mono,
+            fontSize: theme.fontSize.md,
+            listStyle: "none",
+            margin: 0,
+            overflowWrap: "anywhere",
+            padding: 0,
+          }}
+        >
+          {headers.map(([name, value], index) => (
+            // A header can be sent twice with the same value, so the place is part of the key.
+            // biome-ignore lint/suspicious/noArrayIndexKey: the list is not reordered
+            <li key={`${index} ${name}`}>
+              <span style={{ color: theme.colors.textSecondary }}>{name}:</span> {value}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};
+
 export const HeadersEditor = ({
   effectiveHeaders,
   hasHeadersOverride,
   onHeadersChange,
   onHeadersReset,
   operationName,
+  ownHeaders,
 }: HeadersEditorProps) => {
   const resetHover = useHover();
   const [localValue, setLocalValue] = useState(effectiveHeaders);
@@ -94,6 +150,7 @@ export const HeadersEditor = ({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: theme.spacing.sm }}>
+      {ownHeaders ? <OwnHeaders headers={ownHeaders} /> : null}
       <div
         style={{
           alignItems: "center",
@@ -101,16 +158,8 @@ export const HeadersEditor = ({
           justifyContent: "space-between",
         }}
       >
-        <label
-          htmlFor={`headers-${operationName}`}
-          style={{
-            color: theme.colors.textSecondary,
-            fontSize: theme.fontSize.md,
-            fontWeight: 600,
-            textTransform: "uppercase",
-          }}
-        >
-          Headers
+        <label htmlFor={`headers-${operationName}`} style={sectionLabelStyle}>
+          Headers to add or replace
         </label>
         {!isValid && (
           <span

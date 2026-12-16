@@ -465,9 +465,12 @@ describe("operation handles", () => {
       });
       await flush();
 
-      expect([
-        ...(useMockStore.getState().capturedResponseData.get("GET /api/users") ?? []),
-      ]).toStrictEqual([["not-found", { json: null, status: 404 }]]);
+      const captured = useMockStore.getState().capturedResponseData.get("GET /api/users");
+      expect([...(captured?.keys() ?? [])]).toStrictEqual(["not-found"]);
+      expect(captured?.get("not-found")).toMatchObject({ json: null, status: 404 });
+      expect(new Headers(captured?.get("not-found")?.headers).get("content-type")).toBe(
+        "text/plain"
+      );
     });
 
     it("does not replace a body captured from a real request", async () => {
