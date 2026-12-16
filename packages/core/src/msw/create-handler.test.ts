@@ -839,10 +839,13 @@ describe("createDynamicHandler", () => {
       const descriptor = restDescriptor({
         variants: [
           {
-            handler: http.get("http://localhost/api/users", () =>
-              HttpResponse.text("a,b", {
-                headers: { "content-type": "text/csv", "x-total-count": "2" },
-              })
+            // A plain Response: what MSW's own helpers add to the headers differs by version.
+            handler: http.get(
+              "http://localhost/api/users",
+              () =>
+                new Response("a,b", {
+                  headers: { "content-type": "text/csv", "x-total-count": "2" },
+                })
             ),
             id: "variant-0",
             label: "Default",
@@ -857,9 +860,7 @@ describe("createDynamicHandler", () => {
 
       expect(response?.headers.get("x-total-count")).toBe("9");
       expect(response?.headers.get("x-added")).toBe("1");
-      // The length is MSW's, stated for a text body.
       expect(ownHeadersFor(descriptor.operationName)).toStrictEqual([
-        ["content-length", "3"],
         ["content-type", "text/csv"],
         ["x-total-count", "2"],
       ]);
