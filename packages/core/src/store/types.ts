@@ -54,7 +54,7 @@ export interface UnmockedRequest {
   url: string;
 }
 
-/** What the editor has of a mock's answers, from the variant that answered last. */
+/** What the editor has of the answers of one variant of a mock. */
 export interface CapturedResponse {
   /**
    * The last JSON body the variant answered with, pretty-printed. `null` when
@@ -62,8 +62,6 @@ export interface CapturedResponse {
    * no body, or was too long to keep.
    */
   json: string | null;
-  /** Id of the variant that answered. Its answer is not shown for another variant. */
-  variantId: string;
 }
 
 /** A mock created in the panel from an unmocked request. Persisted, keyed by operation name. */
@@ -82,8 +80,12 @@ export interface PanelMock {
 export interface MockStoreState {
   /** Saves a mock created in the panel under its operation name. */
   addPanelMock: (operationName: string, mock: PanelMock) => void;
-  /** What was captured of each mock's answers for the editor, keyed by operation name. */
-  capturedResponseData: Map<string, CapturedResponse>;
+  /**
+   * What was captured of each mock's answers for the editor: by operation name,
+   * then by the id of the variant that answered. A variant keeps what it gave
+   * while another one answers.
+   */
+  capturedResponseData: Map<string, Map<string, CapturedResponse>>;
   clearSeenOperations: () => void;
   /** Empties the list of unmocked requests. */
   clearUnmockedRequests: () => void;
@@ -101,7 +103,7 @@ export interface MockStoreState {
   recordUnmockedRequest: (
     request: Pick<UnmockedRequest, "graphql" | "key" | "method" | "url">
   ) => void;
-  /** Forgets a panel-made mock and the response captured for it. */
+  /** Forgets a panel-made mock and the responses captured for it. */
   removePanelMock: (operationName: string) => void;
   /** Takes one request off the list of unmocked requests. */
   removeUnmockedRequest: (key: string) => void;
@@ -110,10 +112,10 @@ export interface MockStoreState {
   seenOperations: Set<string>;
   setActiveVariant: (operationName: string, variantId: string) => void;
   /**
-   * Records an answer of the variant for the editor. `json` is `null` for an
-   * answer with no JSON to show, which leaves the JSON the same variant gave before.
+   * Records an answer of the variant for the editor. An answer with no JSON to
+   * show (`json` is `null`) leaves the JSON the same variant gave before.
    */
-  setCapturedResponse: (operationName: string, variantId: string, json: string | null) => void;
+  setCapturedResponse: (operationName: string, variantId: string, answer: CapturedResponse) => void;
   setCustomHeaders: (operationName: string, headers: string | null) => void;
   /** `variantId` is the variant the override is written for: the one that answers now. */
   setCustomJsonOverride: (operationName: string, json: string | null, variantId?: string) => void;

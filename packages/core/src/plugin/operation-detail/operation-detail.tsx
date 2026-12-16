@@ -45,25 +45,29 @@ const OperationDetailInner = ({
 }) => {
   const handlers = useDetailHandlers(operationName);
   const { config } = handlers;
-  const captured = useMockStore((s) => s.capturedResponseData.get(operationName));
 
   const descriptor = mockRegistry.get(operationName);
 
   const activeVariant = descriptor && resolveActiveVariant(descriptor, config?.activeVariantId);
   const jsonOverride = config ? jsonOverrideFor(config, activeVariant) : null;
   const hasJsonOverride = jsonOverride != null && jsonOverride !== "";
-  // What another variant answered says nothing of the selected one.
-  const capturedForVariant = captured?.variantId === activeVariant?.id ? captured : undefined;
+  // What the selected variant answered with. What another one gave says nothing of it.
+  const answeringVariantId = activeVariant?.id;
+  const captured = useMockStore((s) =>
+    answeringVariantId === undefined
+      ? undefined
+      : s.capturedResponseData.get(operationName)?.get(answeringVariantId)
+  );
 
   const jsonValue = useMemo(() => {
     if (hasJsonOverride) {
       return jsonOverride;
     }
-    if (capturedForVariant == null) {
+    if (captured === undefined) {
       return WAITING_TEXT;
     }
-    return capturedForVariant.json ?? NO_JSON_TEXT;
-  }, [hasJsonOverride, jsonOverride, capturedForVariant]);
+    return captured.json ?? NO_JSON_TEXT;
+  }, [hasJsonOverride, jsonOverride, captured]);
 
   const headersPanelId = useId();
   // Edited headers are open, so an edit is never out of view, until the button says otherwise.

@@ -211,8 +211,8 @@ const getPrimaryHandler = (variants: HandlerVariant[]): GraphqlHandlerLike | Res
 // Eager response capture — pre-populate JSON editor with default handler data
 // ---------------------------------------------------------------------------
 
-const hasCapturedResponse = (operationName: string): boolean =>
-  useMockStore.getState().capturedResponseData.has(operationName);
+const hasCapturedResponse = (operationName: string, variantId: string): boolean =>
+  useMockStore.getState().capturedResponseData.get(operationName)?.has(variantId) === true;
 
 /**
  * Runs each handler's selected variant once, without a request, to fill the
@@ -228,12 +228,9 @@ const eagerCaptureDefaultResponses = async (
   }
   await Promise.all(
     descriptors.map(async (descriptor) => {
-      if (hasCapturedResponse(descriptor.operationName)) {
-        return;
-      }
       const config = useMockStore.getState().operations[descriptor.operationName];
       const variant = resolveActiveVariant(descriptor, config?.activeVariantId);
-      if (!variant) {
+      if (!variant || hasCapturedResponse(descriptor.operationName, variant.id)) {
         return;
       }
       try {
@@ -243,14 +240,10 @@ const eagerCaptureDefaultResponses = async (
           return;
         }
         const json = await readJsonForEditor(response);
-        if (!hasCapturedResponse(descriptor.operationName)) {
-          useMockStore
-            .getState()
-            .setCapturedResponse(
-              descriptor.operationName,
-              variant.id,
-              json ? JSON.stringify(json.value, null, 2) : null
-            );
+        if (!hasCapturedResponse(descriptor.operationName, variant.id)) {
+          useMockStore.getState().setCapturedResponse(descriptor.operationName, variant.id, {
+            json: json ? JSON.stringify(json.value, null, 2) : null,
+          });
         }
       } catch {
         // Handler may require request context — skip silently

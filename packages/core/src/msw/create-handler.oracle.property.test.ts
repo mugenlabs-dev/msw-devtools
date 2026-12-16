@@ -70,7 +70,10 @@
  * that body is described as JSON, parses, and is at most 5 MB, whether or not
  * an override kept it from the client; any other body gives the editor
  * nothing, and a stream kept from the client is read no further than 5 MB.
- * README, Features: "Only JSON responses are read for the editor".
+ * Each variant has a place of its own in the editor: what a request gives is
+ * held for the variant that answered, and what another variant gave before
+ * stays as it was. README, Features: "Only JSON responses are read for the
+ * editor".
  *
  * A switched-off mock leaves the request to the network: whatever is set, each
  * request its handler takes goes to the network and the resolver is not
@@ -1027,14 +1030,28 @@ const cancelSettled = async (side: Side, patience: number): Promise<void> => {
 /** Stands in the editor's place before a request, to tell what the request gave it. */
 const NOTHING_NEW = "nothing new";
 
-const editorHolds = (): string | undefined =>
-  useMockStore.getState().capturedResponseData.get(OPERATION)?.json ?? undefined;
-
 /** Id of the variant that answers now: an answer without JSON leaves what that variant gave before. */
 const answeringVariantId = (): string => {
   const descriptor = mockRegistry.get(OPERATION);
   const config = useMockStore.getState().operations[OPERATION];
   return (descriptor && resolveActiveVariant(descriptor, config?.activeVariantId)?.id) ?? "";
+};
+
+/** What the editor holds for a variant of the operation. */
+const heldFor = (variantId: string): string | undefined =>
+  useMockStore.getState().capturedResponseData.get(OPERATION)?.get(variantId)?.json ?? undefined;
+
+const editorHolds = (): string | undefined => heldFor(answeringVariantId());
+
+/** Stands in the editor's place of a variant that does not answer, to tell that no request touches it. */
+const ANOTHER_GAVE = "what another variant gave";
+
+/** The ids of the operation's variants that do not answer now. */
+const otherVariantIds = (): string[] => {
+  const answering = answeringVariantId();
+  return (mockRegistry.get(OPERATION)?.variants ?? [])
+    .map((variant) => variant.id)
+    .filter((id) => id !== answering);
 };
 
 /** Turns of the event loop, for a capture that runs beside the answer. */
@@ -1121,7 +1138,9 @@ const run = async (
   try {
     for (let index = 0; index < plan.requests; index += 1) {
       if (prefix === "dev") {
-        useMockStore.getState().setCapturedResponse(OPERATION, answeringVariantId(), NOTHING_NEW);
+        useMockStore
+          .getState()
+          .setCapturedResponse(OPERATION, answeringVariantId(), { json: NOTHING_NEW });
       }
       // biome-ignore lint/performance/noAwaitInLoops: the requests are a sequence
       const answer = await exchange(shape, side, patience());
@@ -1210,7 +1229,14 @@ const throughDevtools = async (
       // What registering itself gives the editor is not a request's doing.
       await turns(() => false);
       store.clearSeenOperations();
+      for (const id of otherVariantIds()) {
+        store.setCapturedResponse(OPERATION, id, { json: ANOTHER_GAVE });
+      }
       await run(createDynamicHandler(descriptor), plan, side, observe, "dev");
+      observe(
+        "editor:others",
+        otherVariantIds().map((id) => heldFor(id) ?? null)
+      );
     }
     observe("dev:unselected-calls", unselected.calls);
     return null;
@@ -1482,6 +1508,13 @@ const checkEditor = (
           )
         : undefined,
     ]),
+    differs(
+      "editor:others",
+      EDITOR,
+      valueAt(trace, "editor:others"),
+      plan.selected === "second" ? [ANOTHER_GAVE] : [],
+      "a request changed what the editor holds for a variant that did not answer"
+    ),
   ]);
 
 // ---------------------------------------------------------------------------
@@ -2069,6 +2102,12 @@ oracleProperty<History, Expectation[]>({
       law: EDITOR,
       name: "a kept stream that is read to its end",
     },
+    {
+      corrupt: (trace) => replaceAt(trace, "editor:others", ['{\n  "a": 1\n}']),
+      history: { constructed: "the second of two variants, with a JSON override written for it" },
+      law: EDITOR,
+      name: "an answer that takes the place of what another variant gave the editor",
+    },
   ],
   check: checkEditor,
   driver,
@@ -2076,11 +2115,11 @@ oracleProperty<History, Expectation[]>({
   id: "response-editor-is-given-the-handlers-json",
   law: {
     authority:
-      'README, Features: "Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". The limit of 5 MB is not in the README; the code sets it.',
+      'README, Features: "Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". The limit of 5 MB is not in the README; the code sets it. Project decision, 2026-12-16: the editor holds what each variant answered with apart from the others.',
     limits:
       "What registering a mock gives the editor is not judged, only what a request gives it. The limit is driven at exactly 5 MB and at one byte more. A HEAD request is driven with a handler that has no body. Nothing is owed for a generator resolver that plain MSW of the installed version does not run.",
     statement:
-      "For every handler, configuration and request of a switched-on mock, once the client has read the answer the editor holds the JSON value of the body the handler answered with, printed with two-space indentation, when that body is described as JSON, parses as JSON and is at most 5 MB long, whether or not an override kept the body from the client; the request gives the editor nothing when the body is anything else, when the client cancelled its read, when the handler gave no response of its own, or when an error override is set; and a stream that an override keeps from the client is cancelled once more than 5 MB of it has been read.",
+      "For every handler, configuration and request of a switched-on mock, once the client has read the answer the editor holds the JSON value of the body the handler answered with, printed with two-space indentation, when that body is described as JSON, parses as JSON and is at most 5 MB long, whether or not an override kept the body from the client; the request gives the editor nothing when the body is anything else, when the client cancelled its read, when the handler gave no response of its own, or when an error override is set; a stream that an override keeps from the client is cancelled once more than 5 MB of it has been read; and what the editor holds for a variant that did not answer stays as it was.",
   },
   model,
   owns: ["src/msw/create-handler.ts"],

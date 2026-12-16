@@ -274,7 +274,7 @@ export const useMockStore = create<MockStoreState>()(
         },
 
         /** Response data captured from handler execution (not persisted). */
-        capturedResponseData: new Map<string, CapturedResponse>(),
+        capturedResponseData: new Map<string, Map<string, CapturedResponse>>(),
 
         clearSeenOperations: () => {
           set({ seenOperations: new Set() });
@@ -373,16 +373,15 @@ export const useMockStore = create<MockStoreState>()(
           });
         },
 
-        setCapturedResponse: (operationName, variantId, json) => {
+        setCapturedResponse: (operationName, variantId, answer) => {
           set((state) => {
-            if (
-              json === null &&
-              state.capturedResponseData.get(operationName)?.variantId === variantId
-            ) {
+            const ofOperation = state.capturedResponseData.get(operationName);
+            const known = ofOperation?.get(variantId);
+            if (known && (answer.json === null || answer.json === known.json)) {
               return state;
             }
             const next = new Map(state.capturedResponseData);
-            next.set(operationName, { json, variantId });
+            next.set(operationName, new Map(ofOperation).set(variantId, answer));
             return { capturedResponseData: next };
           });
         },

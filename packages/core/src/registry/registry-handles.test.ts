@@ -441,8 +441,8 @@ describe("operation handles", () => {
       await flush();
 
       const captured = useMockStore.getState().capturedResponseData.get("GET /api/users");
-      expect(captured?.variantId).toBe("empty");
-      expect(JSON.parse(captured?.json ?? "null")).toStrictEqual({ users: [] });
+      expect([...(captured?.keys() ?? [])]).toStrictEqual(["empty"]);
+      expect(JSON.parse(captured?.get("empty")?.json ?? "null")).toStrictEqual({ users: [] });
     });
 
     it("notes a selected variant that does not answer with JSON", async () => {
@@ -464,15 +464,16 @@ describe("operation handles", () => {
       });
       await flush();
 
-      expect(useMockStore.getState().capturedResponseData.get("GET /api/users")).toStrictEqual({
-        json: null,
-        variantId: "not-found",
-      });
+      expect([
+        ...(useMockStore.getState().capturedResponseData.get("GET /api/users") ?? []),
+      ]).toStrictEqual([["not-found", { json: null }]]);
     });
 
     it("does not replace a body captured from a real request", async () => {
       const { useMockStore } = await import("#/store/store");
-      useMockStore.getState().setCapturedResponse("GET /api/posts", "default", '{"real":true}');
+      useMockStore
+        .getState()
+        .setCapturedResponse("GET /api/posts", "default", { json: '{"real":true}' });
 
       registerRest({
         handler: http.get("/api/posts", () => HttpResponse.json({ real: false })),
@@ -480,9 +481,36 @@ describe("operation handles", () => {
       });
       await flush();
 
-      expect(useMockStore.getState().capturedResponseData.get("GET /api/posts")?.json).toBe(
-        '{"real":true}'
-      );
+      expect(
+        useMockStore.getState().capturedResponseData.get("GET /api/posts")?.get("default")?.json
+      ).toBe('{"real":true}');
+    });
+
+    it("prefills the selected variant when only another one has answered", async () => {
+      const { useMockStore } = await import("#/store/store");
+      useMockStore.getState().setActiveVariant("GET /api/users", "empty");
+      useMockStore
+        .getState()
+        .setCapturedResponse("GET /api/users", "default", { json: '{"users":[1]}' });
+
+      registerRest({
+        operationName: "GET /api/users",
+        variants: [
+          {
+            handler: http.get("/api/users", () => HttpResponse.json({ users: [1] })),
+            label: "Default",
+          },
+          {
+            handler: http.get("/api/users", () => HttpResponse.json({ users: [] })),
+            label: "Empty",
+          },
+        ],
+      });
+      await flush();
+
+      const captured = useMockStore.getState().capturedResponseData.get("GET /api/users");
+      expect(captured?.get("default")?.json).toBe('{"users":[1]}');
+      expect(JSON.parse(captured?.get("empty")?.json ?? "null")).toStrictEqual({ users: [] });
     });
   });
 });

@@ -79,6 +79,11 @@ const run = async (handler: ReturnType<typeof createDynamicHandler>, request: Re
 
 const restRequest = () => new Request("http://localhost/api/users");
 
+/** What the editor holds for the mock, as `[variant id, what it gave]` pairs. */
+const capturedFor = (operationName: string) => [
+  ...(useMockStore.getState().capturedResponseData.get(operationName) ?? []),
+];
+
 const graphqlRequest = (operationName: string) =>
   new Request("http://localhost/graphql", {
     body: JSON.stringify({
@@ -495,9 +500,7 @@ describe("createDynamicHandler", () => {
       const response = await run(createDynamicHandler(descriptor), restRequest());
 
       expect(response?.headers.get("content-type")).toBe("text/event-stream");
-      expect(
-        useMockStore.getState().capturedResponseData.get(descriptor.operationName)
-      ).toStrictEqual({ json: null, variantId: "variant-0" });
+      expect(capturedFor(descriptor.operationName)).toStrictEqual([["variant-0", { json: null }]]);
     });
 
     it("returns a never-ending stream with a status override", async () => {
@@ -517,9 +520,9 @@ describe("createDynamicHandler", () => {
       const response = await run(createDynamicHandler(descriptor), restRequest());
       await response?.text();
 
-      const captured = useMockStore.getState().capturedResponseData.get(descriptor.operationName);
-      expect(captured?.variantId).toBe("variant-0");
-      expect(JSON.parse(captured?.json ?? "null")).toStrictEqual({ users: [1, 2] });
+      const captured = capturedFor(descriptor.operationName);
+      expect(captured.map(([variantId]) => variantId)).toStrictEqual(["variant-0"]);
+      expect(JSON.parse(captured[0]?.[1].json ?? "null")).toStrictEqual({ users: [1, 2] });
     });
 
     it("does not leave one variant's JSON for the editor once another answers without JSON", async () => {
@@ -540,18 +543,66 @@ describe("createDynamicHandler", () => {
         ],
       });
       const handler = createDynamicHandler(descriptor);
-      const captured = () =>
-        useMockStore.getState().capturedResponseData.get(descriptor.operationName);
+      const captured = () => capturedFor(descriptor.operationName);
       configure(descriptor.operationName);
       const first = await run(handler, restRequest());
       await first?.text();
-      expect(captured()).toStrictEqual({ json: '{\n  "id": 1\n}', variantId: "variant-0" });
+      expect(captured()).toStrictEqual([["variant-0", { json: '{\n  "id": 1\n}' }]]);
 
       configure(descriptor.operationName, { activeVariantId: "not-found" });
       const second = await run(handler, restRequest());
 
       await expect(second?.text()).resolves.toBe("Not found");
-      expect(captured()).toStrictEqual({ json: null, variantId: "not-found" });
+      // Each variant holds its own: the editor shows the selected one's.
+      expect(captured()).toStrictEqual([
+        ["variant-0", { json: '{\n  "id": 1\n}' }],
+        ["not-found", { json: null }],
+      ]);
+    });
+
+    it("keeps what the selected variant gave when a slow answer of the one before arrives", async () => {
+      let answerSlowly: () => void = () => undefined;
+      const slow = new Promise<void>((resolve) => {
+        answerSlowly = resolve;
+      });
+      let asked: () => void = () => undefined;
+      const defaultWasAsked = new Promise<void>((resolve) => {
+        asked = resolve;
+      });
+      const descriptor = restDescriptor({
+        variants: [
+          {
+            handler: http.get("http://localhost/api/users", async () => {
+              asked();
+              await slow;
+              return HttpResponse.json({ id: 1 });
+            }),
+            id: "variant-0",
+            label: "Default",
+          },
+          {
+            handler: http.get("http://localhost/api/users", () =>
+              HttpResponse.text("Not found", { status: 404 })
+            ),
+            id: "not-found",
+            label: "Not found",
+          },
+        ],
+      });
+      const handler = createDynamicHandler(descriptor);
+      configure(descriptor.operationName);
+      const first = run(handler, restRequest());
+      await defaultWasAsked;
+
+      configure(descriptor.operationName, { activeVariantId: "not-found" });
+      await run(handler, restRequest());
+      answerSlowly();
+      await (await first)?.text();
+
+      expect(capturedFor(descriptor.operationName)).toStrictEqual([
+        ["not-found", { json: null }],
+        ["variant-0", { json: '{\n  "id": 1\n}' }],
+      ]);
     });
 
     it("notes an answer without JSON when a status override is set", async () => {
@@ -568,9 +619,7 @@ describe("createDynamicHandler", () => {
 
       await run(createDynamicHandler(descriptor), restRequest());
 
-      expect(
-        useMockStore.getState().capturedResponseData.get(descriptor.operationName)
-      ).toStrictEqual({ json: null, variantId: "variant-0" });
+      expect(capturedFor(descriptor.operationName)).toStrictEqual([["variant-0", { json: null }]]);
     });
   });
 

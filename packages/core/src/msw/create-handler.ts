@@ -117,13 +117,9 @@ interface CaptureTarget {
 
 /** Records the answer for the editor; `json` is undefined when it had no JSON to show. */
 const storeCaptured = (target: CaptureTarget, json: { value: unknown } | undefined): void => {
-  useMockStore
-    .getState()
-    .setCapturedResponse(
-      target.operationName,
-      target.variantId,
-      json ? JSON.stringify(json.value, null, 2) : null
-    );
+  useMockStore.getState().setCapturedResponse(target.operationName, target.variantId, {
+    json: json ? JSON.stringify(json.value, null, 2) : null,
+  });
 };
 
 /** Fire-and-forget capture of a body the client will not receive. */

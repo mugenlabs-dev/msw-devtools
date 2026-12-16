@@ -249,7 +249,7 @@ describe("store persistence writes", () => {
     const setItem = vi.spyOn(Storage.prototype, "setItem");
 
     useMockStore.getState().markOperationSeen("GetUser");
-    useMockStore.getState().setCapturedResponse("GetUser", "variant-0", "{}");
+    useMockStore.getState().setCapturedResponse("GetUser", "variant-0", { json: "{}" });
 
     expect(setItem).not.toHaveBeenCalled();
   });
