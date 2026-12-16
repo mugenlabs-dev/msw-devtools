@@ -1,9 +1,12 @@
 import { create } from "zustand";
 import { createJSONStorage, devtools, persist, type StateStorage } from "zustand/middleware";
 
+import { dispatchMockUpdate } from "#/adapter/event-bus";
+
 import { openPersistenceKey } from "./persistence-slot";
 import { saveStatus } from "./save-status";
 import type {
+  CapturedResponse,
   ErrorOverride,
   FilterOption,
   MockStoreState,
@@ -11,6 +14,7 @@ import type {
   PanelMock,
   SortOption,
 } from "./types";
+import { updatesBetween } from "./updates-between";
 
 export const defaultConfig: OperationMockConfig = {
   activeVariantId: "variant-0",
@@ -27,6 +31,17 @@ export const MAX_UNMOCKED_REQUESTS = 50;
 
 /** Longest delay the panel accepts, so a typo cannot stall a request indefinitely. */
 export const MAX_DELAY_MS = 60_000;
+
+/** The `Response` constructor only accepts status codes in this range. */
+export const MIN_STATUS_CODE = 200;
+export const MAX_STATUS_CODE = 599;
+
+/**
+ * Whether a status override is one the handler serves. The status field can hold
+ * any number, such as "4" on the way to "404": the others are left out of the answer.
+ */
+export const isServedStatus = (statusCode: number): boolean =>
+  Number.isInteger(statusCode) && statusCode >= MIN_STATUS_CODE && statusCode <= MAX_STATUS_CODE;
 
 const clampDelay = (delayMs: number): number =>
   Number.isFinite(delayMs) ? Math.min(Math.max(0, delayMs), MAX_DELAY_MS) : 0;
@@ -64,6 +79,9 @@ const sanitizeOperationConfig = (value: unknown): OperationMockConfig => {
         ? value.activeVariantId
         : defaultConfig.activeVariantId,
     customHeaders: typeof value.customHeaders === "string" ? value.customHeaders : null,
+    ...(typeof value.customHeadersVariantId === "string"
+      ? { customHeadersVariantId: value.customHeadersVariantId }
+      : {}),
     customJsonOverride:
       typeof value.customJsonOverride === "string" ? value.customJsonOverride : null,
     ...(typeof value.customJsonOverrideVariantId === "string"
@@ -73,6 +91,9 @@ const sanitizeOperationConfig = (value: unknown): OperationMockConfig => {
     enabled: typeof value.enabled === "boolean" ? value.enabled : defaultConfig.enabled,
     errorOverride: isOneOf(ERROR_OVERRIDES, value.errorOverride) ? value.errorOverride : null,
     statusCode: typeof value.statusCode === "number" ? value.statusCode : null,
+    ...(typeof value.statusCodeVariantId === "string"
+      ? { statusCodeVariantId: value.statusCodeVariantId }
+      : {}),
   };
 };
 
@@ -182,15 +203,34 @@ export const sanitizePersistedState = (
   };
 };
 
-/** Set all operations' enabled flag to the given value. */
+const sameHeaders = (
+  a: [string, string][] | undefined,
+  b: [string, string][] | undefined
+): boolean =>
+  a === b ||
+  (a !== undefined &&
+    b !== undefined &&
+    a.length === b.length &&
+    a.every(([name, value], index) => name === b[index]?.[0] && value === b[index]?.[1]));
+
+/**
+ * Sets the enabled flag of the named operations, or of every saved one when no
+ * names are given. A name with nothing saved is left out: the panel passes the
+ * mocks it lists, so what is saved for a mock that is not registered here, as
+ * for a route that is not loaded, stays as it was.
+ */
 const setAllEnabled = (
   set: (fn: (state: MockStoreState) => Partial<MockStoreState>) => void,
-  enabled: boolean
+  enabled: boolean,
+  operationNames?: readonly string[]
 ): void => {
   set((state) => {
     const operations = { ...state.operations };
-    for (const key of Object.keys(operations)) {
-      operations[key] = { ...operations[key], enabled };
+    for (const key of operationNames ?? Object.keys(operations)) {
+      const config = operations[key];
+      if (config) {
+        operations[key] = { ...config, enabled };
+      }
     }
     return { operations };
   });
@@ -260,6 +300,18 @@ const createSafeStorage = (): StateStorage => {
   };
 };
 
+/**
+ * The record without the key, or the record itself when it does not hold the
+ * key: nothing that watches the record then has a change to act on.
+ */
+const withoutKey = <Value>(record: Record<string, Value>, key: string): Record<string, Value> => {
+  if (!Object.hasOwn(record, key)) {
+    return record;
+  }
+  const { [key]: _dropped, ...rest } = record;
+  return rest;
+};
+
 /** Read once: persist and the cross-tab listener must agree on the key. */
 const persistenceKey = openPersistenceKey();
 
@@ -273,7 +325,7 @@ export const useMockStore = create<MockStoreState>()(
         },
 
         /** Response data captured from handler execution (not persisted). */
-        capturedResponseData: new Map<string, string>(),
+        capturedResponseData: new Map<string, Map<string, CapturedResponse>>(),
 
         clearSeenOperations: () => {
           set({ seenOperations: new Set() });
@@ -286,10 +338,27 @@ export const useMockStore = create<MockStoreState>()(
         },
 
         collapsedGroups: new Set<string>(),
-        disableAll: () => setAllEnabled(set, false),
-        enableAll: () => setAllEnabled(set, true),
+        disableAll: (operationNames) => setAllEnabled(set, false, operationNames),
+        enableAll: (operationNames) => setAllEnabled(set, true, operationNames),
 
         filter: "all" as FilterOption,
+
+        forgetPanelMock: (operationName) => {
+          set((state) => {
+            const capturedResponseData = new Map(state.capturedResponseData);
+            const seenOperations = new Set(state.seenOperations);
+            return {
+              capturedResponseData: capturedResponseData.delete(operationName)
+                ? capturedResponseData
+                : state.capturedResponseData,
+              operations: withoutKey(state.operations, operationName),
+              panelMocks: withoutKey(state.panelMocks, operationName),
+              seenOperations: seenOperations.delete(operationName)
+                ? seenOperations
+                : state.seenOperations,
+            };
+          });
+        },
 
         isGrouped: true,
 
@@ -351,11 +420,13 @@ export const useMockStore = create<MockStoreState>()(
         resetOverrides: (operationName) => {
           updateOperation(set, operationName, {
             customHeaders: null,
+            customHeadersVariantId: undefined,
             customJsonOverride: null,
             customJsonOverrideVariantId: undefined,
             delay: 0,
             errorOverride: null,
             statusCode: null,
+            statusCodeVariantId: undefined,
           });
         },
 
@@ -365,23 +436,42 @@ export const useMockStore = create<MockStoreState>()(
           updateOperation(set, operationName, {
             activeVariantId: variantId,
             customHeaders: null,
+            customHeadersVariantId: undefined,
             customJsonOverride: null,
             customJsonOverrideVariantId: undefined,
             errorOverride: null,
             statusCode: null,
+            statusCodeVariantId: undefined,
           });
         },
 
-        setCapturedResponse: (operationName, json) => {
+        setCapturedResponse: (operationName, variantId, answer) => {
           set((state) => {
+            const ofOperation = state.capturedResponseData.get(operationName);
+            const known = ofOperation?.get(variantId);
+            const held: CapturedResponse = { ...known, ...answer };
+            if (answer.json === null && known?.json != null) {
+              held.json = known.json;
+            }
+            if (
+              known &&
+              known.json === held.json &&
+              known.status === held.status &&
+              sameHeaders(known.headers, held.headers)
+            ) {
+              return state;
+            }
             const next = new Map(state.capturedResponseData);
-            next.set(operationName, json);
+            next.set(operationName, new Map(ofOperation).set(variantId, held));
             return { capturedResponseData: next };
           });
         },
 
-        setCustomHeaders: (operationName, headers) => {
-          updateOperation(set, operationName, { customHeaders: headers });
+        setCustomHeaders: (operationName, headers, variantId) => {
+          updateOperation(set, operationName, {
+            customHeaders: headers,
+            customHeadersVariantId: headers === null ? undefined : variantId,
+          });
         },
 
         setCustomJsonOverride: (operationName, json, variantId) => {
@@ -415,8 +505,11 @@ export const useMockStore = create<MockStoreState>()(
           set({ sort });
         },
 
-        setStatusCode: (operationName, statusCode) => {
-          updateOperation(set, operationName, { statusCode });
+        setStatusCode: (operationName, statusCode, variantId) => {
+          updateOperation(set, operationName, {
+            statusCode,
+            statusCodeVariantId: statusCode === null ? undefined : variantId,
+          });
         },
 
         setUnmockedResponse: (key, status, responseJson) => {
@@ -504,12 +597,20 @@ export const useMockStore = create<MockStoreState>()(
 );
 
 // Pick up changes made in another tab, so a stale tab does not overwrite them
-// with its own copy on its next write.
+// with its own copy on its next write. The mocks of this tab answer with them
+// from then on, so the adapters are told, as they are for a change made here:
+// without it the page keeps showing what it fetched before.
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (event) => {
-    if (event.key === persistenceKey) {
-      void useMockStore.persist.rehydrate();
+    if (event.key !== persistenceKey) {
+      return;
     }
+    const before = useMockStore.getState().operations;
+    void Promise.resolve(useMockStore.persist.rehydrate()).then(() => {
+      for (const update of updatesBetween(before, useMockStore.getState().operations)) {
+        dispatchMockUpdate(update.operationName, update.changeType);
+      }
+    });
   });
 }
 

@@ -52,6 +52,8 @@ test.describe("Unmocked requests", () => {
     await expect(mockRow).toHaveCount(0);
     await expect(otherMockRow).toHaveCount(0);
     await expect(other.getByText("Select an operation to configure")).toBeVisible();
+    // Its page is told, as the first tab's is: it asks again and the network answers.
+    await expect(other.getByTestId("unmocked-example-answer")).toHaveText("berry-1");
 
     // The second tab saves its state again. Its copy must not bring the mock back.
     const toggle = other
@@ -60,6 +62,14 @@ test.describe("Unmocked requests", () => {
       .getByRole("button", { name: /Toggle.*mock/u });
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    // Nor does it bring back the deleted mock's settings, for a later mock of that name to take.
+    const savedNames = await other.evaluate(() => {
+      const key = Object.keys(localStorage).find((name) => name.startsWith("msw-devtools-store"));
+      const saved = JSON.parse((key && localStorage.getItem(key)) || "{}");
+      return Object.keys(saved.state?.operations ?? {});
+    });
+    expect(savedNames).toContain("GET Mimikyu");
+    expect(savedNames).not.toContain(UNMOCKED_MOCK_NAME);
 
     for (const tab of [page, other]) {
       await tab.reload();

@@ -109,7 +109,7 @@ const FEATURES: {
   {
     demo: ToggleMocksDemo,
     description:
-      "Enable or disable individual mock handlers with a single click. Disabled handlers pass requests straight through to the real network, so you can test real vs. mocked responses side by side — no code changes, no restarts.",
+      "Enable or disable individual mock handlers with a single click. Disabled handlers pass requests straight through to the real network, so you can test real vs. mocked responses side by side — no code changes, no restarts. All on and All off switch the mocks the panel lists, and leave what is saved for a mock of a route that is not loaded.",
     icon: () => <ToggleRight className="size-[1cap]" size={ICON_SIZE} />,
     title: "Toggle Mocks",
   },
@@ -123,14 +123,14 @@ const FEATURES: {
   {
     demo: LiveOverridesDemo,
     description:
-      "Edit response JSON, status codes, headers and delays directly in the panel. Need to test how your UI handles a 500? A missing field? Just change it and the response updates instantly — no handler code to touch. An override changes only what it names: header overrides are merged into the handler's own headers, a content-type set there is kept next to a JSON override, and a content-length is ignored. The list marks each mock you have changed, and Reset all puts a mock back.",
+      "Edit response JSON, status codes, headers and delays directly in the panel. Need to test how your UI handles a 500? A missing field? Just change it and the response updates instantly — no handler code to touch. Until you override it, the status field shows the status the selected variant answered with. A status outside 200 to 599 is not served, and the status field and the list say so. An override changes only what it names: header overrides are merged into the handler's own headers, which the panel lists above them, a content-type set there is kept next to a JSON override, and a content-length is ignored. The list marks each mock you have changed, and Reset all puts a mock back. A change made while a delayed answer waits applies to that answer.",
     icon: () => <PenLine className="size-[1cap]" size={ICON_SIZE} />,
     title: "Live Overrides",
   },
   {
     demo: LiveTrackingDemo,
     description:
-      "Every intercepted request is tracked in real time. Operations that are actively being called on the current page get a LIVE badge, whether their mock is on or off, so you can see at a glance which handlers are actually in use.",
+      "Every intercepted request is tracked in real time. Operations that are actively being called on the current page get a LIVE badge, whether their mock is on or off, so you can see at a glance which handlers are actually in use. The page is the pathname, or the route a hash router keeps in the hash (#/users).",
     icon: (rowRef) => <AnimatedFeatureIcon icon={RadioIcon} rowRef={rowRef} />,
     title: "LIVE Tracking",
   },

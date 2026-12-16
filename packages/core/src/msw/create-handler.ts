@@ -4,10 +4,10 @@ import type { HandlerVariant, MockOperationDescriptor } from "#/registry/types";
 import {
   isGraphQLDescriptor,
   isRestDescriptor,
-  jsonOverrideFor,
+  overridesFor,
   resolveActiveVariant,
 } from "#/registry/types";
-import { useMockStore } from "#/store/store";
+import { isServedStatus, useMockStore } from "#/store/store";
 import type { ErrorOverride, OperationMockConfig } from "#/store/types";
 import { createGraphqlHandlerFrom, getHandlerResolver, isGraphqlHandler } from "./msw-internals";
 import { trackOperationRequest } from "./operation-tracker";
@@ -30,10 +30,6 @@ const buildErrorResponse = (code: number): Response =>
 // Status code overrides
 // ---------------------------------------------------------------------------
 
-/** The `Response` constructor only accepts status codes in this range. */
-const MIN_STATUS_CODE = 200;
-const MAX_STATUS_CODE = 599;
-
 /** Statuses that must not carry a body (the `Response` constructor throws otherwise). */
 const NULL_BODY_STATUS_CODES = new Set([204, 205, 304]);
 
@@ -43,12 +39,7 @@ const NULL_BODY_STATUS_CODES = new Set([204, 205, 304]);
  * rather than crashing the resolver.
  */
 const resolveStatusOverride = (statusCode: number | null): number | null =>
-  statusCode != null &&
-  Number.isInteger(statusCode) &&
-  statusCode >= MIN_STATUS_CODE &&
-  statusCode <= MAX_STATUS_CODE
-    ? statusCode
-    : null;
+  statusCode != null && isServedStatus(statusCode) ? statusCode : null;
 
 // ---------------------------------------------------------------------------
 // Response capture — store the handler's JSON body for the editor
@@ -109,16 +100,23 @@ export const readJsonForEditor = async (
   }
 };
 
-const storeCaptured = (operationName: string, json: { value: unknown } | undefined): void => {
-  if (json) {
-    useMockStore.getState().setCapturedResponse(operationName, JSON.stringify(json.value, null, 2));
-  }
+/** The mock an answer is captured for, and the variant that gave the answer. */
+interface CaptureTarget {
+  operationName: string;
+  variantId: string;
+}
+
+/** Records the answer for the editor; `json` is undefined when it had no JSON to show. */
+const storeCaptured = (target: CaptureTarget, json: { value: unknown } | undefined): void => {
+  useMockStore.getState().setCapturedResponse(target.operationName, target.variantId, {
+    json: json ? JSON.stringify(json.value, null, 2) : null,
+  });
 };
 
 /** Fire-and-forget capture of a body the client will not receive. */
-const captureUnsentBody = (operationName: string, response: Response): void => {
+const captureUnsentBody = (target: CaptureTarget, response: Response): void => {
   readJsonForEditor(response)
-    .then((json) => storeCaptured(operationName, json))
+    .then((json) => storeCaptured(target, json))
     .catch(() => {
       // The handler's stream failed — skip capture
     });
@@ -130,17 +128,16 @@ const captureUnsentBody = (operationName: string, response: Response): void => {
  * cancel by the client reaches the handler's stream, so a streamed response
  * behaves as it does without the devtools.
  */
-const bodyToPassOn = (operationName: string, response: Response): ReadableStream | null => {
+const bodyToPassOn = (target: CaptureTarget, response: Response): ReadableStream | null => {
   if (!(response.body && isJsonResponse(response))) {
+    storeCaptured(target, undefined);
     return response.body;
   }
   let chunks: Uint8Array[] | null = [];
   let size = 0;
   const copy = new TransformStream<Uint8Array, Uint8Array>({
     flush: () => {
-      if (chunks) {
-        storeCaptured(operationName, parseChunks(chunks, size));
-      }
+      storeCaptured(target, chunks ? parseChunks(chunks, size) : undefined);
     },
     transform: (chunk, controller) => {
       size += chunk.byteLength;
@@ -169,6 +166,15 @@ const copyHeaders = (source: Headers): Headers => {
     headers.append(name, value);
   });
   return headers;
+};
+
+/** The headers as `[name, value]` pairs, a header that is sent twice listed twice. */
+export const headerPairs = (source: Headers): [string, string][] => {
+  const pairs: [string, string][] = [];
+  source.forEach((value, name) => {
+    pairs.push([name, value]);
+  });
+  return pairs;
 };
 
 /** Headers that describe the body's bytes, so they go when the body does. */
@@ -233,7 +239,7 @@ const jsonResponse = (value: unknown, init: ResponseInit & { headers: Headers })
  * (204, 205, 304) empties it.
  */
 const applyOverrides = (
-  operationName: string,
+  target: CaptureTarget,
   original: Response,
   config: OperationMockConfig
 ): Response => {
@@ -242,6 +248,11 @@ const applyOverrides = (
   if (original.type === "error" || original.headers.get("x-msw-intention") === "passthrough") {
     return original;
   }
+  // The panel shows what the handler answered with, next to what it overrides.
+  useMockStore.getState().setCapturedResponse(target.operationName, target.variantId, {
+    headers: headerPairs(original.headers),
+    status: original.status,
+  });
   const jsonOverride = parseJsonOverride(config.customJsonOverride);
   const hasHeaderOverride = config.customHeaders != null && config.customHeaders !== "";
   const statusOverride = resolveStatusOverride(config.statusCode);
@@ -249,13 +260,15 @@ const applyOverrides = (
   if (!(jsonOverride || statusOverride != null || hasHeaderOverride)) {
     // Nothing to override: the handler's own response, unless its JSON body
     // has to be copied for the editor on the way.
-    return original.body && isJsonResponse(original)
-      ? new HttpResponse(bodyToPassOn(operationName, original), {
-          headers: copyHeaders(original.headers),
-          status: original.status,
-          statusText: original.statusText,
-        })
-      : original;
+    if (!(original.body && isJsonResponse(original))) {
+      storeCaptured(target, undefined);
+      return original;
+    }
+    return new HttpResponse(bodyToPassOn(target, original), {
+      headers: copyHeaders(original.headers),
+      status: original.status,
+      statusText: original.statusText,
+    });
   }
 
   const status = statusOverride ?? original.status;
@@ -281,14 +294,14 @@ const applyOverrides = (
       : { headers, status };
 
   if (isEmptied) {
-    captureUnsentBody(operationName, original);
+    captureUnsentBody(target, original);
     return new HttpResponse(null, init);
   }
   if (isReplaced) {
-    captureUnsentBody(operationName, original);
+    captureUnsentBody(target, original);
     return jsonResponse(jsonOverride.value, init);
   }
-  return new HttpResponse(bodyToPassOn(operationName, original), init);
+  return new HttpResponse(bodyToPassOn(target, original), init);
 };
 
 // ---------------------------------------------------------------------------
@@ -342,6 +355,28 @@ const callResolver = async (
 // Core handler resolution — shared logic for REST and GraphQL wrappers
 // ---------------------------------------------------------------------------
 
+/**
+ * The configuration a request is answered with, or none when the mock is off.
+ * A delayed answer is given with what the panel holds once the delay is over:
+ * a mock switched off, an error forced, a variant picked or an override set
+ * while the answer waits applies to it. The wait itself is the delay that was
+ * set when the request came.
+ */
+const configToAnswerWith = async (
+  operationName: string
+): Promise<OperationMockConfig | undefined> => {
+  const asked = useMockStore.getState().operations[operationName];
+  if (!asked?.enabled) {
+    return undefined;
+  }
+  if (asked.delay <= 0) {
+    return asked;
+  }
+  await delay(asked.delay);
+  const now = useMockStore.getState().operations[operationName];
+  return now?.enabled ? now : undefined;
+};
+
 const resolveAndRespond = async (
   descriptor: MockOperationDescriptor,
   resolverInfo: unknown
@@ -350,14 +385,9 @@ const resolveAndRespond = async (
   // a request is known to belong to this operation, switched on or not.
   trackOperationRequest(descriptor.operationName, (resolverInfo as { request: Request }).request);
 
-  const config = useMockStore.getState().operations[descriptor.operationName];
-  if (!config?.enabled) {
+  const config = await configToAnswerWith(descriptor.operationName);
+  if (!config) {
     return passthrough() as unknown as Response;
-  }
-
-  // Apply delay
-  if (config.delay > 0) {
-    await delay(config.delay);
   }
 
   // Error override takes priority
@@ -388,10 +418,11 @@ const resolveAndRespond = async (
   }
 
   // Apply user overrides (custom JSON, status code, headers)
-  return applyOverrides(descriptor.operationName, response, {
-    ...config,
-    customJsonOverride: jsonOverrideFor(config, variant),
-  });
+  return applyOverrides(
+    { operationName: descriptor.operationName, variantId: variant.id },
+    response,
+    overridesFor(config, variant)
+  );
 };
 
 // ---------------------------------------------------------------------------

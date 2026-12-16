@@ -10,6 +10,7 @@ import {
 } from "./helpers";
 
 const LIVE_FILTER_REGEX = /^live$/iu;
+const LIVE_BADGE_REGEX = /^LIVE$/u;
 
 /**
  * Get operation names currently shown in the devtools panel.
@@ -73,6 +74,35 @@ test.describe("LIVE badges per playground page", () => {
     for (const op of PAGE_OPERATIONS.query) {
       expect(combined).not.toContain(op);
     }
+  });
+
+  test("a link to another route of a hash router empties the LIVE badges", async ({ page }) => {
+    await page.goto("./playground/query");
+    await waitForDemoReady(page);
+    await openDevToolsPanel(page);
+    await waitForLiveBadges(page, 6);
+
+    // What following <a href="#/orders"> does. A hash router has one pathname for every page.
+    await page.evaluate(() => {
+      window.location.hash = "#/orders";
+    });
+
+    await expect(page).toHaveURL(/#\/orders$/u);
+    await expect(page.locator("span").filter({ hasText: LIVE_BADGE_REGEX })).toHaveCount(0);
+  });
+
+  test("a hash that names a place on the page keeps the LIVE badges", async ({ page }) => {
+    await page.goto("./playground/query");
+    await waitForDemoReady(page);
+    await openDevToolsPanel(page);
+    await waitForLiveBadges(page, 6);
+
+    await page.evaluate(() => {
+      window.location.hash = "#pricing";
+    });
+    await expect(page).toHaveURL(/#pricing$/u);
+
+    await expect(page.locator("span").filter({ hasText: LIVE_BADGE_REGEX })).toHaveCount(6);
   });
 
   test("URQL page operations are detected as LIVE", async ({ page }) => {

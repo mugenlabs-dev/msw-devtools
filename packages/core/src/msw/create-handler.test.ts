@@ -79,6 +79,19 @@ const run = async (handler: ReturnType<typeof createDynamicHandler>, request: Re
 
 const restRequest = () => new Request("http://localhost/api/users");
 
+/**
+ * What the panel holds for the mock, as `[variant id, what it gave]` pairs.
+ * The headers are left out: `ownHeadersFor` reads them.
+ */
+const capturedFor = (operationName: string) =>
+  [...(useMockStore.getState().capturedResponseData.get(operationName) ?? [])].map(
+    ([variantId, { headers: _headers, ...answer }]): [string, typeof answer] => [variantId, answer]
+  );
+
+/** The headers the panel holds as the handler's own, for a variant of the mock. */
+const ownHeadersFor = (operationName: string, variantId = "variant-0") =>
+  useMockStore.getState().capturedResponseData.get(operationName)?.get(variantId)?.headers;
+
 const graphqlRequest = (operationName: string) =>
   new Request("http://localhost/graphql", {
     body: JSON.stringify({
@@ -262,6 +275,133 @@ describe("createDynamicHandler", () => {
     });
   });
 
+  describe("a change made while a delayed answer waits", () => {
+    const twoVariants = (calls: string[] = []) =>
+      restDescriptor({
+        variants: [
+          {
+            handler: http.get("http://localhost/api/users", () => {
+              calls.push("variant-0");
+              return HttpResponse.json({ users: [1, 2] });
+            }),
+            id: "variant-0",
+            label: "Default",
+          },
+          {
+            handler: http.get("http://localhost/api/users", () => {
+              calls.push("variant-1");
+              return HttpResponse.text("Not found", { status: 404 });
+            }),
+            id: "variant-1",
+            label: "Not found",
+          },
+        ],
+      });
+
+    /** Answers a request with a delay set, and makes `change` while the answer waits. */
+    const answerWhile = async (
+      descriptor: RestMockDescriptor,
+      change: (store: ReturnType<typeof useMockStore.getState>) => void
+    ) => {
+      configure(descriptor.operationName, { delay: 250 });
+      vi.mocked(delay).mockImplementationOnce(async () => {
+        change(useMockStore.getState());
+        await Promise.resolve();
+      });
+      return await run(createDynamicHandler(descriptor), restRequest());
+    };
+
+    it("leaves the request to the network when the mock is switched off", async () => {
+      const calls: string[] = [];
+      const descriptor = twoVariants(calls);
+
+      const response = await answerWhile(descriptor, (store) =>
+        store.setEnabled(descriptor.operationName, false)
+      );
+
+      expect(response?.headers.get("x-msw-intention")).toBe("passthrough");
+      expect(calls).toStrictEqual([]);
+    });
+
+    it("leaves the request to the network when the mock is removed", async () => {
+      const descriptor = twoVariants();
+
+      const response = await answerWhile(descriptor, () =>
+        useMockStore.setState({ operations: {} })
+      );
+
+      expect(response?.headers.get("x-msw-intention")).toBe("passthrough");
+    });
+
+    it("answers with an error that was forced", async () => {
+      const calls: string[] = [];
+      const descriptor = twoVariants(calls);
+
+      const response = await answerWhile(descriptor, (store) =>
+        store.setErrorOverride(descriptor.operationName, 500)
+      );
+
+      expect(response?.status).toBe(500);
+      expect(calls).toStrictEqual([]);
+    });
+
+    it("answers with the handler once a forced error is taken away", async () => {
+      const descriptor = twoVariants();
+      configure(descriptor.operationName, { delay: 250, errorOverride: 500 });
+      vi.mocked(delay).mockImplementationOnce(async () => {
+        useMockStore.getState().setErrorOverride(descriptor.operationName, null);
+        await Promise.resolve();
+      });
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(response?.status).toBe(200);
+      await expect(response?.json()).resolves.toStrictEqual({ users: [1, 2] });
+    });
+
+    it("answers with the variant that was picked, and tells the panel it was that one", async () => {
+      const calls: string[] = [];
+      const descriptor = twoVariants(calls);
+
+      const response = await answerWhile(descriptor, (store) =>
+        store.setActiveVariant(descriptor.operationName, "variant-1")
+      );
+
+      expect(response?.status).toBe(404);
+      await expect(response?.text()).resolves.toBe("Not found");
+      expect(calls).toStrictEqual(["variant-1"]);
+      expect(capturedFor(descriptor.operationName)).toStrictEqual([
+        ["variant-1", { json: null, status: 404 }],
+      ]);
+    });
+
+    it("applies a status, a header and a body that were set", async () => {
+      const descriptor = twoVariants();
+
+      const response = await answerWhile(descriptor, (store) => {
+        store.setStatusCode(descriptor.operationName, 201);
+        store.setCustomHeaders(descriptor.operationName, '{"x-late":"1"}');
+        store.setCustomJsonOverride(descriptor.operationName, '{"users":[]}', "variant-0");
+      });
+
+      expect(response?.status).toBe(201);
+      expect(response?.headers.get("x-late")).toBe("1");
+      await expect(response?.json()).resolves.toStrictEqual({ users: [] });
+    });
+
+    it("waits once, for the delay that was set when the request came", async () => {
+      const descriptor = twoVariants();
+
+      const response = await answerWhile(descriptor, (store) =>
+        store.setDelay(descriptor.operationName, 5000)
+      );
+
+      expect(delay).toHaveBeenCalledOnce();
+      expect(delay).toHaveBeenCalledWith(250);
+      expect(response?.status).toBe(200);
+    });
+  });
+
   describe("JSON override", () => {
     it("replaces the body with a valid JSON override", async () => {
       const descriptor = restDescriptor();
@@ -297,6 +437,54 @@ describe("createDynamicHandler", () => {
 
       expect(response?.status).toBe(201);
       await expect(response?.json()).resolves.toStrictEqual({ users: [1, 2] });
+    });
+
+    it("leaves out a status and headers written for a variant that no longer answers", async () => {
+      const descriptor = restDescriptor();
+      configure(descriptor.operationName, {
+        activeVariantId: "renamed-since",
+        customHeaders: '{"x-old":"1"}',
+        customHeadersVariantId: "renamed-since",
+        statusCode: 404,
+        statusCodeVariantId: "renamed-since",
+      });
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(response?.status).toBe(200);
+      expect(response?.headers.get("x-old")).toBeNull();
+      await expect(response?.json()).resolves.toStrictEqual({ users: [1, 2] });
+    });
+
+    it("applies a status and headers written for the variant that answers", async () => {
+      const descriptor = restDescriptor();
+      configure(descriptor.operationName, {
+        customHeaders: '{"x-mine":"1"}',
+        customHeadersVariantId: "variant-0",
+        statusCode: 404,
+        statusCodeVariantId: "variant-0",
+      });
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(response?.status).toBe(404);
+      expect(response?.headers.get("x-mine")).toBe("1");
+    });
+
+    it("leaves out one override and applies another, each by the variant it was written for", async () => {
+      const descriptor = restDescriptor();
+      configure(descriptor.operationName, {
+        activeVariantId: "renamed-since",
+        customHeaders: '{"x-mine":"1"}',
+        customHeadersVariantId: "variant-0",
+        statusCode: 404,
+        statusCodeVariantId: "renamed-since",
+      });
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(response?.status).toBe(200);
+      expect(response?.headers.get("x-mine")).toBe("1");
     });
 
     it("falls back to the handler body when the override is not valid JSON", async () => {
@@ -495,9 +683,9 @@ describe("createDynamicHandler", () => {
       const response = await run(createDynamicHandler(descriptor), restRequest());
 
       expect(response?.headers.get("content-type")).toBe("text/event-stream");
-      expect(useMockStore.getState().capturedResponseData.has(descriptor.operationName)).toBe(
-        false
-      );
+      expect(capturedFor(descriptor.operationName)).toStrictEqual([
+        ["variant-0", { json: null, status: 200 }],
+      ]);
     });
 
     it("returns a never-ending stream with a status override", async () => {
@@ -517,8 +705,220 @@ describe("createDynamicHandler", () => {
       const response = await run(createDynamicHandler(descriptor), restRequest());
       await response?.text();
 
-      const captured = useMockStore.getState().capturedResponseData.get(descriptor.operationName);
-      expect(JSON.parse(captured ?? "null")).toStrictEqual({ users: [1, 2] });
+      const captured = capturedFor(descriptor.operationName);
+      expect(captured.map(([variantId]) => variantId)).toStrictEqual(["variant-0"]);
+      expect(JSON.parse(captured[0]?.[1].json ?? "null")).toStrictEqual({ users: [1, 2] });
+    });
+
+    it("does not leave one variant's JSON for the editor once another answers without JSON", async () => {
+      const descriptor = restDescriptor({
+        variants: [
+          {
+            handler: http.get("http://localhost/api/users", () => HttpResponse.json({ id: 1 })),
+            id: "variant-0",
+            label: "Default",
+          },
+          {
+            handler: http.get("http://localhost/api/users", () =>
+              HttpResponse.text("Not found", { status: 404 })
+            ),
+            id: "not-found",
+            label: "Not found",
+          },
+        ],
+      });
+      const handler = createDynamicHandler(descriptor);
+      const captured = () => capturedFor(descriptor.operationName);
+      configure(descriptor.operationName);
+      const first = await run(handler, restRequest());
+      await first?.text();
+      expect(captured()).toStrictEqual([["variant-0", { json: '{\n  "id": 1\n}', status: 200 }]]);
+
+      configure(descriptor.operationName, { activeVariantId: "not-found" });
+      const second = await run(handler, restRequest());
+
+      await expect(second?.text()).resolves.toBe("Not found");
+      // Each variant holds its own: the editor shows the selected one's.
+      expect(captured()).toStrictEqual([
+        ["variant-0", { json: '{\n  "id": 1\n}', status: 200 }],
+        ["not-found", { json: null, status: 404 }],
+      ]);
+    });
+
+    it("keeps what the selected variant gave when a slow answer of the one before arrives", async () => {
+      let answerSlowly: () => void = () => undefined;
+      const slow = new Promise<void>((resolve) => {
+        answerSlowly = resolve;
+      });
+      let asked: () => void = () => undefined;
+      const defaultWasAsked = new Promise<void>((resolve) => {
+        asked = resolve;
+      });
+      const descriptor = restDescriptor({
+        variants: [
+          {
+            handler: http.get("http://localhost/api/users", async () => {
+              asked();
+              await slow;
+              return HttpResponse.json({ id: 1 });
+            }),
+            id: "variant-0",
+            label: "Default",
+          },
+          {
+            handler: http.get("http://localhost/api/users", () =>
+              HttpResponse.text("Not found", { status: 404 })
+            ),
+            id: "not-found",
+            label: "Not found",
+          },
+        ],
+      });
+      const handler = createDynamicHandler(descriptor);
+      configure(descriptor.operationName);
+      const first = run(handler, restRequest());
+      await defaultWasAsked;
+
+      configure(descriptor.operationName, { activeVariantId: "not-found" });
+      await run(handler, restRequest());
+      answerSlowly();
+      await (await first)?.text();
+
+      expect(capturedFor(descriptor.operationName)).toStrictEqual([
+        ["not-found", { json: null, status: 404 }],
+        ["variant-0", { json: '{\n  "id": 1\n}', status: 200 }],
+      ]);
+    });
+
+    it("notes an answer without JSON, and the handler's own status, when a status override is set", async () => {
+      const descriptor = restDescriptor({
+        variants: [
+          {
+            handler: http.get("http://localhost/api/users", () => HttpResponse.text("Not found")),
+            id: "variant-0",
+            label: "Default",
+          },
+        ],
+      });
+      configure(descriptor.operationName, { statusCode: 404 });
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(response?.status).toBe(404);
+      expect(capturedFor(descriptor.operationName)).toStrictEqual([
+        ["variant-0", { json: null, status: 200 }],
+      ]);
+    });
+
+    it("tells the panel the handler's status before the client has read the body", async () => {
+      const descriptor = restDescriptor({
+        variants: [
+          {
+            handler: http.get("http://localhost/api/users", () =>
+              HttpResponse.json({ id: 3 }, { status: 201 })
+            ),
+            id: "variant-0",
+            label: "Default",
+          },
+        ],
+      });
+      configure(descriptor.operationName);
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(capturedFor(descriptor.operationName)).toStrictEqual([["variant-0", { status: 201 }]]);
+
+      await response?.text();
+
+      expect(capturedFor(descriptor.operationName)).toStrictEqual([
+        ["variant-0", { json: '{\n  "id": 3\n}', status: 201 }],
+      ]);
+    });
+
+    it("tells the panel the handler's own headers, not the ones set in the panel", async () => {
+      const descriptor = restDescriptor({
+        variants: [
+          {
+            // A plain Response: what MSW's own helpers add to the headers differs by version.
+            handler: http.get(
+              "http://localhost/api/users",
+              () =>
+                new Response("a,b", {
+                  headers: { "content-type": "text/csv", "x-total-count": "2" },
+                })
+            ),
+            id: "variant-0",
+            label: "Default",
+          },
+        ],
+      });
+      configure(descriptor.operationName, {
+        customHeaders: '{"x-total-count":"9","x-added":"1"}',
+      });
+
+      const response = await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(response?.headers.get("x-total-count")).toBe("9");
+      expect(response?.headers.get("x-added")).toBe("1");
+      expect(ownHeadersFor(descriptor.operationName)).toStrictEqual([
+        ["content-type", "text/csv"],
+        ["x-total-count", "2"],
+      ]);
+    });
+
+    it("lists a header the handler sends twice as two headers", async () => {
+      const descriptor = restDescriptor({
+        variants: [
+          {
+            handler: http.get("http://localhost/api/users", () => {
+              const headers = new Headers({ "content-type": "text/plain" });
+              headers.append("set-cookie", "a=1");
+              headers.append("set-cookie", "b=2");
+              return new HttpResponse("ok", { headers });
+            }),
+            id: "variant-0",
+            label: "Default",
+          },
+        ],
+      });
+      configure(descriptor.operationName);
+
+      await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(ownHeadersFor(descriptor.operationName)).toStrictEqual([
+        ["content-type", "text/plain"],
+        ["set-cookie", "a=1"],
+        ["set-cookie", "b=2"],
+      ]);
+    });
+
+    it("tells the panel nothing of a handler it does not ask: a forced error, a mock switched off", async () => {
+      const descriptor = restDescriptor();
+      const handler = createDynamicHandler(descriptor);
+
+      configure(descriptor.operationName, { errorOverride: 500 });
+      await run(handler, restRequest());
+      configure(descriptor.operationName, { enabled: false });
+      await run(handler, restRequest());
+
+      expect(capturedFor(descriptor.operationName)).toStrictEqual([]);
+    });
+
+    it("tells the panel nothing of a handler that answers with a network error", async () => {
+      const descriptor = restDescriptor({
+        variants: [
+          {
+            handler: http.get("http://localhost/api/users", () => HttpResponse.error()),
+            id: "variant-0",
+            label: "Default",
+          },
+        ],
+      });
+      configure(descriptor.operationName, { statusCode: 404 });
+
+      await run(createDynamicHandler(descriptor), restRequest());
+
+      expect(capturedFor(descriptor.operationName)).toStrictEqual([]);
     });
   });
 

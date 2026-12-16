@@ -26,7 +26,8 @@ export interface VariantSelectorProps {
 
 export interface StatusCodeInputProps {
   config: OperationMockConfig;
-  effectiveStatusCode: number;
+  /** The status override, or else the status the variant answered with. `null` until it has answered. */
+  effectiveStatusCode: number | null;
   onStatusCodeChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onStatusCodeReset: () => void;
   operationName: string;
@@ -39,12 +40,19 @@ export interface HeadersEditorProps {
   onHeadersChange: (headers: string | null) => void;
   onHeadersReset: () => void;
   operationName: string;
+  /**
+   * The headers the mock itself answers with, which the typed ones are merged
+   * into. Not given until the selected variant has answered.
+   */
+  ownHeaders?: [string, string][] | undefined;
 }
 
 export interface DetailDerivedState {
   effectiveHeaders: string;
-  effectiveStatusCode: number;
+  effectiveStatusCode: number | null;
   hasHeadersOverride: boolean;
   isErrorOverrideActive: boolean;
+  /** The headers the selected variant answered with. Not set until it has answered. */
+  ownHeaders: [string, string][] | undefined;
   typeBadge: { bg: string; color: string; label: string };
 }

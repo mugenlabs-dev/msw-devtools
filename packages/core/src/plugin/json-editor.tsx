@@ -200,6 +200,17 @@ export const JsonEditor = ({ value, onChange, onReset, hasOverride, schema }: Js
     [debouncer]
   );
 
+  // Reset also drops what was typed and not yet saved: text that is not JSON
+  // would otherwise stay in the field, and text still waiting to be saved
+  // would be saved after the reset and bring the override back.
+  const handleReset = () => {
+    debouncer.cancel();
+    isEditingRef.current = false;
+    setLocalValue(value);
+    setIsValid(true);
+    onReset();
+  };
+
   return (
     <div
       style={{
@@ -246,7 +257,7 @@ export const JsonEditor = ({ value, onChange, onReset, hasOverride, schema }: Js
           )}
           {hasOverride ? (
             <button
-              onClick={onReset}
+              onClick={handleReset}
               style={{
                 alignItems: "center",
                 background: resetHover.isHovered

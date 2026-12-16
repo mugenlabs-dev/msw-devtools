@@ -204,7 +204,7 @@ export const deletePanelMock = (operationName: string): void => {
   registered.delete(operationName);
   // The saved definition goes first: the worker restores saved mocks on every
   // registry change, and would register this one again.
-  useMockStore.getState().removePanelMock(operationName);
+  useMockStore.getState().forgetPanelMock(operationName);
   mockRegistry.unregister(operationName);
   dispatchMockUpdate(operationName, "toggle");
 };
@@ -232,14 +232,17 @@ export const restorePanelMocks = (): void => {
 /**
  * Brings the registered panel-made mocks in line with the saved ones. Another
  * tab that deletes a mock or makes one saves that, and this tab reads it: the
- * deleted mock stops answering here and the new one starts.
+ * deleted mock stops answering here and the new one starts. What this tab
+ * alone held for the deleted mock goes with it, as it does in the tab that
+ * deleted it.
  */
 export const syncPanelMocks = (): void => {
-  const saved = useMockStore.getState().panelMocks;
+  const store = useMockStore.getState();
   for (const operationName of [...registered.keys()]) {
-    if (isPanelMock(operationName) && !Object.hasOwn(saved, operationName)) {
+    if (isPanelMock(operationName) && !Object.hasOwn(store.panelMocks, operationName)) {
       registered.delete(operationName);
       mockRegistry.unregister(operationName);
+      store.forgetPanelMock(operationName);
     }
   }
   restorePanelMocks();

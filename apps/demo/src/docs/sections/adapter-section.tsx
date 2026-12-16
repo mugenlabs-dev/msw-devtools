@@ -19,11 +19,13 @@ export const AdapterSection = () => (
       <code className={inlineCode}>headers-override</code> so clients refetch the overridden
       response. All on / All off send one event whose{" "}
       <code className={inlineCode}>operationName</code> is{" "}
-      <code className={inlineCode}>ALL_OPERATIONS</code> (<code className={inlineCode}>*</code>).
-      Built-in cache adapters ignore the name and refetch everything; custom adapters that compare{" "}
-      <code className={inlineCode}>operationName</code> with <code className={inlineCode}>===</code>{" "}
-      miss those bulk events — use <code className={inlineCode}>affectsOperation(event, name)</code>{" "}
-      instead.
+      <code className={inlineCode}>ALL_OPERATIONS</code> (<code className={inlineCode}>*</code>). A
+      change made in another tab dispatches the same event in this one: with the name of the mock
+      when one changed, and once with <code className={inlineCode}>ALL_OPERATIONS</code> when
+      several did. Built-in cache adapters ignore the name and refetch everything; custom adapters
+      that compare <code className={inlineCode}>operationName</code> with{" "}
+      <code className={inlineCode}>===</code> miss those bulk events — use{" "}
+      <code className={inlineCode}>affectsOperation(event, name)</code> instead.
     </p>
 
     {/* TanStack Query */}

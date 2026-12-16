@@ -68,6 +68,21 @@ describe("getOverrideMarks", () => {
     ).toStrictEqual(["201", "200 ms", "body", "headers"]);
   });
 
+  it("marks a status that is not served, so the row does not read as answering with it", () => {
+    expect(getOverrideMarks(config({ statusCode: 4 }), first)).toStrictEqual([
+      { label: "4?", title: "Status 4 is not served: use 200 to 599", tone: "error" },
+    ]);
+    expect(labels({ statusCode: 600 })).toStrictEqual(["600?"]);
+    expect(labels({ statusCode: 199 })).toStrictEqual(["199?"]);
+    expect(labels({ statusCode: 200.5 })).toStrictEqual(["200.5?"]);
+    expect(labels({ statusCode: 200 })).toStrictEqual(["200"]);
+    expect(labels({ statusCode: 599 })).toStrictEqual(["599"]);
+  });
+
+  it("does not list a status that is not served while an error is forced", () => {
+    expect(labels({ errorOverride: 500, statusCode: 4 })).toStrictEqual(["500"]);
+  });
+
   it("marks a forced error as an error and says it in full", () => {
     expect(getOverrideMarks(config({ errorOverride: 500 }), first)).toStrictEqual([
       { label: "500", title: "Answers with error 500", tone: "error" },
@@ -85,6 +100,18 @@ describe("getOverrideMarks", () => {
     const written = { customJsonOverride: "{}", customJsonOverrideVariantId: "second" };
     expect(labels(written, first)).toStrictEqual([]);
     expect(labels(written, second)).toStrictEqual(["body"]);
+  });
+
+  it("leaves out a status and headers written for a variant that is not answering", () => {
+    const written = {
+      customHeaders: "{}",
+      customHeadersVariantId: "second",
+      statusCode: 404,
+      statusCodeVariantId: "second",
+    };
+    expect(labels(written, first)).toStrictEqual([]);
+    expect(labels(written, second)).toStrictEqual(["404", "headers"]);
+    expect(hasOverrides(config(written), first)).toBe(false);
   });
 
   it("does not count an empty body", () => {

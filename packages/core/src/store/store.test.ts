@@ -1,4 +1,4 @@
-import { defaultConfig, MAX_UNMOCKED_REQUESTS, useMockStore } from "./store";
+import { defaultConfig, isServedStatus, MAX_UNMOCKED_REQUESTS, useMockStore } from "./store";
 
 const resetStore = () => {
   useMockStore.setState({
@@ -145,6 +145,85 @@ describe("mockStore - setStatusCode", () => {
   });
 });
 
+describe("isServedStatus", () => {
+  it("takes whole numbers from 200 to 599", () => {
+    expect([200, 204, 404, 599].map(isServedStatus)).toStrictEqual([true, true, true, true]);
+  });
+
+  it("refuses what a response cannot carry", () => {
+    expect([4, 42, 199, 600, 200.5, Number.NaN].map(isServedStatus)).toStrictEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+});
+
+describe("mockStore - the variant a status or headers override is written for", () => {
+  it("records the variant", () => {
+    resetStore();
+    useMockStore.getState().setStatusCode("GetUser", 404, "error");
+    useMockStore.getState().setCustomHeaders("GetUser", '{"x-a":"1"}', "error");
+
+    expect(useMockStore.getState().operations.GetUser).toMatchObject({
+      customHeaders: '{"x-a":"1"}',
+      customHeadersVariantId: "error",
+      statusCode: 404,
+      statusCodeVariantId: "error",
+    });
+  });
+
+  it("records none when none is given", () => {
+    resetStore();
+    useMockStore.getState().setStatusCode("GetUser", 404);
+    useMockStore.getState().setCustomHeaders("GetUser", "{}");
+
+    const config = useMockStore.getState().operations.GetUser;
+    expect(config.statusCodeVariantId).toBeUndefined();
+    expect(config.customHeadersVariantId).toBeUndefined();
+  });
+
+  it("forgets the variant when the override is cleared", () => {
+    resetStore();
+    useMockStore.getState().setStatusCode("GetUser", 404, "error");
+    useMockStore.getState().setCustomHeaders("GetUser", "{}", "error");
+    useMockStore.getState().setStatusCode("GetUser", null, "error");
+    useMockStore.getState().setCustomHeaders("GetUser", null, "error");
+
+    const config = useMockStore.getState().operations.GetUser;
+    expect(config.statusCodeVariantId).toBeUndefined();
+    expect(config.customHeadersVariantId).toBeUndefined();
+  });
+
+  it("forgets the variant when another one is selected or the mock is reset", () => {
+    resetStore();
+    useMockStore.getState().setStatusCode("GetUser", 404, "error");
+    useMockStore.getState().setCustomHeaders("GetUser", "{}", "error");
+    useMockStore.getState().setActiveVariant("GetUser", "success");
+
+    expect(useMockStore.getState().operations.GetUser).toMatchObject({
+      customHeaders: null,
+      customHeadersVariantId: undefined,
+      statusCode: null,
+      statusCodeVariantId: undefined,
+    });
+
+    useMockStore.getState().setStatusCode("GetUser", 404, "success");
+    useMockStore.getState().setCustomHeaders("GetUser", "{}", "success");
+    useMockStore.getState().resetOverrides("GetUser");
+
+    expect(useMockStore.getState().operations.GetUser).toMatchObject({
+      customHeaders: null,
+      customHeadersVariantId: undefined,
+      statusCode: null,
+      statusCodeVariantId: undefined,
+    });
+  });
+});
+
 describe("mockStore - setCustomHeaders", () => {
   it("sets custom headers JSON string", () => {
     resetStore();
@@ -180,6 +259,45 @@ describe("mockStore - enableAll / disableAll", () => {
     expect(operations.Op1.enabled).toBeFalsy();
     expect(operations.Op2.enabled).toBeFalsy();
     expect(operations.Op3.enabled).toBeFalsy();
+  });
+
+  it("switches only the named operations when names are given", () => {
+    resetStore();
+    setupMultipleOperations();
+    useMockStore.getState().disableAll();
+
+    useMockStore.getState().enableAll(["Op1", "Op3"]);
+    expect(
+      Object.entries(useMockStore.getState().operations).map(([name, { enabled }]) => [
+        name,
+        enabled,
+      ])
+    ).toStrictEqual([
+      ["Op1", true],
+      ["Op2", false],
+      ["Op3", true],
+    ]);
+
+    useMockStore.getState().disableAll(["Op3"]);
+    expect(useMockStore.getState().operations.Op1.enabled).toBe(true);
+    expect(useMockStore.getState().operations.Op3.enabled).toBe(false);
+  });
+
+  it("switches nothing for no names, and saves nothing for a name it does not know", () => {
+    resetStore();
+    setupMultipleOperations();
+    useMockStore.getState().disableAll();
+
+    useMockStore.getState().enableAll([]);
+    useMockStore.getState().enableAll(["NotSaved"]);
+
+    const { operations } = useMockStore.getState();
+    expect(Object.keys(operations)).toStrictEqual(["Op1", "Op2", "Op3"]);
+    expect(Object.values(operations).map((config) => config.enabled)).toStrictEqual([
+      false,
+      false,
+      false,
+    ]);
   });
 });
 
@@ -225,8 +343,8 @@ describe("mockStore - resetOverrides", () => {
     store.setEnabled("GetUser", true);
     store.setActiveVariant("GetUser", "empty");
     store.setDelay("GetUser", 1500);
-    store.setStatusCode("GetUser", 503);
-    store.setCustomHeaders("GetUser", '{"x-test":"1"}');
+    store.setStatusCode("GetUser", 503, "empty");
+    store.setCustomHeaders("GetUser", '{"x-test":"1"}', "empty");
     store.setCustomJsonOverride("GetUser", '{"id":1}', "empty");
     store.setErrorOverride("GetUser", 404);
     store.setDelay("Other", 200);
@@ -236,8 +354,10 @@ describe("mockStore - resetOverrides", () => {
     expect(useMockStore.getState().operations.GetUser).toStrictEqual({
       ...defaultConfig,
       activeVariantId: "empty",
+      customHeadersVariantId: undefined,
       customJsonOverrideVariantId: undefined,
       enabled: true,
+      statusCodeVariantId: undefined,
     });
     // Another mock is left alone.
     expect(useMockStore.getState().operations.Other?.delay).toBe(200);
@@ -408,6 +528,119 @@ describe("mockStore - unmocked requests", () => {
   });
 });
 
+describe("mockStore - captured responses", () => {
+  /** What is held for the mock, as `[variant id, what it gave]` pairs. */
+  const captured = () => [...(useMockStore.getState().capturedResponseData.get("GET /a") ?? [])];
+
+  beforeEach(() => {
+    useMockStore.setState({ capturedResponseData: new Map() });
+  });
+
+  it("keeps a variant's JSON under the variant that gave it", () => {
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: "{}" });
+
+    expect(captured()).toStrictEqual([["variant-0", { json: "{}" }]]);
+  });
+
+  it("keeps a variant's JSON when a later answer of its has none", () => {
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: "{}" });
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: null });
+
+    expect(captured()).toStrictEqual([["variant-0", { json: "{}" }]]);
+  });
+
+  it("replaces a variant's JSON with the JSON of a later answer of its", () => {
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: "{}" });
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: "[]" });
+
+    expect(captured()).toStrictEqual([["variant-0", { json: "[]" }]]);
+  });
+
+  it("keeps what one variant gave while another answers, with JSON or without", () => {
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: "{}" });
+    useMockStore.getState().setCapturedResponse("GET /a", "not-found", { json: null });
+
+    expect(captured()).toStrictEqual([
+      ["variant-0", { json: "{}" }],
+      ["not-found", { json: null }],
+    ]);
+
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: "[]" });
+
+    expect(captured()).toStrictEqual([
+      ["variant-0", { json: "[]" }],
+      ["not-found", { json: null }],
+    ]);
+  });
+
+  it("keeps the same state for an answer that tells nothing new", () => {
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: "{}" });
+    const before = useMockStore.getState().capturedResponseData;
+
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: "{}" });
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: null });
+
+    expect(useMockStore.getState().capturedResponseData).toBe(before);
+  });
+
+  it("holds the status the variant answered with next to its JSON", () => {
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { status: 201 });
+
+    expect(captured()).toStrictEqual([["variant-0", { status: 201 }]]);
+
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: "{}" });
+
+    expect(captured()).toStrictEqual([["variant-0", { json: "{}", status: 201 }]]);
+  });
+
+  it("takes the status of a later answer and keeps the JSON when that answer has none", () => {
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: "{}", status: 200 });
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { status: 404 });
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: null });
+
+    expect(captured()).toStrictEqual([["variant-0", { json: "{}", status: 404 }]]);
+  });
+
+  it("holds the headers the variant answered with, a header sent twice listed twice", () => {
+    const headers: [string, string][] = [
+      ["content-type", "application/json"],
+      ["set-cookie", "a=1"],
+      ["set-cookie", "b=2"],
+    ];
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { headers, status: 200 });
+
+    expect(captured()).toStrictEqual([["variant-0", { headers, status: 200 }]]);
+  });
+
+  it("keeps the same state for an answer with the same status and headers", () => {
+    const answer = (): { headers: [string, string][]; status: number } => ({
+      headers: [["content-type", "text/plain"]],
+      status: 200,
+    });
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", answer());
+    const before = useMockStore.getState().capturedResponseData;
+
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", answer());
+
+    expect(useMockStore.getState().capturedResponseData).toBe(before);
+
+    useMockStore
+      .getState()
+      .setCapturedResponse("GET /a", "variant-0", { headers: [["content-type", "text/csv"]] });
+
+    expect(captured()).toStrictEqual([
+      ["variant-0", { headers: [["content-type", "text/csv"]], status: 200 }],
+    ]);
+  });
+
+  it("holds one mock's answers apart from another's", () => {
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: "{}" });
+    useMockStore.getState().setCapturedResponse("GET /b", "variant-0", { json: "[]" });
+
+    expect(captured()).toStrictEqual([["variant-0", { json: "{}" }]]);
+  });
+});
+
 describe("mockStore - panel-made mocks", () => {
   const mock = {
     body: "{}",
@@ -431,12 +664,72 @@ describe("mockStore - panel-made mocks", () => {
     const store = useMockStore.getState();
     store.addPanelMock("GET /a", mock);
     store.addPanelMock("GET /b", mock);
-    store.setCapturedResponse("GET /a", "{}");
-    store.setCapturedResponse("GET /b", "{}");
+    store.setCapturedResponse("GET /a", "variant-0", { json: "{}" });
+    store.setCapturedResponse("GET /a", "empty", { json: "[]" });
+    store.setCapturedResponse("GET /b", "variant-0", { json: "{}" });
 
     store.removePanelMock("GET /a");
 
     expect(useMockStore.getState().panelMocks).toStrictEqual({ "GET /b": mock });
     expect([...useMockStore.getState().capturedResponseData.keys()]).toStrictEqual(["GET /b"]);
+  });
+
+  it("keeps the settings of a mock whose definition it forgets", () => {
+    const store = useMockStore.getState();
+    store.addPanelMock("GET /a", mock);
+    store.setEnabled("GET /a", true);
+
+    store.removePanelMock("GET /a");
+
+    expect(useMockStore.getState().operations["GET /a"]?.enabled).toBe(true);
+  });
+
+  describe("a deleted mock", () => {
+    beforeEach(() => {
+      useMockStore.setState({ seenOperations: new Set() });
+      const store = useMockStore.getState();
+      for (const name of ["GET /a", "GET /b"]) {
+        store.addPanelMock(name, mock);
+        store.setEnabled(name, true);
+        store.setStatusCode(name, 503);
+        store.setCapturedResponse(name, "variant-0", { json: "{}" });
+        store.markOperationSeen(name);
+      }
+    });
+
+    it("is forgotten altogether: its definition, settings, captured responses and LIVE mark", () => {
+      useMockStore.getState().forgetPanelMock("GET /a");
+
+      const state = useMockStore.getState();
+      expect(Object.keys(state.panelMocks)).toStrictEqual(["GET /b"]);
+      expect(Object.keys(state.operations)).toStrictEqual(["GET /b"]);
+      expect([...state.capturedResponseData.keys()]).toStrictEqual(["GET /b"]);
+      expect([...state.seenOperations]).toStrictEqual(["GET /b"]);
+    });
+
+    it("leaves the other mocks as they were", () => {
+      const before = useMockStore.getState();
+
+      before.forgetPanelMock("GET /a");
+
+      const after = useMockStore.getState();
+      expect(after.panelMocks["GET /b"]).toBe(before.panelMocks["GET /b"]);
+      expect(after.operations["GET /b"]).toBe(before.operations["GET /b"]);
+      expect(after.capturedResponseData.get("GET /b")).toBe(
+        before.capturedResponseData.get("GET /b")
+      );
+    });
+
+    it("changes nothing when nothing is held under the name", () => {
+      const before = useMockStore.getState();
+
+      before.forgetPanelMock("GET /never-made");
+
+      const after = useMockStore.getState();
+      expect(after.panelMocks).toBe(before.panelMocks);
+      expect(after.operations).toBe(before.operations);
+      expect(after.capturedResponseData).toBe(before.capturedResponseData);
+      expect(after.seenOperations).toBe(before.seenOperations);
+    });
   });
 });

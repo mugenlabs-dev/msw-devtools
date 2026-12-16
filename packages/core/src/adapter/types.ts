@@ -3,8 +3,9 @@ export interface MswDevToolAdapter {
   id: string;
 
   /**
-   * Called when a mock configuration changes for an operation.
-   * The adapter should trigger the client to refetch the affected operation.
+   * Called when a mock configuration changes for an operation, in this tab or
+   * in another one. The adapter should trigger the client to refetch the
+   * affected operation.
    */
   onMockUpdate: (operationName: string, changeType: MockChangeType) => void;
 
@@ -31,7 +32,8 @@ export type MockChangeType =
 
 /**
  * Sentinel `operationName` used by bulk events (`enable-all` / `disable-all`),
- * which affect every registered operation at once.
+ * which affect every registered operation at once, and by the one event that
+ * tells of several mocks changed in another tab.
  */
 export const ALL_OPERATIONS = "*";
 

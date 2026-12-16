@@ -79,7 +79,7 @@ export const useFieldHandlers = (operationName: string) => {
       }
       const value = Number.parseInt(raw, 10);
       if (!Number.isNaN(value)) {
-        setStatusCode(operationName, value);
+        setStatusCode(operationName, value, answeringVariantId(operationName));
         dispatchMockUpdate(operationName, "status-override");
       }
     },
@@ -101,7 +101,7 @@ export const useHeaderAndResetHandlers = (operationName: string) => {
 
   const handleHeadersChange = useCallback(
     (headers: string | null) => {
-      setCustomHeaders(operationName, headers);
+      setCustomHeaders(operationName, headers, answeringVariantId(operationName));
       dispatchMockUpdate(operationName, "headers-override");
     },
     [operationName, setCustomHeaders]

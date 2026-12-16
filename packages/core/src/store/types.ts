@@ -10,6 +10,11 @@ export interface OperationMockConfig {
   activeVariantId: string;
   /** Custom headers override as JSON string. null = use handler default. */
   customHeaders: string | null;
+  /**
+   * Id of the variant the headers override was written for, as
+   * `customJsonOverrideVariantId` is for the JSON override.
+   */
+  customHeadersVariantId?: string | undefined;
   /** Custom JSON body override. null = use handler response. */
   customJsonOverride: string | null;
   /**
@@ -18,13 +23,21 @@ export interface OperationMockConfig {
    * version that did not record it; such an override applies to any variant.
    */
   customJsonOverrideVariantId?: string | undefined;
-  /** Response delay in milliseconds. 0 = no delay. */
+  /**
+   * Response delay in milliseconds. 0 = no delay. An answer that waits is given
+   * with the configuration held once the wait is over.
+   */
   delay: number;
   enabled: boolean;
   /** When set, the handler resolver is NOT called — a generic error is returned instead. */
   errorOverride: ErrorOverride;
   /** Status code override. null = use handler default. */
   statusCode: number | null;
+  /**
+   * Id of the variant the status override was written for, as
+   * `customJsonOverrideVariantId` is for the JSON override.
+   */
+  statusCodeVariantId?: string | undefined;
 }
 
 export type WorkerStatus = "idle" | "starting" | "active" | "error";
@@ -54,6 +67,24 @@ export interface UnmockedRequest {
   url: string;
 }
 
+/** What the panel has of the answers of one variant of a mock, before the panel's overrides. */
+export interface CapturedResponse {
+  /**
+   * The headers the variant's handler last answered with, as `[name, value]`
+   * pairs with lower-case names. A header sent twice is listed twice.
+   */
+  headers?: [string, string][];
+  /**
+   * The last JSON body the variant answered with, pretty-printed. `null` when
+   * no answer of its had JSON for the editor: it was another content type, had
+   * no body, or was too long to keep. Unset until the body of its first answer
+   * has been read.
+   */
+  json?: string | null;
+  /** The status the variant's handler last answered with. */
+  status?: number;
+}
+
 /** A mock created in the panel from an unmocked request. Persisted, keyed by operation name. */
 export interface PanelMock {
   /** The JSON text the mock answers with. */
@@ -70,16 +101,28 @@ export interface PanelMock {
 export interface MockStoreState {
   /** Saves a mock created in the panel under its operation name. */
   addPanelMock: (operationName: string, mock: PanelMock) => void;
-  /** Response data captured from the last handler execution, keyed by operation name. */
-  capturedResponseData: Map<string, string>;
+  /**
+   * What was captured of each mock's answers for the panel: by operation name,
+   * then by the id of the variant that answered. A variant keeps what it gave
+   * while another one answers.
+   */
+  capturedResponseData: Map<string, Map<string, CapturedResponse>>;
   clearSeenOperations: () => void;
   /** Empties the list of unmocked requests. */
   clearUnmockedRequests: () => void;
   /** Group names that are collapsed in the operation list. Persisted to localStorage. */
   collapsedGroups: Set<string>;
-  disableAll: () => void;
-  enableAll: () => void;
+  /** Switches off the named mocks, or every saved one when no names are given. */
+  disableAll: (operationNames?: readonly string[]) => void;
+  /** Switches on the named mocks, or every saved one when no names are given. */
+  enableAll: (operationNames?: readonly string[]) => void;
   filter: FilterOption;
+  /**
+   * Forgets a deleted panel-made mock altogether: its definition, its settings,
+   * the responses captured for it and its LIVE mark. Settings left under the
+   * name would be taken over by a mock registered under it later.
+   */
+  forgetPanelMock: (operationName: string) => void;
   isGrouped: boolean;
   markOperationSeen: (operationName: string) => void;
   operations: Record<string, OperationMockConfig>;
@@ -89,7 +132,10 @@ export interface MockStoreState {
   recordUnmockedRequest: (
     request: Pick<UnmockedRequest, "graphql" | "key" | "method" | "url">
   ) => void;
-  /** Forgets a panel-made mock and the response captured for it. */
+  /**
+   * Forgets the definition of a panel-made mock and the responses captured for
+   * it. Its settings stay, for the app's own mock that took its name.
+   */
   removePanelMock: (operationName: string) => void;
   /** Takes one request off the list of unmocked requests. */
   removeUnmockedRequest: (key: string) => void;
@@ -97,8 +143,15 @@ export interface MockStoreState {
   resetOverrides: (operationName: string) => void;
   seenOperations: Set<string>;
   setActiveVariant: (operationName: string, variantId: string) => void;
-  setCapturedResponse: (operationName: string, json: string) => void;
-  setCustomHeaders: (operationName: string, headers: string | null) => void;
+  /**
+   * Records what is known of an answer of the variant, on top of what is held
+   * for it: its status and headers once the handler answers, its JSON once the
+   * body is read. An answer with no JSON to show (`json` is `null`) leaves the JSON
+   * the same variant gave before.
+   */
+  setCapturedResponse: (operationName: string, variantId: string, answer: CapturedResponse) => void;
+  /** `variantId` is the variant the override is written for: the one that answers now. */
+  setCustomHeaders: (operationName: string, headers: string | null, variantId?: string) => void;
   /** `variantId` is the variant the override is written for: the one that answers now. */
   setCustomJsonOverride: (operationName: string, json: string | null, variantId?: string) => void;
   setDelay: (operationName: string, delay: number) => void;
@@ -107,7 +160,8 @@ export interface MockStoreState {
   setFilter: (filter: FilterOption) => void;
   setIsGrouped: (isGrouped: boolean) => void;
   setSort: (sort: SortOption) => void;
-  setStatusCode: (operationName: string, statusCode: number | null) => void;
+  /** `variantId` is the variant the override is written for: the one that answers now. */
+  setStatusCode: (operationName: string, statusCode: number | null, variantId?: string) => void;
   /** Records the real answer to a listed request. Does nothing for a request that is not listed. */
   setUnmockedResponse: (key: string, status: number | null, responseJson: string | null) => void;
   /** `error` is why the worker did not start. It is kept only with the `error` status. */

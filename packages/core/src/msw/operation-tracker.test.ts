@@ -271,6 +271,105 @@ describe("operation-tracker", () => {
     history.pushState(null, "", "/");
   });
 
+  describe("with a hash router, which keeps the pathname and puts the page in the hash", () => {
+    /** Follows a link to a hash, as a press on `<a href="#/orders">` does. */
+    const follow = async (hash: string): Promise<void> => {
+      const arrived = new Promise<void>((resolve) => {
+        window.addEventListener("popstate", () => resolve(), { once: true });
+      });
+      window.location.hash = hash;
+      await arrived;
+    };
+
+    beforeEach(() => {
+      history.replaceState(null, "", "/#/users");
+    });
+
+    afterEach(() => {
+      history.replaceState(null, "", "/");
+    });
+
+    it("clears LIVE operations when the route changes", async () => {
+      registerRestMocks({ handler: http.get("/api/todos", ok) });
+      setupOperationTracker();
+      await send(new Request(`${ORIGIN}/api/todos`, { method: "GET" }));
+
+      history.pushState(null, "", "/#/orders");
+
+      expect(seen().size).toBe(0);
+    });
+
+    it("clears them for a route written with a hashbang", async () => {
+      history.replaceState(null, "", "/#!/users");
+      registerRestMocks({ handler: http.get("/api/todos", ok) });
+      setupOperationTracker();
+      await send(new Request(`${ORIGIN}/api/todos`, { method: "GET" }));
+
+      history.pushState(null, "", "/#!/orders");
+
+      expect(seen().size).toBe(0);
+    });
+
+    it("keeps what was requested since the last press when the app changes route", async () => {
+      registerRestMocks(
+        { handler: http.get("/api/todos", ok) },
+        { handler: http.get("/api/users", ok) }
+      );
+      setupOperationTracker();
+      await send(new Request(`${ORIGIN}/api/users`, { method: "GET" }));
+
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      await send(new Request(`${ORIGIN}/api/todos`, { method: "GET" }));
+      history.pushState(null, "", "/#/orders");
+
+      expect([...seen()]).toEqual(["GET /api/todos"]);
+    });
+
+    it("empties the list when a link to another route is followed", async () => {
+      registerRestMocks({ handler: http.get("/api/todos", ok) });
+      setupOperationTracker();
+      await send(new Request(`${ORIGIN}/api/todos`, { method: "GET" }));
+
+      await follow("#/orders");
+
+      expect(seen().size).toBe(0);
+    });
+
+    it("keeps LIVE operations when only the query of the route changes", async () => {
+      registerRestMocks({ handler: http.get("/api/todos", ok) });
+      setupOperationTracker();
+      await send(new Request(`${ORIGIN}/api/todos`, { method: "GET" }));
+
+      history.pushState(null, "", "/#/users?page=2");
+      history.replaceState(null, "", "/?tab=2#/users?page=3");
+
+      expect(seen().has("GET /api/todos")).toBe(true);
+    });
+  });
+
+  it("keeps LIVE operations when the hash names a place on the page", async () => {
+    registerRestMocks({ handler: http.get("/api/todos", ok) });
+    setupOperationTracker();
+    await send(new Request(`${ORIGIN}/api/todos`, { method: "GET" }));
+
+    history.pushState(null, "", "/#pricing");
+    history.pushState(null, "", "/#faq");
+    history.replaceState(null, "", "/");
+
+    expect(seen().has("GET /api/todos")).toBe(true);
+  });
+
+  it("keeps LIVE operations when a hash router adds its root route to the URL", async () => {
+    registerRestMocks({ handler: http.get("/api/todos", ok) });
+    setupOperationTracker();
+    await send(new Request(`${ORIGIN}/api/todos`, { method: "GET" }));
+
+    history.replaceState(null, "", "/#/");
+
+    expect(seen().has("GET /api/todos")).toBe(true);
+    history.replaceState(null, "", "/");
+  });
+
   it("stops clearing on page changes after teardown", async () => {
     registerRestMocks({ handler: http.get("/api/todos", ok) });
     setupOperationTracker();

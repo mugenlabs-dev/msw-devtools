@@ -322,6 +322,34 @@ describe("panel-made mocks", () => {
       await expect(answerTo(new Request(`${ORIGIN}/api/users`))).resolves.toBeUndefined();
     });
 
+    it("forgets its settings, what it answered with and its LIVE mark", () => {
+      panel.createPanelMock(list(restRequest()));
+      store.getState().setStatusCode("GET /api/users", 503);
+      store.getState().setCapturedResponse("GET /api/users", "variant-0", { json: "{}" });
+      store.getState().markOperationSeen("GET /api/users");
+
+      panel.deletePanelMock("GET /api/users");
+
+      expect(store.getState().operations).not.toHaveProperty("GET /api/users");
+      expect(store.getState().capturedResponseData.has("GET /api/users")).toBe(false);
+      expect(store.getState().seenOperations.has("GET /api/users")).toBe(false);
+    });
+
+    it("leaves no settings behind for a mock the app registers under its name later", () => {
+      panel.createPanelMock(list(restRequest()));
+      store.getState().setErrorOverride("GET /api/users", 500);
+      panel.deletePanelMock("GET /api/users");
+
+      registerRest({ handler: http.get("/api/users", () => HttpResponse.json({})) });
+      // What the running worker does for every registered mock.
+      store.getState().syncWithRegistry(registry.getAll().map((mock) => mock.operationName));
+
+      expect(store.getState().operations["GET /api/users"]).toMatchObject({
+        enabled: false,
+        errorOverride: null,
+      });
+    });
+
     it("stays deleted while saved mocks are restored on every registry change", () => {
       panel.createPanelMock(list(restRequest()));
       // What the running worker does.
@@ -471,6 +499,28 @@ describe("panel-made mocks", () => {
       expect(registry.get("GET /api/users")).toBeUndefined();
       expect(panel.isPanelMock("GET /api/users")).toBe(false);
       await expect(answerTo(new Request(`${ORIGIN}/api/users`))).resolves.toBeUndefined();
+    });
+
+    it("forgets what this tab held for a mock another tab deleted", () => {
+      panel.createPanelMock(list(restRequest()));
+      panel.createPanelMock(
+        list(restRequest({ key: `GET ${ORIGIN}/api/teams`, url: `${ORIGIN}/api/teams` }))
+      );
+      for (const name of ["GET /api/users", "GET /api/teams"]) {
+        store.getState().setCapturedResponse(name, "variant-0", { json: "{}" });
+        store.getState().markOperationSeen(name);
+      }
+      // What reading the other tab's saved state leaves in the store: the
+      // settings of a mock this tab holds are kept when the saved ones lack them.
+      const { "GET /api/users": _deleted, ...panelMocks } = store.getState().panelMocks;
+      store.setState({ panelMocks });
+
+      panel.syncPanelMocks();
+
+      expect(Object.keys(store.getState().operations)).toStrictEqual(["GET /api/teams"]);
+      expect([...store.getState().capturedResponseData.keys()]).toStrictEqual(["GET /api/teams"]);
+      expect([...store.getState().seenOperations]).toStrictEqual(["GET /api/teams"]);
+      expect(panel.isPanelMock("GET /api/teams")).toBe(true);
     });
 
     it("starts a mock another tab made, and takes its request off the unmocked list", async () => {

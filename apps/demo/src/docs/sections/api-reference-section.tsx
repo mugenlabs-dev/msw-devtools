@@ -343,7 +343,7 @@ void startWorker({
       <ApiEntry
         badge='"*"'
         badgeVariant="muted"
-        description='Sentinel operationName ("*") on bulk enable-all / disable-all events. Built-in cache adapters ignore the name and refetch everything; custom adapters that compare operationName with === miss All on / All off. Match with affectsOperation instead.'
+        description='Sentinel operationName ("*") on bulk enable-all / disable-all events, and on the one event sent when another tab changed several mocks. Built-in cache adapters ignore the name and refetch everything; custom adapters that compare operationName with === miss All on / All off. Match with affectsOperation instead.'
         name="ALL_OPERATIONS"
         signature='const ALL_OPERATIONS: "*"'
       />
@@ -357,7 +357,7 @@ void startWorker({
       <ApiEntry
         badge="union"
         badgeVariant="default"
-        description='Change kind on each adapter event. Every edit in the panel dispatches one, so clients refetch the overridden response: "status-override" and "headers-override" for a status code or header edit, "reset" when Reset all puts a mock back. All on / All off dispatch a single event whose operationName is ALL_OPERATIONS.'
+        description='Change kind on each adapter event. Every edit in the panel dispatches one, so clients refetch the overridden response: "status-override" and "headers-override" for a status code or header edit, "reset" when Reset all puts a mock back. All on / All off dispatch a single event whose operationName is ALL_OPERATIONS. A change made in another tab dispatches the same events in this one.'
         name="MockChangeType"
         signature={
           '"toggle" | "variant" | "json-override" | "status-override" | "headers-override" | "delay-override" | "error-override" | "reset" | "enable-all" | "disable-all"'

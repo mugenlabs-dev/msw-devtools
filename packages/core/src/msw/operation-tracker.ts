@@ -30,23 +30,39 @@ export const trackOperationRequest = (operationName: string, request: Request): 
 
 let restoreNavigation: (() => void) | null = null;
 
+/** The route a hash router keeps in the hash, as in `#/users` or `#!/users`, without its query. */
+const HASH_ROUTE = /^#!?(?<route>\/[^?]*)/u;
+
+/**
+ * The page the URL names: its pathname, and the route of a hash router, which
+ * keeps the pathname for every page. A hash that names a place on the page
+ * (`#pricing`) is not a route. The root route is the page with no hash:
+ * a hash router that adds `#/` when it starts has not changed page.
+ */
+const currentPage = (): string => {
+  const { hash, pathname } = window.location;
+  const route = HASH_ROUTE.exec(hash)?.groups?.route ?? "/";
+  return route === "/" ? pathname : `${pathname}#${route}`;
+};
+
 const setupNavigationListener = (): void => {
   if (typeof window === "undefined") {
     return;
   }
 
   // Routers call replaceState for scroll positions, query strings and state
-  // updates. Only a change of page (pathname) starts a new LIVE list.
-  let lastPathname = window.location.pathname;
+  // updates. Only a change of page starts a new LIVE list.
+  let lastPage = currentPage();
   const pageChanged = (): boolean => {
-    const { pathname } = window.location;
-    const changed = pathname !== lastPathname;
-    lastPathname = pathname;
+    const page = currentPage();
+    const changed = page !== lastPage;
+    lastPage = page;
     return changed;
   };
 
-  // Back and forward: the browser has changed the URL before popstate fires,
-  // so nothing the new page asks for can have been requested earlier.
+  // Back, forward and a link to another hash: the browser has changed the URL
+  // before popstate fires, so nothing the new page asks for can have been
+  // requested earlier.
   const onPopState = (): void => {
     if (pageChanged()) {
       requestedSincePress = null;

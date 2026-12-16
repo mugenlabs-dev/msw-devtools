@@ -70,7 +70,8 @@ test.describe("Operation Detail Panel", () => {
     await selectOperation(page, "GET Gengar");
 
     const statusInput = page.locator("input[id^='status-']");
-    await expect(statusInput).toBeVisible();
+    // The status the mock answered with, known from the moment it is registered.
+    await expect(statusInput).toHaveValue("200");
 
     await statusInput.fill("418");
 
@@ -82,6 +83,7 @@ test.describe("Operation Detail Panel", () => {
     await expect(page.locator("button").filter({ hasText: /reset/iu }).first()).not.toBeVisible({
       timeout: 2000,
     });
+    await expect(statusInput).toHaveValue("200");
   });
 
   test("JSON editor displays captured response data after fetch", async ({ page }) => {
@@ -119,6 +121,25 @@ test.describe("Operation Detail Panel", () => {
     const resetValue = await jsonTextarea.inputValue();
     expect(resetValue).toContain("gengar");
 
+    await expect(resetButton).not.toBeVisible();
+  });
+
+  test("Reset drops text that is not JSON", async ({ page }) => {
+    await waitForLiveBadges(page, 6);
+    await selectOperation(page, "GET Gengar");
+
+    const jsonTextarea = page.locator("textarea").last();
+    const resetButton = page.getByRole("button", { exact: true, name: "Reset" });
+    await jsonTextarea.fill('{"custom":"data"}');
+    await expect(resetButton).toBeVisible({ timeout: 5000 });
+
+    await jsonTextarea.fill("not json");
+    await expect(page.getByText("Invalid JSON")).toBeVisible();
+
+    await resetButton.click();
+
+    await expect(jsonTextarea).toHaveValue(/gengar/u, { timeout: 5000 });
+    await expect(page.getByText("Invalid JSON")).not.toBeVisible();
     await expect(resetButton).not.toBeVisible();
   });
 
@@ -194,5 +215,25 @@ test.describe("Operation Detail Panel", () => {
     await page.getByRole("button", { name: "Turn off" }).click();
     await expect(notice).toHaveCount(0);
     await expect(networkBtn).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("with the mock off, the error notice says the real network answers", async ({ page }) => {
+    await selectOperation(page, "GET Gengar");
+
+    await page.getByRole("button", { name: "Set error override to 500" }).click();
+    const notice = page.getByTestId("error-override-notice");
+    await expect(notice).toContainText("Answering with error 500.");
+
+    await page.getByRole("button", { name: "Toggle mock" }).click();
+    await expect(notice).toHaveText(
+      "The mock is off, so the real network answers. Once on, it answers with error 500.Remove error"
+    );
+
+    await page.getByRole("button", { name: "Remove error" }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Toggle mock" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
   });
 });

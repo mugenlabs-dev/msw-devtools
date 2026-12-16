@@ -38,8 +38,10 @@
  * status override, the listed headers set, and the body replaced by a valid
  * JSON override; everything else is the referee's. A status that cannot carry
  * a body (204, 205, 304) empties it. An override that is not valid is ignored,
- * and so is a JSON override written for another variant than the one that
- * answers, as after the selected variant is renamed or removed.
+ * and so is a status, header or JSON override written for another variant than
+ * the one that answers, as after the selected variant is renamed or removed. The panel's
+ * list says which it is: a status override that is served is marked with its
+ * number, and one that is not with its number and a question mark.
  * A network error, a passthrough and a request the handler leaves to the next
  * handler stay what they were. Two headers have a rule of their own. A
  * `content-type` in a header override wins over the one a JSON override gives
@@ -70,12 +72,27 @@
  * that body is described as JSON, parses, and is at most 5 MB, whether or not
  * an override kept it from the client; any other body gives the editor
  * nothing, and a stream kept from the client is read no further than 5 MB.
- * README, Features: "Only JSON responses are read for the editor".
+ * The panel is told the status and the headers the handler answered with as
+ * soon as the handler answers, whatever the panel then sets on the answer: the
+ * status field shows that status while nothing is overridden, and the headers
+ * are listed above the header overrides, which are merged into them.
+ * Each variant has a place of its own in the editor: what a request gives is
+ * held for the variant that answered, and what another variant gave before
+ * stays as it was. README, Features: "Only JSON responses are read for the
+ * editor".
  *
  * A switched-off mock leaves the request to the network: whatever is set, each
  * request its handler takes goes to the network and the resolver is not
  * called. Docs, Toggle Mocks: "Disabled handlers pass requests straight
  * through to the real network".
+ *
+ * What is saved while an answer waits applies to it: for every handler and
+ * configuration, when a delay is set and the rest is saved while the first
+ * request's delayed answer waits, each answer is the one the mock gives with
+ * the same configuration saved before the requests. README, Features: "A
+ * change made while a delayed answer waits applies to that answer". When this
+ * breaks, a slow request that is still waiting answers with what the panel
+ * showed when it was sent, not with what it shows now.
  *
  * The model reads the plan and the referee's answers, which the driver records
  * from a run that loads no devtools code, and applies the configuration to
@@ -85,7 +102,10 @@
  *
  * Limits. How long a delayed answer takes is not judged here; unit tests hold
  * it. A delay is set only before a Reset all, where one left behind is seen
- * as its mark. Reset all is the store's action; the button, and the event it
+ * as its mark, and before the requests of a history whose configuration is
+ * saved while the first answer waits. The variant is selected before the
+ * requests, never while an answer waits; unit tests hold that. Reset all is
+ * the store's action; the button, and the event it
  * sends to adapters, are held by unit and browser tests. What registering
  * a mock gives the editor is not judged, only what a request gives it.
  * Handlers come from the fixed shapes below; overrides from fixed lists. The
@@ -538,7 +558,14 @@ interface History {
   delayed: boolean;
   error: ErrorOverride;
   headers: string | null;
+  /** The variant the store records the header override for: see `writtenFor`. */
+  headersWrittenFor: "another" | "this" | null;
   json: string | null;
+  /**
+   * True when the mock is on with only a delay as the first request is sent,
+   * and the configuration is saved while that request's answer waits.
+   */
+  late: boolean;
   /** False when the mock is switched off in the panel. */
   on: boolean;
   /** How many times the same request is sent. */
@@ -553,6 +580,8 @@ interface History {
   selected: "only" | "second";
   shape: ShapeName;
   status: number | null;
+  /** The variant the store records the status override for: see `writtenFor`. */
+  statusWrittenFor: "another" | "this" | null;
   /**
    * The variant the store records the JSON override for: the one that answers,
    * or another one, as after the selected variant is renamed or removed. Null
@@ -564,6 +593,14 @@ interface History {
 /** The JSON override that counts: none when it was written for another variant. */
 const jsonOf = (plan: History): string | null => (plan.writtenFor === "another" ? null : plan.json);
 
+/** The status override that counts, by the same rule. */
+const statusOf = (plan: History): number | null =>
+  plan.statusWrittenFor === "another" ? null : plan.status;
+
+/** The header override that counts, by the same rule. */
+const headersOf = (plan: History): string | null =>
+  plan.headersWrittenFor === "another" ? null : plan.headers;
+
 /** Mostly unset, so single overrides are as common as pairs. */
 const maybe = <T>(values: readonly T[], weight = 2): fc.Arbitrary<T | null> =>
   fc.oneof(
@@ -571,16 +608,28 @@ const maybe = <T>(values: readonly T[], weight = 2): fc.Arbitrary<T | null> =>
     { arbitrary: fc.constantFrom(...values), weight }
   );
 
+/** Mostly no variant recorded, as for an override an earlier version saved. */
+const writtenForArbitrary = fc.oneof(
+  { arbitrary: fc.constant(null), weight: 4 },
+  { arbitrary: fc.constantFrom("this" as const, "another" as const), weight: 1 }
+);
+
 /**
  * Built from primitive leaves, so a constructed history can be taken back and
  * shrunk. Reset all, and the delay before it, are fixed per set of histories.
  */
-const historiesWith = (delayed: fc.Arbitrary<boolean>, reset: boolean): fc.Arbitrary<History> =>
+const historiesWith = (
+  delayed: fc.Arbitrary<boolean>,
+  reset: boolean,
+  late: fc.Arbitrary<boolean> = fc.constant(false)
+): fc.Arbitrary<History> =>
   fc.record({
     delayed,
     error: maybe<ErrorOverride>(ERRORS, 1),
     headers: maybe(HEADER_OVERRIDES),
+    headersWrittenFor: writtenForArbitrary,
     json: maybe(JSON_OVERRIDES),
+    late,
     on: fc.oneof(
       { arbitrary: fc.constant(true), weight: 6 },
       { arbitrary: fc.constant(false), weight: 1 }
@@ -593,13 +642,22 @@ const historiesWith = (delayed: fc.Arbitrary<boolean>, reset: boolean): fc.Arbit
     ),
     shape: fc.constantFrom(...SHAPE_NAMES),
     status: maybe(STATUSES),
-    writtenFor: fc.oneof(
-      { arbitrary: fc.constant(null), weight: 4 },
-      { arbitrary: fc.constantFrom("this" as const, "another" as const), weight: 1 }
-    ),
+    statusWrittenFor: writtenForArbitrary,
+    writtenFor: writtenForArbitrary,
   });
 
-const historyArbitrary = historiesWith(fc.constant(false), false);
+/** One in four is saved while the first answer waits, so every law sees that too. */
+const historyArbitrary = historiesWith(
+  fc.constant(false),
+  false,
+  fc.oneof(
+    { arbitrary: fc.constant(false), weight: 3 },
+    { arbitrary: fc.constant(true), weight: 1 }
+  )
+);
+
+/** The same configurations, each saved while the first answer waits. */
+const lateArbitrary = historiesWith(fc.constant(false), false, fc.constant(true));
 
 /** The same configurations, with or without a delay, and Reset all pressed on each. */
 const resetArbitrary = historiesWith(fc.boolean(), true);
@@ -705,6 +763,10 @@ interface Expectation {
   editor: string | null;
   /** True when the body was replaced or emptied, so `content-length` is held to the new body. */
   newBody: boolean;
+  /** The headers the request tells the panel the handler answered with; null for nothing. */
+  ownHeaders: [string, string][] | null;
+  /** The status the request tells the panel the handler answered with; null for nothing. */
+  ownStatus: number | null;
   /** True when plain MSW cannot run the handler, so nothing is owed. */
   unjudged?: boolean;
 }
@@ -740,11 +802,36 @@ const errorAnswer = (plan: History, error: Exclude<ErrorOverride, null>): Answer
  * the JSON value of the handler's body, which is the referee's body, printed
  * with two spaces, whether or not an override keeps that body from the client.
  */
+/** True when the request is answered with the response of the selected variant's resolver. */
+const answersItself = (plan: History, plain: Answer, index: number): boolean => {
+  const shape: Shape = SHAPES[plan.shape];
+  return (
+    plan.on &&
+    plan.error === null &&
+    shape.responds &&
+    !(shape.once && index > 0) &&
+    plain.outcome === "response"
+  );
+};
+
+/**
+ * The status field shows the status the handler answered with: the referee's
+ * status, whatever status override is then applied to the answer.
+ */
+const statusToldToPanel = (plan: History, plain: Answer, index: number): number | null =>
+  answersItself(plan, plain, index) ? (plain.status ?? null) : null;
+
+/** The headers listed as the mock's own are the referee's, whatever header override is set. */
+const headersToldToPanel = (
+  plan: History,
+  plain: Answer,
+  index: number
+): [string, string][] | null =>
+  answersItself(plan, plain, index) ? (plain.headers ?? null) : null;
+
 const givenToEditor = (plan: History, plain: Answer, index: number): string | null => {
   const shape: Shape = SHAPES[plan.shape];
-  const answersItself =
-    plan.on && plan.error === null && shape.responds && !(shape.once && index > 0);
-  if (!answersItself || plain.outcome !== "response" || shape.cancels) {
+  if (!answersItself(plan, plain, index) || shape.cancels) {
     return null;
   }
   if (shape.editor !== undefined) {
@@ -758,8 +845,8 @@ const givenToEditor = (plan: History, plain: Answer, index: number): string | nu
 };
 
 /** The referee's answer with the status, header and JSON overrides applied. */
-const overridden = (plan: History, plain: Answer): Omit<Expectation, "editor"> => {
-  const status = validStatus(plan.status);
+const overridden = (plan: History, plain: Answer): Pick<Expectation, "answer" | "newBody"> => {
+  const status = validStatus(statusOf(plan));
   const json = parsed(jsonOf(plan));
   const headers = plain.headers ?? [];
   const finalStatus = status ?? plain.status ?? 200;
@@ -783,7 +870,7 @@ const overridden = (plan: History, plain: Answer): Omit<Expectation, "editor"> =
   }
   const answer: Answer = {
     ...bodyField(body),
-    headers: withHeaderOverrides(typed, plan.headers),
+    headers: withHeaderOverrides(typed, headersOf(plan)),
     outcome: "response",
     status: finalStatus,
   };
@@ -798,7 +885,7 @@ const overridden = (plan: History, plain: Answer): Omit<Expectation, "editor"> =
 };
 
 const hasOverride = (plan: History): boolean =>
-  plan.status !== null || plan.headers !== null || jsonOf(plan) !== null;
+  statusOf(plan) !== null || headersOf(plan) !== null || jsonOf(plan) !== null;
 
 /**
  * The history as the handler is owed to see it. README: "**Reset all** puts a
@@ -811,7 +898,11 @@ const inForce = (plan: History): History =>
 const valueAt = (trace: readonly Observation[], checkpoint: string): unknown =>
   trace.find((observation) => observation.checkpoint === checkpoint)?.value;
 
-const answerOwed = (plan: History, plain: Answer, index: number): Omit<Expectation, "editor"> => {
+const answerOwed = (
+  plan: History,
+  plain: Answer,
+  index: number
+): Pick<Expectation, "answer" | "newBody"> => {
   // A `once` handler takes the first request; the rest are the next handler's.
   if ((SHAPES[plan.shape] as Shape).once && index > 0) {
     return { answer: plain, newBody: false };
@@ -843,6 +934,8 @@ const model = (plan: History, trace: readonly Observation[]): Expectation[] => {
     return {
       ...answerOwed(config, plain, index),
       editor: givenToEditor(config, plain, index),
+      ownHeaders: headersToldToPanel(config, plain, index),
+      ownStatus: statusToldToPanel(config, plain, index),
       ...(unjudged ? { unjudged } : {}),
     };
   });
@@ -875,9 +968,15 @@ const AT_LIMIT = "a JSON body of exactly the editor's limit";
 const OVER_LIMIT = "a JSON body one byte over the editor's limit";
 const KEPT_STREAM = "an override keeps a JSON stream longer than the limit from the client";
 const FOR_ANOTHER = "a JSON override written for a variant that no longer answers";
+const STATUS_FOR_ANOTHER = "a status override written for a variant that no longer answers";
+const HEADERS_FOR_ANOTHER = "a header override written for a variant that no longer answers";
 const SECOND_SELECTED = "the second of two variants answers, with a JSON override written for it";
 const LENGTH_TYPED = "a header override sets content-length";
 const TYPE_NEXT_TO_JSON = "a header override sets content-type next to a JSON override";
+
+const LATE_OVERRIDE = "an override is saved while a delayed answer waits";
+const LATE_ERROR = "an error override is saved while a delayed answer waits";
+const LATE_OFF = "the mock is switched off while a delayed answer waits";
 
 const RESET_OVERRIDES = "Reset all after a status, header or JSON override";
 const RESET_ERROR = "Reset all after an error override";
@@ -892,10 +991,10 @@ const OTHER_SHAPES: ShapeName[] = ["text", "binary", "gzip", "stream", "cookies"
 
 const reachedBy = (plan: History): (string | false)[] => {
   const shape = SHAPES[plan.shape];
-  const status = validStatus(plan.status);
+  const status = validStatus(statusOf(plan));
   const json = parsed(jsonOf(plan));
-  const refused =
-    plan.headers !== null && (plan.headers.includes("bad name") || plan.headers.includes("x-line"));
+  const headers = headersOf(plan);
+  const refused = headers !== null && (headers.includes("bad name") || headers.includes("x-line"));
   if (!plan.on) {
     return [plan.error !== null || hasOverride(plan) ? OFF_WITH_OVERRIDE : OFF_PLAIN];
   }
@@ -914,8 +1013,8 @@ const reachedBy = (plan: History): (string | false)[] => {
     return [OVERRIDE_ON_ERROR];
   }
   const only = (kind: "headers" | "json" | "status"): boolean =>
-    (kind === "status") === (plan.status !== null) &&
-    (kind === "headers") === (plan.headers !== null) &&
+    (kind === "status") === (statusOf(plan) !== null) &&
+    (kind === "headers") === (headers !== null) &&
     (kind === "json") === (jsonOf(plan) !== null);
   return [
     only("status") &&
@@ -924,29 +1023,26 @@ const reachedBy = (plan: History): (string | false)[] => {
       BODY_SHAPES.includes(plan.shape) &&
       STATUS_ONLY,
     only("headers") &&
-      withHeaderOverrides([], plan.headers).length > 0 &&
+      withHeaderOverrides([], headers).length > 0 &&
       BODY_SHAPES.includes(plan.shape) &&
       HEADERS_ONLY,
     status !== null && NO_BODY.has(status) && EMPTYING_STATUS,
     refused && INVALID_HEADER,
     json !== null && JSON_SHAPES.includes(plan.shape) && JSON_ON_JSON,
     json !== null && OTHER_SHAPES.includes(plan.shape) && JSON_ON_OTHER,
-    status === null &&
-      json === null &&
-      withHeaderOverrides([], plan.headers).length === 0 &&
-      IGNORED,
+    status === null && json === null && withHeaderOverrides([], headers).length === 0 && IGNORED,
     plan.shape === "cookies" && COOKIES_KEPT,
-    plan.headers?.includes("content-length") === true && LENGTH_TYPED,
+    headers?.includes("content-length") === true && LENGTH_TYPED,
     json !== null &&
       (status === null || !NO_BODY.has(status)) &&
-      plan.headers?.includes("content-type") === true &&
+      headers?.includes("content-type") === true &&
       TYPE_NEXT_TO_JSON,
   ];
 };
 
 /** True when a valid override replaces or empties the body of a 200 answer. */
 const givesNewBody = (plan: History): boolean => {
-  const status = validStatus(plan.status);
+  const status = validStatus(statusOf(plan));
   return (status !== null && NO_BODY.has(status)) || parsed(jsonOf(plan)) !== null;
 };
 
@@ -977,6 +1073,14 @@ const reachedWithoutReset = (plan: History): (string | false)[] => [
   ...reachedForEditor(plan),
   plan.on && plan.writtenFor === "another" && parsed(plan.json) !== null && FOR_ANOTHER,
   plan.on &&
+    plan.statusWrittenFor === "another" &&
+    validStatus(plan.status) !== null &&
+    STATUS_FOR_ANOTHER,
+  plan.on &&
+    plan.headersWrittenFor === "another" &&
+    withHeaderOverrides([], plan.headers).length > 0 &&
+    HEADERS_FOR_ANOTHER,
+  plan.on &&
     plan.error === null &&
     plan.selected === "second" &&
     plan.writtenFor === "this" &&
@@ -988,6 +1092,17 @@ const reached = (plan: History): string[] =>
   (plan.reset ? reachedByReset(plan) : reachedWithoutReset(plan)).filter(
     (state) => state !== false
   );
+
+const reachedLate = (plan: History): string[] =>
+  [
+    plan.on &&
+      plan.error === null &&
+      hasOverride(plan) &&
+      SHAPES[plan.shape].responds &&
+      LATE_OVERRIDE,
+    plan.on && plan.error !== null && LATE_ERROR,
+    !plan.on && LATE_OFF,
+  ].filter((state) => state !== false);
 
 // ---------------------------------------------------------------------------
 // The driver: the referee's run, then the same requests through the devtools
@@ -1027,8 +1142,50 @@ const cancelSettled = async (side: Side, patience: number): Promise<void> => {
 /** Stands in the editor's place before a request, to tell what the request gave it. */
 const NOTHING_NEW = "nothing new";
 
-const editorHolds = (): string | undefined =>
-  useMockStore.getState().capturedResponseData.get(OPERATION);
+/** Id of the variant that answers now: an answer without JSON leaves what that variant gave before. */
+const answeringVariantId = (): string => {
+  const descriptor = mockRegistry.get(OPERATION);
+  const config = useMockStore.getState().operations[OPERATION];
+  return (descriptor && resolveActiveVariant(descriptor, config?.activeVariantId)?.id) ?? "";
+};
+
+/** What the editor holds for a variant of the operation. */
+const heldFor = (variantId: string): string | undefined =>
+  useMockStore.getState().capturedResponseData.get(OPERATION)?.get(variantId)?.json ?? undefined;
+
+const editorHolds = (): string | undefined => heldFor(answeringVariantId());
+
+/** Stands in the status field's place before a request: no response has it. */
+const NO_STATUS = 0;
+
+/** Stands in the place of the mock's own headers before a request: no response has it. */
+const NO_HEADERS: [string, string][] = [["x-nothing-new", "1"]];
+
+const toldToPanel = () =>
+  useMockStore.getState().capturedResponseData.get(OPERATION)?.get(answeringVariantId());
+
+/** The status the last request told the panel the handler answered with; null for none. */
+const statusTold = (): number | null => {
+  const status = toldToPanel()?.status;
+  return status === undefined || status === NO_STATUS ? null : status;
+};
+
+/** The headers the last request told the panel the handler answered with; null for none. */
+const headersTold = (): [string, string][] | null => {
+  const headers = toldToPanel()?.headers;
+  return headers === undefined || headers === NO_HEADERS ? null : sortHeaders(headers);
+};
+
+/** Stands in the editor's place of a variant that does not answer, to tell that no request touches it. */
+const ANOTHER_GAVE = "what another variant gave";
+
+/** The ids of the operation's variants that do not answer now. */
+const otherVariantIds = (): string[] => {
+  const answering = answeringVariantId();
+  return (mockRegistry.get(OPERATION)?.variants ?? [])
+    .map((variant) => variant.id)
+    .filter((id) => id !== answering);
+};
 
 /** Turns of the event loop, for a capture that runs beside the answer. */
 const turns = async (until: () => boolean): Promise<void> => {
@@ -1114,7 +1271,11 @@ const run = async (
   try {
     for (let index = 0; index < plan.requests; index += 1) {
       if (prefix === "dev") {
-        useMockStore.getState().setCapturedResponse(OPERATION, NOTHING_NEW);
+        useMockStore.getState().setCapturedResponse(OPERATION, answeringVariantId(), {
+          headers: NO_HEADERS,
+          json: NOTHING_NEW,
+          status: NO_STATUS,
+        });
       }
       // biome-ignore lint/performance/noAwaitInLoops: the requests are a sequence
       const answer = await exchange(shape, side, patience());
@@ -1124,6 +1285,8 @@ const run = async (
       observe(`${prefix}:${index}`, answer);
       if (prefix === "dev") {
         observe(`editor:${index}`, await editorAfterRequest());
+        observe(`own-status:${index}`, statusTold());
+        observe(`own-headers:${index}`, headersTold());
         observe(`live:${index}`, useMockStore.getState().seenOperations.has(OPERATION));
       }
     }
@@ -1141,16 +1304,34 @@ const unregister = (): void => {
 
 const newSide = (): Side => ({ calls: 0, streams: [] });
 
-/** The variant id the store records for the JSON override. */
-const writtenForId = (plan: History, answering: string | undefined): string | undefined => {
-  if (plan.writtenFor === "another") {
+/** The variant id the store records for an override. */
+const writtenForId = (
+  writtenFor: History["writtenFor"],
+  answering: string | undefined
+): string | undefined => {
+  if (writtenFor === "another") {
     return "a-variant-since-renamed";
   }
-  return plan.writtenFor === "this" ? answering : undefined;
+  return writtenFor === "this" ? answering : undefined;
 };
 
 /** Long enough to be a delay, short enough not to slow a run where one is left behind. */
 const DELAY_MS = 20;
+
+/**
+ * Calls `save` once the first request is taken and its delayed answer waits.
+ * The handler marks the request as seen, reads the configuration and starts
+ * the delay in one go, so the turn after the mark is inside the wait.
+ */
+const whileTheAnswerWaits = (save: () => void): (() => void) => {
+  const stop = useMockStore.subscribe((state) => {
+    if (state.seenOperations.has(OPERATION)) {
+      stop();
+      queueMicrotask(save);
+    }
+  });
+  return stop;
+};
 
 /** The labels of the marks the panel's list shows on the mock. */
 const marksOf = (descriptor: MockOperationDescriptor): string[] => {
@@ -1185,25 +1366,53 @@ const throughDevtools = async (
       // Selecting a variant clears the overrides, so it comes first.
       store.setActiveVariant(OPERATION, answering);
     }
-    store.setEnabled(OPERATION, plan.on);
-    store.setStatusCode(OPERATION, plan.status);
-    store.setCustomHeaders(OPERATION, plan.headers);
-    store.setCustomJsonOverride(OPERATION, plan.json, writtenForId(plan, answering));
-    store.setErrorOverride(OPERATION, plan.error);
-    if (plan.delayed) {
+    const save = (): void => {
+      store.setEnabled(OPERATION, plan.on);
+      store.setStatusCode(OPERATION, plan.status, writtenForId(plan.statusWrittenFor, answering));
+      store.setCustomHeaders(
+        OPERATION,
+        plan.headers,
+        writtenForId(plan.headersWrittenFor, answering)
+      );
+      store.setCustomJsonOverride(OPERATION, plan.json, writtenForId(plan.writtenFor, answering));
+      store.setErrorOverride(OPERATION, plan.error);
+      if (plan.delayed) {
+        store.setDelay(OPERATION, DELAY_MS);
+      }
+      if (plan.reset) {
+        store.resetOverrides(OPERATION);
+      }
+      if (descriptor) {
+        if (plan.reset) {
+          observe("reset:marks", marksOf(descriptor));
+        }
+        // With no error forced, a status override is the first thing the list marks.
+        observe("panel:status-mark", marksOf(descriptor)[0] ?? null);
+      }
+    };
+    if (plan.late) {
+      store.setEnabled(OPERATION, true);
       store.setDelay(OPERATION, DELAY_MS);
-    }
-    if (plan.reset) {
-      store.resetOverrides(OPERATION);
+    } else {
+      save();
     }
     if (descriptor) {
-      if (plan.reset) {
-        observe("reset:marks", marksOf(descriptor));
-      }
       // What registering itself gives the editor is not a request's doing.
       await turns(() => false);
       store.clearSeenOperations();
-      await run(createDynamicHandler(descriptor), plan, side, observe, "dev");
+      for (const id of otherVariantIds()) {
+        store.setCapturedResponse(OPERATION, id, { json: ANOTHER_GAVE });
+      }
+      const stop = plan.late ? whileTheAnswerWaits(save) : undefined;
+      try {
+        await run(createDynamicHandler(descriptor), plan, side, observe, "dev");
+      } finally {
+        stop?.();
+      }
+      observe(
+        "editor:others",
+        otherVariantIds().map((id) => heldFor(id) ?? null)
+      );
     }
     observe("dev:unselected-calls", unselected.calls);
     return null;
@@ -1355,6 +1564,28 @@ const checkUnchanged = (
       ])
     : pass;
 
+/** The mark the list owes a status override: its number, and a question mark when it is not served. */
+const statusMarkOwed = (plan: History): string | null => {
+  const status = statusOf(inForce(plan));
+  if (status === null) {
+    return null;
+  }
+  return validStatus(status) === null ? `${status}?` : String(status);
+};
+
+const statusMarkVerdict = (plan: History, trace: readonly Observation[]): Verdict | undefined => {
+  const mark = statusMarkOwed(plan);
+  return mark === null
+    ? undefined
+    : differs(
+        "panel:status-mark",
+        NAMED,
+        valueAt(trace, "panel:status-mark"),
+        mark,
+        "the list does not say whether the status override is served"
+      );
+};
+
 const checkNamed = (
   plan: History,
   trace: readonly Observation[],
@@ -1362,6 +1593,7 @@ const checkNamed = (
 ): Verdict =>
   plan.on && plan.error === null && hasOverride(plan)
     ? firstVerdict([
+        statusMarkVerdict(plan, trace),
         ...answerVerdicts(
           NAMED,
           "the answer is not plain MSW's answer with exactly the overrides applied",
@@ -1421,6 +1653,34 @@ const checkOff = (
         ),
       ]);
 
+const LATE = "what is saved while an answer waits applies to it";
+
+const checkLate = (
+  plan: History,
+  trace: readonly Observation[],
+  expected: Expectation[]
+): Verdict =>
+  plan.late
+    ? firstVerdict([
+        ...answerVerdicts(
+          LATE,
+          "the configuration was saved while the delayed answer waited, and the answer is not the one the mock gives with it",
+          plan,
+          trace,
+          expected
+        ),
+        plan.on && plan.error === null
+          ? undefined
+          : differs(
+              "dev:calls",
+              LATE,
+              valueAt(trace, "dev:calls"),
+              0,
+              "the mock was switched off or an error was forced while the answer waited, and the handler's resolver was called"
+            ),
+      ])
+    : pass;
+
 const RESET = "Reset all puts a mock back";
 
 const checkReset = (
@@ -1465,6 +1725,24 @@ const checkEditor = (
             expectation.editor,
             "the editor was not given the JSON the handler answered with, and nothing else"
           ),
+      expectation.unjudged
+        ? undefined
+        : differs(
+            `own-status:${index}`,
+            EDITOR,
+            valueAt(trace, `own-status:${index}`) ?? null,
+            expectation.ownStatus,
+            "the panel was not told the status the handler answered with, and no other"
+          ),
+      expectation.unjudged
+        ? undefined
+        : differs(
+            `own-headers:${index}`,
+            EDITOR,
+            valueAt(trace, `own-headers:${index}`) ?? null,
+            expectation.ownHeaders,
+            "the panel was not told the headers the handler answered with, and no others"
+          ),
       (SHAPES[plan.shape] as Shape).cancels && expectation.newBody
         ? differs(
             `dev:${index}`,
@@ -1475,6 +1753,13 @@ const checkEditor = (
           )
         : undefined,
     ]),
+    differs(
+      "editor:others",
+      EDITOR,
+      valueAt(trace, "editor:others"),
+      plan.selected === "second" ? [ANOTHER_GAVE] : [],
+      "a request changed what the editor holds for a variant that did not answer"
+    ),
   ]);
 
 // ---------------------------------------------------------------------------
@@ -1485,11 +1770,14 @@ const UNSET = {
   delayed: false,
   error: null,
   headers: null,
+  headersWrittenFor: null,
   json: null,
+  late: false,
   on: true,
   reset: false,
   selected: "only",
   status: null,
+  statusWrittenFor: null,
   writtenFor: null,
 } as const;
 
@@ -1512,6 +1800,16 @@ const histories = {
       build: (): History => one("json", { json: '{"a":2}', writtenFor: "another" }),
       enters: [FOR_ANOTHER],
       name: "a JSON override written for a variant that is gone",
+    },
+    {
+      build: (): History => one("json", { status: 404, statusWrittenFor: "another" }),
+      enters: [STATUS_FOR_ANOTHER],
+      name: "a status override written for a variant that is gone",
+    },
+    {
+      build: (): History => one("json", { headers: '{"x-a":"9"}', headersWrittenFor: "another" }),
+      enters: [HEADERS_FOR_ANOTHER],
+      name: "a header override written for a variant that is gone",
     },
     {
       build: (): History =>
@@ -1559,6 +1857,11 @@ const histories = {
       build: (): History => one("json", { headers: "not json" }),
       enters: [IGNORED],
       name: "a header override that is not JSON",
+    },
+    {
+      build: (): History => one("json", { status: 600 }),
+      enters: [IGNORED],
+      name: "a status override above 599",
     },
     {
       build: (): History => one("json", { headers: '{"content-length":"1","x-ok":"2"}' }),
@@ -1733,6 +2036,16 @@ const histories = {
       history: one("text", { json: '{"a":2}', writtenFor: "this" }),
       name: "a JSON override written for the variant that answers",
     },
+    {
+      history: one("text", {
+        headers: '{"x-a":"9"}',
+        headersWrittenFor: "this",
+        selected: "second",
+        status: 404,
+        statusWrittenFor: "this",
+      }),
+      name: "the second of two variants, with a status and a header override written for it",
+    },
   ],
   fixedSeeds: [20_261_213],
   runs: 60,
@@ -1760,10 +2073,50 @@ const histories = {
     OVER_LIMIT,
     KEPT_STREAM,
     FOR_ANOTHER,
+    STATUS_FOR_ANOTHER,
+    HEADERS_FOR_ANOTHER,
     SECOND_SELECTED,
     LENGTH_TYPED,
     TYPE_NEXT_TO_JSON,
   ],
+};
+
+const lateHistories = {
+  arbitrary: lateArbitrary,
+  constructed: [
+    {
+      build: (): History => one("json", { late: true, status: 404 }),
+      enters: [LATE_OVERRIDE],
+      name: "a status override saved while a delayed answer waits",
+    },
+    {
+      build: (): History => one("json", { error: 500, late: true }),
+      enters: [LATE_ERROR],
+      name: "a 500 error override saved while a delayed answer waits",
+    },
+    {
+      build: (): History => one("json", { late: true, on: false }),
+      enters: [LATE_OFF],
+      name: "a mock switched off while a delayed answer waits",
+    },
+  ],
+  fixed: [
+    {
+      history: one("text", { headers: '{"x-a":"9"}', json: '{"a":2}', late: true, requests: 2 }),
+      name: "a header and a JSON override saved while the first of two answers waits",
+    },
+    {
+      history: one("json", { error: "networkError", late: true }),
+      name: "the network error override saved while a delayed answer waits",
+    },
+    {
+      history: one("stream", { late: true, status: 204 }),
+      name: "a 204 saved while a delayed stream waits",
+    },
+  ],
+  fixedSeeds: [20_261_213],
+  runs: 60,
+  states: [LATE_OVERRIDE, LATE_ERROR, LATE_OFF],
 };
 
 const resetHistories = {
@@ -1876,6 +2229,22 @@ oracleProperty<History, Expectation[]>({
       law: UNCHANGED,
       name: "a generator handler that answers with an error",
     },
+    {
+      corrupt: (trace) => rewrite(trace, "dev:0", (answer) => ({ ...answer, status: 404 })),
+      history: { constructed: "a status override written for a variant that is gone" },
+      law: UNCHANGED,
+      name: "a status written for a variant that is gone, still served",
+    },
+    {
+      corrupt: (trace) =>
+        rewrite(trace, "dev:0", (answer) => ({
+          ...answer,
+          headers: sortHeaders([...(answer.headers ?? []), ["x-a", "9"]]),
+        })),
+      history: { constructed: "a header override written for a variant that is gone" },
+      law: UNCHANGED,
+      name: "headers written for a variant that is gone, still served",
+    },
   ],
   check: checkUnchanged,
   driver,
@@ -1969,6 +2338,18 @@ oracleProperty<History, Expectation[]>({
       law: NAMED,
       name: "a JSON override that takes the content type from a header override",
     },
+    {
+      corrupt: (trace) => replaceAt(trace, "panel:status-mark", "600"),
+      history: { constructed: "a status override above 599" },
+      law: NAMED,
+      name: "a status that is not served, marked in the list as set",
+    },
+    {
+      corrupt: (trace) => replaceAt(trace, "panel:status-mark", "204?"),
+      history: { constructed: "a 204 override on a JSON response" },
+      law: NAMED,
+      name: "a status that is served, marked in the list as not served",
+    },
   ],
   check: checkNamed,
   driver,
@@ -1976,11 +2357,11 @@ oracleProperty<History, Expectation[]>({
   id: "response-override-changes-only-what-it-names",
   law: {
     authority:
-      'README, Features: "Edit JSON response bodies, status codes, headers, and delays in real time. Header overrides are merged into the handler\'s own headers. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". Project decision, 2026-12-12: a JSON override is dropped when the variant it was written for is gone. README, Features: "A `content-type` set there is kept next to a JSON override, and a `content-length` is ignored, so the length always matches the body". Project decision, 2026-12-14: a header override\'s content-type wins over a JSON override\'s, and a content-length in a header override is ignored.',
+      'README, Features: "Edit JSON response bodies, status codes, headers, and delays in real time. Header overrides are merged into the handler\'s own headers. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". Project decision, 2026-12-12: a JSON override is dropped when the variant it was written for is gone. README, Multiple variants with labels: "An override of the status, the headers or the body belongs to the variant it was written for". README, Features: "A `content-type` set there is kept next to a JSON override, and a `content-length` is ignored, so the length always matches the body". Project decision, 2026-12-14: a header override\'s content-type wins over a JSON override\'s, and a content-length in a header override is ignored. Project decision, 2026-12-16: the list marks a status override that is not served with a question mark.',
     limits:
       "Overrides come from fixed lists. One variant, or the second of two of the same shape. The status text is not judged once the status is overridden. A header cannot be removed by an override. Delays are not judged. The new body of an answer to a HEAD request is not judged: the platform drops it and MSW 2.0 delivers it.",
     statement:
-      "For every handler, configuration and request, the answer of a switched-on mock is plain MSW's answer with the status replaced by a status override from 200 to 599, each header of a valid header override set to its value, except content-length, which a header override never sets, and the body replaced by a valid JSON override and described as JSON, or as the content-type a header override names, unless the override was written for another variant than the one that answers; a replaced or emptied body loses the headers that described the old one (content-encoding, content-length, transfer-encoding); a status of 204, 205 or 304 empties the body; an override that is not valid changes nothing; and a network error, a passthrough, a thrown error and a request left to the next handler are answered as plain MSW answers them.",
+      "For every handler, configuration and request, the answer of a switched-on mock is plain MSW's answer with the status replaced by a status override from 200 to 599, each header of a valid header override set to its value, except content-length, which a header override never sets, and the body replaced by a valid JSON override and described as JSON, or as the content-type a header override names; a status, header or JSON override written for another variant than the one that answers changes nothing; a replaced or emptied body loses the headers that described the old one (content-encoding, content-length, transfer-encoding); a status of 204, 205 or 304 empties the body; an override that is not valid changes nothing, and the list marks a status override with its number when it is served and with its number and a question mark when it is not; and a network error, a passthrough, a thrown error and a request left to the next handler are answered as plain MSW answers them.",
   },
   model,
   owns: ["src/msw/create-handler.ts"],
@@ -2062,6 +2443,30 @@ oracleProperty<History, Expectation[]>({
       law: EDITOR,
       name: "a kept stream that is read to its end",
     },
+    {
+      corrupt: (trace) => replaceAt(trace, "own-status:0", 204),
+      history: { constructed: "a 204 override keeps a JSON body from the client" },
+      law: EDITOR,
+      name: "a status field that shows the override as the handler's own status",
+    },
+    {
+      corrupt: (trace) => replaceAt(trace, "own-headers:0", [["x-a", "9"]]),
+      history: { constructed: "a header override on a gzipped body" },
+      law: EDITOR,
+      name: "a list of the mock's own headers that shows the override alone",
+    },
+    {
+      corrupt: (trace) => replaceAt(trace, "own-status:0", null),
+      history: { constructed: "a JSON response, nothing set" },
+      law: EDITOR,
+      name: "a status field that is told nothing",
+    },
+    {
+      corrupt: (trace) => replaceAt(trace, "editor:others", ['{\n  "a": 1\n}']),
+      history: { constructed: "the second of two variants, with a JSON override written for it" },
+      law: EDITOR,
+      name: "an answer that takes the place of what another variant gave the editor",
+    },
   ],
   check: checkEditor,
   driver,
@@ -2069,11 +2474,11 @@ oracleProperty<History, Expectation[]>({
   id: "response-editor-is-given-the-handlers-json",
   law: {
     authority:
-      'README, Features: "Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". The limit of 5 MB is not in the README; the code sets it.',
+      'README, Features: "Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". The limit of 5 MB is not in the README; the code sets it. Project decision, 2026-12-16: the editor holds what each variant answered with apart from the others, and the status field and the list of headers from the mock show what the handler answered with.',
     limits:
       "What registering a mock gives the editor is not judged, only what a request gives it. The limit is driven at exactly 5 MB and at one byte more. A HEAD request is driven with a handler that has no body. Nothing is owed for a generator resolver that plain MSW of the installed version does not run.",
     statement:
-      "For every handler, configuration and request of a switched-on mock, once the client has read the answer the editor holds the JSON value of the body the handler answered with, printed with two-space indentation, when that body is described as JSON, parses as JSON and is at most 5 MB long, whether or not an override kept the body from the client; the request gives the editor nothing when the body is anything else, when the client cancelled its read, when the handler gave no response of its own, or when an error override is set; and a stream that an override keeps from the client is cancelled once more than 5 MB of it has been read.",
+      "For every handler, configuration and request of a switched-on mock, once the client has read the answer the editor holds the JSON value of the body the handler answered with, printed with two-space indentation, when that body is described as JSON, parses as JSON and is at most 5 MB long, whether or not an override kept the body from the client; the request gives the editor nothing when the body is anything else, when the client cancelled its read, when the handler gave no response of its own, or when an error override is set; a stream that an override keeps from the client is cancelled once more than 5 MB of it has been read; the panel is told the status and the headers the handler answered with, whatever status and header overrides are set, and neither when the handler gave no response of its own, when an error override is set or when the mock is switched off; and what the editor holds for a variant that did not answer stays as it was.",
   },
   model,
   owns: ["src/msw/create-handler.ts"],
@@ -2199,4 +2604,49 @@ oracleProperty<History, Expectation[]>({
   model,
   owns: ["src/msw/create-handler.ts"],
   reached,
+});
+
+oracleProperty<History, Expectation[]>({
+  calibrations: [
+    {
+      corrupt: (trace) => rewrite(trace, "dev:0", (answer) => ({ ...answer, status: 200 })),
+      history: { constructed: "a status override saved while a delayed answer waits" },
+      law: LATE,
+      name: "a status saved while the answer waited that is left out of it",
+    },
+    {
+      corrupt: (trace) => rewrite(trace, "dev:0", (answer) => ({ ...answer, status: 200 })),
+      history: { constructed: "a 500 error override saved while a delayed answer waits" },
+      law: LATE,
+      name: "an error forced while the answer waited that does not answer",
+    },
+    {
+      corrupt: (trace) => replaceAt(trace, "dev:calls", 1),
+      history: { constructed: "a 500 error override saved while a delayed answer waits" },
+      law: LATE,
+      name: "an error forced while the answer waited whose resolver still runs",
+    },
+    {
+      corrupt: (trace) =>
+        rewrite(trace, "dev:0", () => ({ body: "7b7d", outcome: "response", status: 200 })),
+      history: { constructed: "a mock switched off while a delayed answer waits" },
+      law: LATE,
+      name: "a mock switched off while the answer waited that still answers",
+    },
+  ],
+  check: checkLate,
+  driver,
+  histories: lateHistories,
+  id: "response-saved-while-an-answer-waits-applies-to-it",
+  law: {
+    authority:
+      'README, Features: "A change made while a delayed answer waits applies to that answer". Project decision, 2026-12-16: a delayed answer is given with what the panel holds once the delay is over.',
+    limits:
+      "The delay is a fixed 20 ms and how long the answer takes is not judged. Only the first request of a history is waiting when the configuration is saved; the rest find it saved. The variant is selected before the requests. A delay that is changed while an answer waits does not change that wait.",
+    statement:
+      "For every handler, configuration and sequence of requests, when a mock is on with a delay and the rest of its configuration is saved while the first request's delayed answer waits, each answer is the one the mock gives with the same configuration saved before the requests: a mock switched off leaves the request to the network, an error override replaces the answer, in both cases without the handler's resolver being called, and a status, header or JSON override is applied.",
+  },
+  model,
+  owns: ["src/msw/create-handler.ts"],
+  reached: reachedLate,
 });

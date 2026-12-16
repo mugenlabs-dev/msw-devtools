@@ -18,15 +18,15 @@ A [TanStack DevTools](https://tanstack.com/devtools) plugin for managing [MSW](h
 
 ## Features
 
-- **Toggle Mocks** -- Enable or disable individual mock handlers on the fly
+- **Toggle Mocks** -- Enable or disable individual mock handlers on the fly. **All on** and **All off** switch the mocks the panel lists, and leave what is saved for a mock that is not registered on the page, such as one of a route that is not loaded
 - **Switch Variants** -- Swap between response variants (success, error, empty, custom)
-- **Live Overrides** -- Edit JSON response bodies, status codes, headers, and delays in real time. The JSON editor colours keys, strings, numbers and literals. The list marks each mock you have changed (status, delay, body, headers, forced error), and **Reset all** puts a mock back. Header overrides are merged into the handler's own headers. A `content-type` set there is kept next to a JSON override, and a `content-length` is ignored, so a typed length cannot disagree with the body. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched. An override changes only what it names, and network errors and `passthrough()` answers are never overridden
-- **LIVE Tracking** -- See which operations have been intercepted by MSW on the current page. The list resets when the page (pathname) changes, not on query-string or history-state updates. An operation is LIVE whether its mock is on or off, and what was requested since your last click or key press is kept across a page change, so a route loader's requests keep their badge. A request counts from the moment MSW hands it to its mock, not from when the app sends it, so one sent just before a click and answered just after it keeps its badge too
+- **Live Overrides** -- Edit JSON response bodies, status codes, headers, and delays in real time. Until you override it, the status field shows the status the selected variant answered with. A status outside 200 to 599 is not served, and the status field and the list say so. The JSON editor colours keys, strings, numbers and literals. The list marks each mock you have changed (status, delay, body, headers, forced error), and **Reset all** puts a mock back. Header overrides are merged into the handler's own headers, which the panel lists above them. A `content-type` set there is kept next to a JSON override, and a `content-length` is ignored, so a typed length cannot disagree with the body. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched. An override changes only what it names, and network errors and `passthrough()` answers are never overridden. A change made while a delayed answer waits applies to that answer
+- **LIVE Tracking** -- See which operations have been intercepted by MSW on the current page. The list resets when the page changes, which is its pathname or the route a hash router keeps in the hash (`#/users`), not on query-string or history-state updates or on a hash that names a place on the page. An operation is LIVE whether its mock is on or off, and what was requested since your last click or key press is kept across a page change, so a route loader's requests keep their badge. A request counts from the moment MSW hands it to its mock, not from when the app sends it, so one sent just before a click and answered just after it keeps its badge too
 - **Unmocked Requests** -- A second tab lists the requests your app makes that no mock takes, with the real answer each one got. One click turns a request into a mock that starts with that answer, so an endpoint can be mocked and its edge cases tried before anyone has written a handler for it
 - **Response Schemas** -- Pass a zod, valibot or arktype schema (anything that implements [Standard Schema](https://standardschema.dev)) when you register a mock, and the JSON editor lists where an edited body no longer matches it
 - **Find, Filter & Sort** -- Find a mock by its name or path, filter by type (REST/GraphQL) or state (on, live, edited in the panel), and sort alphabetically
 - **Auto Refetch** -- Adapters for TanStack Query, SWR, URQL, Apollo Client, and RTK Query trigger automatic refetches when mock config changes (Axios has no cache to invalidate -- use `useMockRefetch` instead)
-- **Persisted State** -- All settings (enabled mocks, variants, overrides, filters) and the mocks created in the panel persist across page refreshes, including for mocks registered later by lazily loaded routes, and stay in sync across open tabs. When the browser's storage for the site is full, the panel says that changes are not being saved
+- **Persisted State** -- All settings (enabled mocks, variants, overrides, filters) and the mocks created in the panel persist across page refreshes, including for mocks registered later by lazily loaded routes, and stay in sync across open tabs: a mock changed in one tab answers with the change in the others, and their adapters refetch. What a tab saw is its own: its LIVE badges, the answers it captured and its list of unmocked requests are not shared with other tabs. When the browser's storage for the site is full, the panel says that changes are not being saved
 
 ## Packages
 
@@ -349,7 +349,7 @@ registerGraphqlMocks({
 
 Each variant gets an id of its own, derived from its label (or from the handler when it has none), so a saved selection survives reloads and reordering. Give variants distinct labels: variants with the same label are told apart by their order. The devtools log a console warning when two variants of an operation can only be told apart that way.
 
-A JSON override belongs to the variant it was written for. Selecting another variant clears it, and when its variant is renamed or removed in code, so that the first variant answers, the override is no longer applied.
+An override of the status, the headers or the body belongs to the variant it was written for. Selecting another variant clears them, and when that variant is renamed or removed in code, so that the first variant answers, they are no longer applied.
 
 Two things to know about how variants run:
 
@@ -382,7 +382,7 @@ When the JSON in the editor does not match, the editor lists each difference wit
 
 The panel's **Unmocked** tab lists the requests your app makes that no MSW handler takes: the ones that go to the real network. Each entry shows the method and path (or the GraphQL operation name), how many times it was seen, and the status and JSON body of the last real answer.
 
-Select a request and press **Mock this request** to turn it into a mock. The new mock is switched on, answers with the real answer the request last got (an empty JSON object with status 200 when there was none, for example because the endpoint does not exist yet, or when the answer is longer than 500,000 characters, which is too much to save in the browser), and from there works like any other mock: edit its JSON, status, headers and delay, or force an error. It is listed in the group "Created in the panel", is saved in the browser so it survives a reload, and has a **Delete mock** button. A mock made or deleted in one tab is made or deleted in the app's other open tabs straight away.
+Select a request and press **Mock this request** to turn it into a mock. The new mock is switched on, answers with the real answer the request last got (an empty JSON object with status 200 when there was none, for example because the endpoint does not exist yet, or when the answer is longer than 500,000 characters, which is too much to save in the browser), and from there works like any other mock: edit its JSON, status, headers and delay, or force an error. It is listed in the group "Created in the panel", is saved in the browser so it survives a reload, and has a **Delete mock** button. A mock made or deleted in one tab is made or deleted in the app's other open tabs straight away, and the page in each of them is told to fetch again. Deleting a mock deletes its settings with it: a mock that takes the same name later starts from the defaults.
 
 This needs no code, which makes it useful for trying edge cases of a feature whose handlers are not written yet.
 
@@ -443,13 +443,13 @@ The API is the same on MSW 2 and MSW 3. Only your MSW imports differ: on MSW 3, 
 | `RestMockDescriptor` | Internal descriptor for a registered REST operation -- `{ type: "rest", method, path: string \| RegExp, operationName, group?, variants }` |
 | `GraphQLMockDescriptor` | Internal descriptor for a registered GraphQL operation -- `{ type: "graphql", operationName, graphqlOperationName, operationType, endpoint, group?, variants }`. `graphqlOperationName` is what the handler matches on; `operationName` is the display name |
 | `MockOperationDescriptor` | Union of `RestMockDescriptor` and `GraphQLMockDescriptor` |
-| `OperationMockConfig` | Per-operation runtime state (enabled, active variant, overrides). `customJsonOverrideVariantId` is the variant a JSON override was written for |
+| `OperationMockConfig` | Per-operation runtime state (enabled, active variant, overrides). `customJsonOverrideVariantId`, `statusCodeVariantId` and `customHeadersVariantId` are the variant each override was written for |
 | `UnmockedRequest` | An entry of the unmocked list in the store -- `{ key, method, url, graphql, count, status, responseJson }` |
 | `GraphQLRequestOperation` | The GraphQL operation of an unmocked request or a panel-made mock -- `{ operationName, operationType }` |
 | `PanelMock` | A mock created in the panel, as saved in the store -- `{ method, url, graphql, status, body }` |
 | `MswDevToolAdapter` | Interface for creating custom adapters |
 | `MockChangeType` | `"toggle" \| "variant" \| "json-override" \| "status-override" \| "headers-override" \| "delay-override" \| "error-override" \| "reset" \| "enable-all" \| "disable-all"` |
-| `ALL_OPERATIONS` | Sentinel `operationName` (`"*"`) carried by bulk `enable-all` / `disable-all` events. Use `affectsOperation(event, name)` in custom adapters to match it. |
+| `ALL_OPERATIONS` | Sentinel `operationName` (`"*"`) carried by bulk `enable-all` / `disable-all` events, and by the one event sent when another tab changed several mocks. Use `affectsOperation(event, name)` in custom adapters to match it. |
 | `WorkerOptions` | Configuration for `startWorker()` |
 | `MswDevToolsPluginOptions` | Configuration for `createMswDevToolsPlugin()` |
 

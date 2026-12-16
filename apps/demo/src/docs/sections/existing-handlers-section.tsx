@@ -76,8 +76,9 @@ registerRestMocks({
         and the devtools log a console warning when that is the case.
       </li>
       <li>
-        A JSON override belongs to the variant it was written for. Selecting another variant clears
-        it.
+        An override of the status, the headers or the body belongs to the variant it was written
+        for. Selecting another variant clears them, and they are no longer applied when that variant
+        is renamed or removed in code.
       </li>
       <li>
         <code className={inlineCode}>{"{ once: true }"}</code> is read from the first variant and
@@ -162,7 +163,15 @@ registerRestMocks({
       <li>A mock registered in code under the same name replaces the one made in the panel.</li>
       <li>
         A mock made or deleted in one tab is made or deleted in the app&apos;s other open tabs
-        straight away.
+        straight away, and the page in each of them is told to fetch again.
+      </li>
+      <li>
+        Deleting a mock deletes its settings with it: a mock that takes the same name later starts
+        from the defaults.
+      </li>
+      <li>
+        What a tab saw is its own: its LIVE badges, the answers it captured and its list of unmocked
+        requests are not shared with other tabs.
       </li>
       <li>
         When the browser&apos;s storage for the site is full, the panel says that changes are not

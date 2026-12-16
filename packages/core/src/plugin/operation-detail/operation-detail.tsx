@@ -6,8 +6,9 @@ import { useRegistryDescriptors } from "#/plugin/operation-list/hooks";
 import { hasOverrides } from "#/plugin/operation-list/utils";
 import { focusableInputStyle, theme } from "#/plugin/theme";
 import { mockRegistry } from "#/registry/registry";
-import { jsonOverrideFor, resolveActiveVariant } from "#/registry/types";
+import { overridesFor, resolveActiveVariant } from "#/registry/types";
 import { MAX_DELAY_MS, useMockStore } from "#/store/store";
+import { ErrorOverrideNotice } from "./error-override-notice";
 import { ErrorOverrideSelector } from "./error-override-selector";
 import { HeadersEditor } from "./headers-editor";
 import { useDetailHandlers } from "./hooks";
@@ -31,6 +32,11 @@ const controlLabelStyle = {
   whiteSpace: "nowrap",
 } as const;
 
+const WAITING_TEXT = "// Waiting for first request...";
+
+const NO_JSON_TEXT =
+  "// No JSON to show. The response is not JSON, has no body, or is too long for the editor.";
+
 const OperationDetailInner = ({
   onDeleted,
   operationName,
@@ -39,24 +45,32 @@ const OperationDetailInner = ({
   operationName: string;
 }) => {
   const handlers = useDetailHandlers(operationName);
-  const { config } = handlers;
-  const capturedData = useMockStore((s) => s.capturedResponseData.get(operationName));
+  const { config: saved } = handlers;
 
   const descriptor = mockRegistry.get(operationName);
 
-  const activeVariant = descriptor && resolveActiveVariant(descriptor, config?.activeVariantId);
-  const jsonOverride = config ? jsonOverrideFor(config, activeVariant) : null;
+  const activeVariant = descriptor && resolveActiveVariant(descriptor, saved?.activeVariantId);
+  // What is in force: an override written for a variant that no longer answers is not served, and not shown.
+  const config = saved && overridesFor(saved, activeVariant);
+  const jsonOverride = config?.customJsonOverride ?? null;
   const hasJsonOverride = jsonOverride != null && jsonOverride !== "";
+  // What the selected variant answered with. What another one gave says nothing of it.
+  const answeringVariantId = activeVariant?.id;
+  const captured = useMockStore((s) =>
+    answeringVariantId === undefined
+      ? undefined
+      : s.capturedResponseData.get(operationName)?.get(answeringVariantId)
+  );
 
   const jsonValue = useMemo(() => {
     if (hasJsonOverride) {
       return jsonOverride;
     }
-    if (capturedData != null) {
-      return capturedData;
+    if (captured?.json === undefined) {
+      return WAITING_TEXT;
     }
-    return "// Waiting for first request...";
-  }, [hasJsonOverride, jsonOverride, capturedData]);
+    return captured.json ?? NO_JSON_TEXT;
+  }, [hasJsonOverride, jsonOverride, captured]);
 
   const headersPanelId = useId();
   // Edited headers are open, so an edit is never out of view, until the button says otherwise.
@@ -84,7 +98,7 @@ const OperationDetailInner = ({
     return null;
   }
 
-  const derived = getDerivedState(descriptor, config);
+  const derived = getDerivedState(descriptor, config, captured);
 
   return (
     <div
@@ -218,47 +232,12 @@ const OperationDetailInner = ({
           </button>
         </div>
 
-        {/* A forced error answers alone. The editors stay, so nothing typed in them is lost from view. */}
         {derived.isErrorOverrideActive ? (
-          <div
-            data-testid="error-override-notice"
-            role="status"
-            style={{
-              alignItems: "center",
-              border: `1px solid ${theme.colors.error}`,
-              borderRadius: theme.radius.lg,
-              color: theme.colors.error,
-              display: "flex",
-              fontSize: theme.fontSize.md,
-              gap: theme.spacing.lg,
-              padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
-            }}
-          >
-            <span style={{ flex: 1 }}>
-              {config.errorOverride === "networkError"
-                ? "Answering with a network error."
-                : `Answering with error ${config.errorOverride}.`}{" "}
-              The status, headers and body below are not served.
-            </span>
-            <button
-              data-msw-dt-input=""
-              onClick={turnErrorOff}
-              style={{
-                background: "transparent",
-                border: `1px solid ${theme.colors.error}`,
-                borderRadius: theme.radius.md,
-                color: theme.colors.error,
-                cursor: "pointer",
-                flexShrink: 0,
-                fontSize: theme.fontSize.md,
-                ...focusableInputStyle,
-                padding: `${theme.spacing.xs} ${theme.spacing.lg}`,
-              }}
-              type="button"
-            >
-              Turn off
-            </button>
-          </div>
+          <ErrorOverrideNotice
+            errorOverride={config.errorOverride}
+            isMockOn={config.enabled}
+            onRemove={turnErrorOff}
+          />
         ) : null}
 
         {isHeadersOpen ? (
@@ -270,6 +249,7 @@ const OperationDetailInner = ({
               onHeadersChange={handlers.handleHeadersChange}
               onHeadersReset={handlers.handleHeadersReset}
               operationName={operationName}
+              ownHeaders={derived.ownHeaders}
             />
           </div>
         ) : null}

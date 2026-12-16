@@ -1,4 +1,4 @@
-import { readJsonForEditor } from "#/msw/create-handler";
+import { headerPairs, readJsonForEditor } from "#/msw/create-handler";
 import type { GraphqlHandlerLike, RestHandlerLike } from "#/msw/msw-internals";
 import {
   getGraphQLEndpoint,
@@ -211,12 +211,13 @@ const getPrimaryHandler = (variants: HandlerVariant[]): GraphqlHandlerLike | Res
 // Eager response capture — pre-populate JSON editor with default handler data
 // ---------------------------------------------------------------------------
 
-const hasCapturedResponse = (operationName: string): boolean =>
-  useMockStore.getState().capturedResponseData.has(operationName);
+const hasCapturedResponse = (operationName: string, variantId: string): boolean =>
+  useMockStore.getState().capturedResponseData.get(operationName)?.has(variantId) === true;
 
 /**
  * Runs each handler's selected variant once, without a request, to fill the
- * JSON editor before the app makes a real request. Browser only: on the
+ * JSON editor, the status field and the list of the mock's own headers before
+ * the app makes a real request. Browser only: on the
  * server there is no editor and handlers may have server-side effects. A body
  * captured from a real request is never replaced.
  */
@@ -228,22 +229,27 @@ const eagerCaptureDefaultResponses = async (
   }
   await Promise.all(
     descriptors.map(async (descriptor) => {
-      if (hasCapturedResponse(descriptor.operationName)) {
-        return;
-      }
       const config = useMockStore.getState().operations[descriptor.operationName];
       const variant = resolveActiveVariant(descriptor, config?.activeVariantId);
-      if (!variant) {
+      if (!variant || hasCapturedResponse(descriptor.operationName, variant.id)) {
         return;
       }
       try {
         const resolver = getHandlerResolver(variant.handler);
         const response = await resolver({});
-        const json = response instanceof Response ? await readJsonForEditor(response) : undefined;
-        if (json && !hasCapturedResponse(descriptor.operationName)) {
-          useMockStore
-            .getState()
-            .setCapturedResponse(descriptor.operationName, JSON.stringify(json.value, null, 2));
+        if (!(response instanceof Response)) {
+          return;
+        }
+        const json = await readJsonForEditor(response);
+        // A mock removed while its handler ran has no editor to fill, and what
+        // is kept under its name would be shown for the next mock to take it.
+        const isRegistered = mockRegistry.get(descriptor.operationName) === descriptor;
+        if (isRegistered && !hasCapturedResponse(descriptor.operationName, variant.id)) {
+          useMockStore.getState().setCapturedResponse(descriptor.operationName, variant.id, {
+            headers: headerPairs(response.headers),
+            json: json ? JSON.stringify(json.value, null, 2) : null,
+            status: response.status,
+          });
         }
       } catch {
         // Handler may require request context — skip silently
