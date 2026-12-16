@@ -10,6 +10,25 @@ export const SITE_CHANGES: SiteChange[] = [
     items: [
       {
         tag: "Playground",
+        text: "The panel shows what the selected variant serves: its own status and headers, and its own body in the editor, where a variant that answers without JSON now says so.",
+      },
+      {
+        tag: "Fix",
+        text: "A mock changed or deleted in one tab is refetched in the playground's other open tabs, and All on and All off switch only the mocks the panel lists.",
+      },
+      {
+        tag: "Docs",
+        text: "The docs say when LIVE badges reset, which now includes a route kept in the hash (`#/users`), and what stays with one tab: its LIVE badges, the answers it captured and its list of unmocked requests.",
+      },
+    ],
+    prs: [67],
+    title: "A panel that shows what is served",
+  },
+  {
+    date: "2026-12-16",
+    items: [
+      {
+        tag: "Playground",
         text: "The panel's text, the outlines of its fields and its switches that are off have more contrast, and the status, headers and body stay at full strength while a forced error is on.",
       },
     ],
