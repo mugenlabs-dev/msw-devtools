@@ -51,7 +51,7 @@ const FilterButton = ({ isActive, label, onClick }: FilterButtonProps) => {
 
 const fieldStyle = {
   background: theme.colors.surface,
-  border: `1px solid ${theme.colors.borderInput}`,
+  border: `1px solid ${theme.colors.borderField}`,
   borderRadius: theme.radius.md,
   color: theme.colors.textPrimary,
   fontSize: theme.fontSize.md,

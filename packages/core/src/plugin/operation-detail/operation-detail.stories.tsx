@@ -127,6 +127,38 @@ export const WithErrorOverride: Story = {
   },
 };
 
+/** The product of the opacities around an element: 1 when nothing dims it. */
+const opacityAround = (element: HTMLElement): number => {
+  let opacity = 1;
+  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+    opacity *= Number(getComputedStyle(node).opacity);
+  }
+  return opacity;
+};
+
+export const ErrorOverrideWithHeadersOpen: Story = {
+  args: { operationName: "GET /api/users" },
+  decorators: [
+    withMockSeed({
+      operations: {
+        ...buildOperations(allDescriptors, enabledConfig),
+        "GET /api/users": { ...errorOverrideConfig },
+      },
+    }),
+  ],
+  name: "Error Override Active, Headers Open",
+  play: async ({ canvas, userEvent, step }) => {
+    await step("What is not served is as readable as what is", async () => {
+      await userEvent.click(await canvas.findByRole("button", { name: "Headers" }));
+      await expect(canvas.getByTestId("error-override-notice")).toBeVisible();
+      // The notice says it. Dimming the editors took their text under 4.5:1.
+      for (const label of ["Status", "Headers", "Response JSON"]) {
+        await expect(opacityAround(canvas.getByLabelText(label))).toBe(1);
+      }
+    });
+  },
+};
+
 export const WithCustomJson: Story = {
   args: { operationName: "GET /api/users" },
   decorators: [

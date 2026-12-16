@@ -252,3 +252,11 @@ export const allUnmockedRequests: UnmockedRequest[] = [
 export const buildUnmockedRequests = (
   requests: UnmockedRequest[] = allUnmockedRequests
 ): Map<string, UnmockedRequest> => new Map(requests.map((request) => [request.key, request]));
+
+/**
+ * Finds a row of the list by the name of its mock or request. A row's accessible name is
+ * all of its text and starts with that name, so "GET /api/users" does not also match
+ * "GET /api/users/:id".
+ */
+export const rowNamed = (name: string): RegExp =>
+  new RegExp(`^${name.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`)}(?: |$)`, "u");

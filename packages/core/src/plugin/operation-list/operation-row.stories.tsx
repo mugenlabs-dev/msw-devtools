@@ -6,6 +6,7 @@ import {
   restDeleteDescriptor,
   restGetDescriptor,
   restPostDescriptor,
+  rowNamed,
 } from "#/plugin/__stories__/fixtures";
 import { theme } from "#/plugin/theme";
 import { OperationRow } from "./operation-row";
@@ -48,8 +49,15 @@ export const Disabled: Story = {
       await expect(toggle).toHaveAttribute("aria-pressed", "false");
       await expect(canvas.queryByTestId("override-mark")).not.toBeInTheDocument();
     });
+    await step("The row's name is everything it shows, name first", async () => {
+      await expect(
+        canvas.getByRole("button", { name: rowNamed(restGetDescriptor.operationName) })
+      ).toHaveAccessibleName("GET /api/users rest GET");
+    });
     await step("Click row triggers onSelect", async () => {
-      await userEvent.click(canvas.getByRole("button", { name: restGetDescriptor.operationName }));
+      await userEvent.click(
+        canvas.getByRole("button", { name: rowNamed(restGetDescriptor.operationName) })
+      );
       await expect(args.onSelect).toHaveBeenCalledWith("GET /api/users");
     });
     await step("Click toggle triggers onToggle", async () => {
@@ -76,13 +84,13 @@ export const Enabled: Story = {
       await expect(canvas.getByText(/· Default/u)).toBeInTheDocument();
     });
     await step("Keyboard Enter triggers onSelect", async () => {
-      const row = canvas.getByRole("button", { name: restGetDescriptor.operationName });
+      const row = canvas.getByRole("button", { name: rowNamed(restGetDescriptor.operationName) });
       row.focus();
       await userEvent.keyboard("{Enter}");
       await expect(args.onSelect).toHaveBeenCalledTimes(1);
     });
     await step("Keyboard Space triggers onSelect", async () => {
-      const row = canvas.getByRole("button", { name: restGetDescriptor.operationName });
+      const row = canvas.getByRole("button", { name: rowNamed(restGetDescriptor.operationName) });
       row.focus();
       await userEvent.keyboard(" ");
       await expect(args.onSelect).toHaveBeenCalledTimes(2);
@@ -96,7 +104,7 @@ export const Selected: Story = {
   },
   play: async ({ canvas, step }) => {
     await step("Verify selected state", async () => {
-      const selectButton = canvas.getByRole("button", { name: "GET /api/users" });
+      const selectButton = canvas.getByRole("button", { name: rowNamed("GET /api/users") });
       await expect(selectButton).toHaveAttribute("aria-current", "true");
       const row = canvas.getByTestId("operation-row");
       await expect(getComputedStyle(row).borderLeft).toContain("2px");
@@ -114,6 +122,9 @@ export const WithLiveBadge: Story = {
     await step("Verify live badge", async () => {
       await expect(canvas.getByText("LIVE")).toBeInTheDocument();
       await expect(canvas.getByText(/· Default/u)).toBeInTheDocument();
+      await expect(
+        canvas.getByRole("button", { name: rowNamed(restGetDescriptor.operationName) })
+      ).toHaveAccessibleName("GET /api/users LIVE rest GET · Default");
     });
   },
 };
@@ -167,7 +178,9 @@ export const RestPost: Story = {
   },
   play: async ({ canvas, step }) => {
     await step("Verify REST POST rendering", async () => {
-      await expect(canvas.getByRole("button", { name: "POST /api/users" })).toBeInTheDocument();
+      await expect(
+        canvas.getByRole("button", { name: rowNamed("POST /api/users") })
+      ).toBeInTheDocument();
       await expect(canvas.getByText("rest")).toBeInTheDocument();
       await expect(canvas.getByText(/· Default/u)).toBeInTheDocument();
       const toggle = canvas.getByRole("button", { name: "Toggle POST /api/users mock" });
@@ -206,6 +219,9 @@ export const Edited: Story = {
       const marks = canvas.getAllByTestId("override-mark");
       await expect(marks.map((mark) => mark.textContent)).toEqual(["404", "1500 ms", "body"]);
       await expect(marks[0]).toHaveAttribute("title", "Answers with error 404");
+      await expect(
+        canvas.getByRole("button", { name: rowNamed(restGetDescriptor.operationName) })
+      ).toHaveAccessibleName("GET /api/users rest GET · Default 404 1500 ms body");
     });
     await step("The switch stays inside the 280px row", async () => {
       const row = canvas.getByTestId("operation-row").getBoundingClientRect();

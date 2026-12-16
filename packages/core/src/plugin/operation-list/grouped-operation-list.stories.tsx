@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, fn, waitFor } from "storybook/test";
 import { withMockSeed } from "#/plugin/__stories__/decorators";
-import { allDescriptors, buildOperations, enabledConfig } from "#/plugin/__stories__/fixtures";
+import {
+  allDescriptors,
+  buildOperations,
+  enabledConfig,
+  rowNamed,
+} from "#/plugin/__stories__/fixtures";
 import { theme } from "#/plugin/theme";
 import { GroupedOperationList } from "./grouped-operation-list";
 
@@ -79,13 +84,13 @@ export const WithSelection: Story = {
       await waitFor(() => {
         expect(canvas.getAllByTestId("operation-row").length).toBeGreaterThan(0);
       });
-      const selectButton = canvas.getByRole("button", { name: "GET /api/users" });
+      const selectButton = canvas.getByRole("button", { name: rowNamed("GET /api/users") });
       await expect(selectButton).toHaveAttribute("aria-current", "true");
       const selectedRow = selectButton.closest("[data-testid='operation-row']") as HTMLElement;
       await expect(getComputedStyle(selectedRow).borderLeft).toContain("2px");
     });
     await step("Select operation triggers callback", async () => {
-      const row = canvas.getByRole("button", { name: "GET /api/users" });
+      const row = canvas.getByRole("button", { name: rowNamed("GET /api/users") });
       await userEvent.click(row);
       await expect(args.onSelectOperation).toHaveBeenCalledWith("GET /api/users");
     });

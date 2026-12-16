@@ -59,7 +59,6 @@ const OperationRowComponent = ({
     >
       <button
         aria-current={isSelected ? "true" : undefined}
-        aria-label={operationName}
         data-msw-dt-input=""
         onClick={onSelectClick}
         style={{

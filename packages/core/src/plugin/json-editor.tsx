@@ -140,7 +140,7 @@ export const JsonEditor = ({ value, onChange, onReset, hasOverride, schema }: Js
   const schemaIssues = useSchemaIssues(schema, localValue);
   const hasSchemaIssues = isValid && schemaIssues.length > 0;
 
-  let borderColor: string = theme.colors.border;
+  let borderColor: string = theme.colors.borderField;
   if (!isValid) {
     borderColor = theme.colors.error;
   } else if (hasSchemaIssues) {

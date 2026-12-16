@@ -60,6 +60,7 @@ export const MswDevToolsPlugin = () => {
 
   return (
     <div
+      data-testid="msw-devtools-panel"
       ref={ref}
       style={{
         background: theme.colors.background,
