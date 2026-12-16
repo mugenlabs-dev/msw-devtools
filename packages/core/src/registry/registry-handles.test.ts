@@ -490,6 +490,20 @@ describe("operation handles", () => {
       ).toBe('{"real":true}');
     });
 
+    it("keeps nothing for a mock that was removed while its handler ran", async () => {
+      const { useMockStore } = await import("#/store/store");
+      const { mockRegistry } = await import("./registry");
+
+      registerRest({
+        handler: http.get("/api/posts", () => HttpResponse.json({ posts: [] })),
+        operationName: "GET /api/posts",
+      });
+      mockRegistry.unregister("GET /api/posts");
+      await flush();
+
+      expect(useMockStore.getState().capturedResponseData.has("GET /api/posts")).toBe(false);
+    });
+
     it("prefills the selected variant when only another one has answered", async () => {
       const { useMockStore } = await import("#/store/store");
       useMockStore.getState().setActiveVariant("GET /api/users", "empty");

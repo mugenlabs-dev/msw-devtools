@@ -241,7 +241,10 @@ const eagerCaptureDefaultResponses = async (
           return;
         }
         const json = await readJsonForEditor(response);
-        if (!hasCapturedResponse(descriptor.operationName, variant.id)) {
+        // A mock removed while its handler ran has no editor to fill, and what
+        // is kept under its name would be shown for the next mock to take it.
+        const isRegistered = mockRegistry.get(descriptor.operationName) === descriptor;
+        if (isRegistered && !hasCapturedResponse(descriptor.operationName, variant.id)) {
           useMockStore.getState().setCapturedResponse(descriptor.operationName, variant.id, {
             headers: headerPairs(response.headers),
             json: json ? JSON.stringify(json.value, null, 2) : null,

@@ -300,6 +300,18 @@ const createSafeStorage = (): StateStorage => {
   };
 };
 
+/**
+ * The record without the key, or the record itself when it does not hold the
+ * key: nothing that watches the record then has a change to act on.
+ */
+const withoutKey = <Value>(record: Record<string, Value>, key: string): Record<string, Value> => {
+  if (!Object.hasOwn(record, key)) {
+    return record;
+  }
+  const { [key]: _dropped, ...rest } = record;
+  return rest;
+};
+
 /** Read once: persist and the cross-tab listener must agree on the key. */
 const persistenceKey = openPersistenceKey();
 
@@ -330,6 +342,23 @@ export const useMockStore = create<MockStoreState>()(
         enableAll: (operationNames) => setAllEnabled(set, true, operationNames),
 
         filter: "all" as FilterOption,
+
+        forgetPanelMock: (operationName) => {
+          set((state) => {
+            const capturedResponseData = new Map(state.capturedResponseData);
+            const seenOperations = new Set(state.seenOperations);
+            return {
+              capturedResponseData: capturedResponseData.delete(operationName)
+                ? capturedResponseData
+                : state.capturedResponseData,
+              operations: withoutKey(state.operations, operationName),
+              panelMocks: withoutKey(state.panelMocks, operationName),
+              seenOperations: seenOperations.delete(operationName)
+                ? seenOperations
+                : state.seenOperations,
+            };
+          });
+        },
 
         isGrouped: true,
 

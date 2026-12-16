@@ -673,4 +673,63 @@ describe("mockStore - panel-made mocks", () => {
     expect(useMockStore.getState().panelMocks).toStrictEqual({ "GET /b": mock });
     expect([...useMockStore.getState().capturedResponseData.keys()]).toStrictEqual(["GET /b"]);
   });
+
+  it("keeps the settings of a mock whose definition it forgets", () => {
+    const store = useMockStore.getState();
+    store.addPanelMock("GET /a", mock);
+    store.setEnabled("GET /a", true);
+
+    store.removePanelMock("GET /a");
+
+    expect(useMockStore.getState().operations["GET /a"]?.enabled).toBe(true);
+  });
+
+  describe("a deleted mock", () => {
+    beforeEach(() => {
+      useMockStore.setState({ seenOperations: new Set() });
+      const store = useMockStore.getState();
+      for (const name of ["GET /a", "GET /b"]) {
+        store.addPanelMock(name, mock);
+        store.setEnabled(name, true);
+        store.setStatusCode(name, 503);
+        store.setCapturedResponse(name, "variant-0", { json: "{}" });
+        store.markOperationSeen(name);
+      }
+    });
+
+    it("is forgotten altogether: its definition, settings, captured responses and LIVE mark", () => {
+      useMockStore.getState().forgetPanelMock("GET /a");
+
+      const state = useMockStore.getState();
+      expect(Object.keys(state.panelMocks)).toStrictEqual(["GET /b"]);
+      expect(Object.keys(state.operations)).toStrictEqual(["GET /b"]);
+      expect([...state.capturedResponseData.keys()]).toStrictEqual(["GET /b"]);
+      expect([...state.seenOperations]).toStrictEqual(["GET /b"]);
+    });
+
+    it("leaves the other mocks as they were", () => {
+      const before = useMockStore.getState();
+
+      before.forgetPanelMock("GET /a");
+
+      const after = useMockStore.getState();
+      expect(after.panelMocks["GET /b"]).toBe(before.panelMocks["GET /b"]);
+      expect(after.operations["GET /b"]).toBe(before.operations["GET /b"]);
+      expect(after.capturedResponseData.get("GET /b")).toBe(
+        before.capturedResponseData.get("GET /b")
+      );
+    });
+
+    it("changes nothing when nothing is held under the name", () => {
+      const before = useMockStore.getState();
+
+      before.forgetPanelMock("GET /never-made");
+
+      const after = useMockStore.getState();
+      expect(after.panelMocks).toBe(before.panelMocks);
+      expect(after.operations).toBe(before.operations);
+      expect(after.capturedResponseData).toBe(before.capturedResponseData);
+      expect(after.seenOperations).toBe(before.seenOperations);
+    });
+  });
 });

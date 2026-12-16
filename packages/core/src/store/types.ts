@@ -117,6 +117,12 @@ export interface MockStoreState {
   /** Switches on the named mocks, or every saved one when no names are given. */
   enableAll: (operationNames?: readonly string[]) => void;
   filter: FilterOption;
+  /**
+   * Forgets a deleted panel-made mock altogether: its definition, its settings,
+   * the responses captured for it and its LIVE mark. Settings left under the
+   * name would be taken over by a mock registered under it later.
+   */
+  forgetPanelMock: (operationName: string) => void;
   isGrouped: boolean;
   markOperationSeen: (operationName: string) => void;
   operations: Record<string, OperationMockConfig>;
@@ -126,7 +132,10 @@ export interface MockStoreState {
   recordUnmockedRequest: (
     request: Pick<UnmockedRequest, "graphql" | "key" | "method" | "url">
   ) => void;
-  /** Forgets a panel-made mock and the responses captured for it. */
+  /**
+   * Forgets the definition of a panel-made mock and the responses captured for
+   * it. Its settings stay, for the app's own mock that took its name.
+   */
   removePanelMock: (operationName: string) => void;
   /** Takes one request off the list of unmocked requests. */
   removeUnmockedRequest: (key: string) => void;

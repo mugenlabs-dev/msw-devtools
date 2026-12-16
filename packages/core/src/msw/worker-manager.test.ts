@@ -65,6 +65,12 @@ describe("worker-manager - startWorker", () => {
     ({ useMockStore: store } = await import("#/store/store"));
   });
 
+  // A worker left running keeps following the saved state, which every test
+  // of this file shares: it would save its own mocks over what a later test saved.
+  afterEach(async () => {
+    await stopWorkerFn();
+  });
+
   it("creates a single worker for concurrent start calls", async () => {
     const [a, b, c] = await Promise.all([startWorkerFn(), startWorkerFn(), startWorkerFn()]);
 
@@ -358,6 +364,52 @@ describe("worker-manager - startWorker", () => {
     await stopWorkerFn();
     store.setState({ panelMocks: { "GET /api/users": mock } });
     expect(registry.get("GET /api/users")).toBeUndefined();
+  });
+
+  it("drops what it held for a panel-made mock another tab deleted, and tells the adapters", async () => {
+    // Every store this file loaded listens to the same window and tells the
+    // adapters through it, so only what this test's own store tells is read.
+    vi.resetModules();
+    const told: unknown[] = [];
+    vi.doMock("#/adapter/event-bus", () => ({
+      dispatchMockUpdate: (operationName: string, changeType: string) => {
+        told.push({ changeType, operationName });
+      },
+    }));
+    ({ startWorker: startWorkerFn, stopWorker: stopWorkerFn } = await import("./worker-manager"));
+    ({ mockRegistry: registry } = await import("#/registry/registry"));
+    ({ useMockStore: store } = await import("#/store/store"));
+    const { createPanelMock } = await import("./panel-mocks");
+    vi.doUnmock("#/adapter/event-bus");
+    await startWorkerFn();
+    const request = {
+      graphql: null,
+      key: "GET https://api.example.com/api/users",
+      method: "GET",
+      url: "https://api.example.com/api/users",
+    };
+    store.getState().recordUnmockedRequest(request);
+    createPanelMock(request.key);
+    store.getState().setCapturedResponse("GET /api/users", "variant-0", { json: "{}" });
+    store.getState().markOperationSeen("GET /api/users");
+    told.length = 0;
+
+    // The other tab deleted the mock and saved: neither the mock nor its settings are in it.
+    localStorage.setItem(
+      "msw-devtools-store",
+      JSON.stringify({ state: { operations: {}, panelMocks: {} }, version: 0 })
+    );
+    window.dispatchEvent(new StorageEvent("storage", { key: "msw-devtools-store" }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(registry.get("GET /api/users")).toBeUndefined();
+    expect(store.getState().operations).not.toHaveProperty("GET /api/users");
+    expect(store.getState().capturedResponseData.has("GET /api/users")).toBe(false);
+    expect(store.getState().seenOperations.has("GET /api/users")).toBe(false);
+    expect(told).toStrictEqual([{ changeType: "toggle", operationName: "GET /api/users" }]);
+    // What this tab saves from here on does not bring the settings back.
+    const saved = JSON.parse(localStorage.getItem("msw-devtools-store") ?? "{}");
+    expect(saved.state.operations).not.toHaveProperty("GET /api/users");
   });
 
   it("waits for an in-flight start before stopping", async () => {

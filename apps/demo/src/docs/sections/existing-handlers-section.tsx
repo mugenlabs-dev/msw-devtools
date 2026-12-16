@@ -163,7 +163,11 @@ registerRestMocks({
       <li>A mock registered in code under the same name replaces the one made in the panel.</li>
       <li>
         A mock made or deleted in one tab is made or deleted in the app&apos;s other open tabs
-        straight away.
+        straight away, and the page in each of them is told to fetch again.
+      </li>
+      <li>
+        Deleting a mock deletes its settings with it: a mock that takes the same name later starts
+        from the defaults.
       </li>
       <li>
         When the browser&apos;s storage for the site is full, the panel says that changes are not
