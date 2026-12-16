@@ -109,7 +109,7 @@ const FEATURES: {
   {
     demo: ToggleMocksDemo,
     description:
-      "Enable or disable individual mock handlers with a single click. Disabled handlers pass requests straight through to the real network, so you can test real vs. mocked responses side by side — no code changes, no restarts.",
+      "Enable or disable individual mock handlers with a single click. Disabled handlers pass requests straight through to the real network, so you can test real vs. mocked responses side by side — no code changes, no restarts. All on and All off switch the mocks the panel lists, and leave what is saved for a mock of a route that is not loaded.",
     icon: () => <ToggleRight className="size-[1cap]" size={ICON_SIZE} />,
     title: "Toggle Mocks",
   },

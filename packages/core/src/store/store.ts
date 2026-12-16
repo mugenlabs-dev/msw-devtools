@@ -213,15 +213,24 @@ const sameHeaders = (
     a.length === b.length &&
     a.every(([name, value], index) => name === b[index]?.[0] && value === b[index]?.[1]));
 
-/** Set all operations' enabled flag to the given value. */
+/**
+ * Sets the enabled flag of the named operations, or of every saved one when no
+ * names are given. A name with nothing saved is left out: the panel passes the
+ * mocks it lists, so what is saved for a mock that is not registered here, as
+ * for a route that is not loaded, stays as it was.
+ */
 const setAllEnabled = (
   set: (fn: (state: MockStoreState) => Partial<MockStoreState>) => void,
-  enabled: boolean
+  enabled: boolean,
+  operationNames?: readonly string[]
 ): void => {
   set((state) => {
     const operations = { ...state.operations };
-    for (const key of Object.keys(operations)) {
-      operations[key] = { ...operations[key], enabled };
+    for (const key of operationNames ?? Object.keys(operations)) {
+      const config = operations[key];
+      if (config) {
+        operations[key] = { ...config, enabled };
+      }
     }
     return { operations };
   });
@@ -317,8 +326,8 @@ export const useMockStore = create<MockStoreState>()(
         },
 
         collapsedGroups: new Set<string>(),
-        disableAll: () => setAllEnabled(set, false),
-        enableAll: () => setAllEnabled(set, true),
+        disableAll: (operationNames) => setAllEnabled(set, false, operationNames),
+        enableAll: (operationNames) => setAllEnabled(set, true, operationNames),
 
         filter: "all" as FilterOption,
 

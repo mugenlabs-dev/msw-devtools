@@ -11,6 +11,7 @@ import {
   unmockedBerry,
 } from "#/plugin/__stories__/fixtures";
 import { theme } from "#/plugin/theme";
+import { useMockStore } from "#/store/store";
 import { OperationList } from "./operation-list";
 
 const meta: Meta<typeof OperationList> = {
@@ -35,6 +36,39 @@ const meta: Meta<typeof OperationList> = {
 
 export default meta;
 type Story = StoryObj<typeof OperationList>;
+
+/**
+ * What is saved for a mock that is not registered on this page, as for a route
+ * that is not loaded, is not on the list: All on and All off leave it as it was.
+ */
+export const AllOnLeavesUnlistedMocksAlone: Story = {
+  decorators: [
+    withMockSeed({
+      operations: {
+        ...buildOperations(allDescriptors, { ...enabledConfig, enabled: false }),
+        "GET /api/not-loaded": { ...enabledConfig, enabled: false },
+        "GET /api/not-loaded-on": enabledConfig,
+      },
+    }),
+  ],
+  name: "All On Leaves Unlisted Mocks Alone",
+  play: async ({ canvas, userEvent, step }) => {
+    const saved = (name: string) => useMockStore.getState().operations[name]?.enabled;
+    await step("All on switches on the seven listed mocks only", async () => {
+      await canvas.findByText("0/7 on");
+      await userEvent.click(canvas.getByRole("button", { name: "All on" }));
+      await expect(await canvas.findByText("7/7 on")).toBeInTheDocument();
+      await expect(saved("GET /api/users")).toBe(true);
+      await expect(saved("GET /api/not-loaded")).toBe(false);
+    });
+    await step("All off switches off the seven listed mocks only", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "All off" }));
+      await expect(await canvas.findByText("0/7 on")).toBeInTheDocument();
+      await expect(saved("GET /api/users")).toBe(false);
+      await expect(saved("GET /api/not-loaded-on")).toBe(true);
+    });
+  },
+};
 
 export const Default: Story = {
   decorators: [withMockSeed()],

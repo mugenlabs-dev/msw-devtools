@@ -74,19 +74,25 @@ export const useOperationListState = () => {
   };
 };
 
+const registeredNames = (): string[] =>
+  mockRegistry.getAll().map((descriptor) => descriptor.operationName);
+
 export const useBulkActions = () => {
   const enableAll = useMockStore((s) => s.enableAll);
   const disableAll = useMockStore((s) => s.disableAll);
 
+  // The mocks the panel lists, which are the registered ones. What is saved for
+  // a mock that is not registered here, as for a route that is not loaded, is
+  // not on the list and is not switched.
   // One event for the whole registry: adapters refetch once instead of once
   // per operation, and per-operation listeners match via ALL_OPERATIONS.
   const handleEnableAll = useCallback(() => {
-    enableAll();
+    enableAll(registeredNames());
     dispatchMockUpdate(ALL_OPERATIONS, "enable-all");
   }, [enableAll]);
 
   const handleDisableAll = useCallback(() => {
-    disableAll();
+    disableAll(registeredNames());
     dispatchMockUpdate(ALL_OPERATIONS, "disable-all");
   }, [disableAll]);
 

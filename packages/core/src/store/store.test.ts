@@ -260,6 +260,45 @@ describe("mockStore - enableAll / disableAll", () => {
     expect(operations.Op2.enabled).toBeFalsy();
     expect(operations.Op3.enabled).toBeFalsy();
   });
+
+  it("switches only the named operations when names are given", () => {
+    resetStore();
+    setupMultipleOperations();
+    useMockStore.getState().disableAll();
+
+    useMockStore.getState().enableAll(["Op1", "Op3"]);
+    expect(
+      Object.entries(useMockStore.getState().operations).map(([name, { enabled }]) => [
+        name,
+        enabled,
+      ])
+    ).toStrictEqual([
+      ["Op1", true],
+      ["Op2", false],
+      ["Op3", true],
+    ]);
+
+    useMockStore.getState().disableAll(["Op3"]);
+    expect(useMockStore.getState().operations.Op1.enabled).toBe(true);
+    expect(useMockStore.getState().operations.Op3.enabled).toBe(false);
+  });
+
+  it("switches nothing for no names, and saves nothing for a name it does not know", () => {
+    resetStore();
+    setupMultipleOperations();
+    useMockStore.getState().disableAll();
+
+    useMockStore.getState().enableAll([]);
+    useMockStore.getState().enableAll(["NotSaved"]);
+
+    const { operations } = useMockStore.getState();
+    expect(Object.keys(operations)).toStrictEqual(["Op1", "Op2", "Op3"]);
+    expect(Object.values(operations).map((config) => config.enabled)).toStrictEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
 });
 
 describe("mockStore - workerStatus", () => {

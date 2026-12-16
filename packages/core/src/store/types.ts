@@ -112,8 +112,10 @@ export interface MockStoreState {
   clearUnmockedRequests: () => void;
   /** Group names that are collapsed in the operation list. Persisted to localStorage. */
   collapsedGroups: Set<string>;
-  disableAll: () => void;
-  enableAll: () => void;
+  /** Switches off the named mocks, or every saved one when no names are given. */
+  disableAll: (operationNames?: readonly string[]) => void;
+  /** Switches on the named mocks, or every saved one when no names are given. */
+  enableAll: (operationNames?: readonly string[]) => void;
   filter: FilterOption;
   isGrouped: boolean;
   markOperationSeen: (operationName: string) => void;

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { playgroundPersistenceKey } from "../apps/demo/src/playground-persistence";
 import {
   enableAllMocksViaStorage,
   openDevToolsPanel,
@@ -58,5 +59,47 @@ test.describe("DevTools Panel", () => {
   test("has All on and All off buttons", async ({ page }) => {
     await expect(page.locator("button").filter({ hasText: "All on" })).toBeVisible();
     await expect(page.locator("button").filter({ hasText: "All off" })).toBeVisible();
+  });
+});
+
+test.describe("All on and All off", () => {
+  test("leave what is saved for a mock that is not registered on the page", async ({ page }) => {
+    const key = playgroundPersistenceKey("3");
+    await enableAllMocksViaStorage(page);
+    // Two mocks a route that is not loaded would register: one saved as on, one as off.
+    await page.addInitScript((storageKey) => {
+      const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+      const config = {
+        activeVariantId: "variant-0",
+        customHeaders: null,
+        customJsonOverride: null,
+        delay: 0,
+        errorOverride: null,
+        statusCode: null,
+      };
+      saved.state.operations["GET /elsewhere/on"] = { ...config, enabled: true };
+      saved.state.operations["GET /elsewhere/off"] = { ...config, enabled: false };
+      localStorage.setItem(storageKey, JSON.stringify(saved));
+    }, key);
+    await page.goto("./playground/query");
+    await waitForDemoReady(page);
+    await openDevToolsPanel(page);
+    const saved = () =>
+      page.evaluate((storageKey) => {
+        const { operations } = JSON.parse(localStorage.getItem(storageKey) ?? "{}").state;
+        return [
+          operations["GET Gengar"].enabled,
+          operations["GET /elsewhere/on"].enabled,
+          operations["GET /elsewhere/off"].enabled,
+        ];
+      }, key);
+
+    await page.getByRole("button", { name: "All off" }).click();
+    await expect(page.getByText(`0/${TOTAL_OPERATIONS} on`)).toBeVisible();
+    await expect.poll(saved).toStrictEqual([false, true, false]);
+
+    await page.getByRole("button", { name: "All on" }).click();
+    await expect(page.getByText(`${TOTAL_OPERATIONS}/${TOTAL_OPERATIONS} on`)).toBeVisible();
+    await expect.poll(saved).toStrictEqual([true, true, false]);
   });
 });
