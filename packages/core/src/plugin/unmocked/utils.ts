@@ -1,4 +1,3 @@
-import { theme } from "#/plugin/theme";
 import type { UnmockedRequest } from "#/store/types";
 
 /** The name a listed request is shown under: its GraphQL operation, or its method and path. */
@@ -23,28 +22,6 @@ export const unmockedRequestKind = (request: UnmockedRequest): string =>
 export const unmockedAnswer = (request: UnmockedRequest): string =>
   request.status === null ? "no answer" : String(request.status);
 
-const METHOD_COLORS: Record<string, { bg: string; color: string }> = {
-  DELETE: theme.colors.methodDelete,
-  GET: theme.colors.methodGet,
-  PATCH: theme.colors.methodPatch,
-  POST: theme.colors.methodPost,
-  PUT: theme.colors.methodPut,
-};
-
-/** The badge next to the request's name: where it goes, in the colours a mock of its kind has. */
-export const unmockedRequestBadge = (
-  request: UnmockedRequest
-): { bg: string; color: string; label: string } => {
-  if (request.graphql) {
-    const colors =
-      request.graphql.operationType === "mutation"
-        ? theme.colors.gqlMutation
-        : theme.colors.gqlQuery;
-    return { label: `${request.graphql.operationType} ${request.url}`, ...colors };
-  }
-  const colors = METHOD_COLORS[request.method] ?? {
-    bg: theme.colors.border,
-    color: theme.colors.textDisabled,
-  };
-  return { label: `${request.method} ${request.url}`, ...colors };
-};
+/** Where the request goes, next to its name: the GraphQL operation type or the method, and the address. */
+export const unmockedRequestAddress = (request: UnmockedRequest): string =>
+  `${unmockedRequestKind(request)} ${request.url}`;

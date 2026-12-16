@@ -7,11 +7,22 @@ import { OperationList } from "./operation-list";
 import type { ListTab } from "./operation-list/types";
 import { ensurePluginStyles } from "./plugin-styles";
 import { SaveFailedNotice } from "./save-failed-notice";
-import { focusableInputStyle, theme } from "./theme";
+import type { ThemeName } from "./theme";
+import { focusableInputStyle, theme, themeVariables } from "./theme";
 import { UnmockedDetail } from "./unmocked";
 import { useIsNarrow } from "./use-is-narrow";
 
-export const MswDevToolsPlugin = () => {
+export interface MswDevToolsPluginProps {
+  /**
+   * The palette the panel is drawn in. `createMswDevToolsPlugin` passes the
+   * theme of TanStack Devtools. Default: 'dark'
+   */
+  theme?: "dark" | "light";
+}
+
+export const MswDevToolsPlugin = ({ theme: themeName = "dark" }: MswDevToolsPluginProps) => {
+  const palette: ThemeName = themeName === "light" ? "light" : "dark";
+
   const [selectedOperation, setSelectedOperation] = useState<string | null>(null);
   const [selectedUnmocked, setSelectedUnmocked] = useState<string | null>(null);
   const [tab, setTab] = useState<ListTab>("mocks");
@@ -60,14 +71,19 @@ export const MswDevToolsPlugin = () => {
 
   return (
     <div
+      data-msw-dt-theme={palette}
       data-testid="msw-devtools-panel"
       ref={ref}
       style={{
+        ...themeVariables(palette),
         background: theme.colors.background,
+        // Draws the native parts of a field (a select's list, a number's arrows) to match.
+        colorScheme: palette,
         color: theme.colors.textPrimary,
         display: "flex",
         flexDirection: "column",
         fontFamily: theme.fontFamily.sans,
+        fontSize: theme.fontSize.base,
         height: "100%",
         overflow: "clip",
       }}
@@ -98,14 +114,14 @@ export const MswDevToolsPlugin = () => {
             onClick={backToList}
             style={{
               alignItems: "center",
-              background: theme.colors.surface,
+              background: theme.colors.surfaceBar,
               border: "none",
               borderBottom: `1px solid ${theme.colors.border}`,
               color: theme.colors.textPrimary,
               cursor: "pointer",
               display: "flex",
               flexShrink: 0,
-              fontSize: theme.fontSize.md,
+              fontSize: theme.fontSize.base,
               gap: theme.spacing.sm,
               ...focusableInputStyle,
               padding: `${theme.spacing.md} ${theme.spacing.xl}`,

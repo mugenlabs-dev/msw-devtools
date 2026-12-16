@@ -18,7 +18,7 @@ test.describe("Filter & Sort Persistence", () => {
     // Set filter to "rest"
     await page
       .locator("button")
-      .filter({ hasText: /^rest$/iu })
+      .filter({ hasText: /^rest \d+$/iu })
       .first()
       .click();
     await waitForOperationCount(page, 15);

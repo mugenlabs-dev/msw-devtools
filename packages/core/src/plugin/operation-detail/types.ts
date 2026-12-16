@@ -14,7 +14,7 @@ export interface OperationDetailHeaderProps {
   onResetAll?: (() => void) | undefined;
   onToggle: () => void;
   operationName: string;
-  typeBadge: { bg: string; color: string; label: string };
+  typeBadge: { label: string };
 }
 
 export interface VariantSelectorProps {
@@ -54,5 +54,5 @@ export interface DetailDerivedState {
   isErrorOverrideActive: boolean;
   /** The headers the selected variant answered with. Not set until it has answered. */
   ownHeaders: [string, string][] | undefined;
-  typeBadge: { bg: string; color: string; label: string };
+  typeBadge: { label: string };
 }

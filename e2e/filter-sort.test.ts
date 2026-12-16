@@ -11,11 +11,12 @@ import {
   waitForOperationCount,
 } from "./helpers";
 
-const REST_FILTER_REGEX = /^rest$/iu;
-const GRAPHQL_FILTER_REGEX = /^graphql$/iu;
-const LIVE_FILTER_REGEX = /^live$/iu;
-const ON_FILTER_REGEX = /^on$/iu;
-const ALL_FILTER_REGEX = /^all$/iu;
+// A filter's text is its label and how many mocks it lets through.
+const REST_FILTER_REGEX = /^rest \d+$/iu;
+const GRAPHQL_FILTER_REGEX = /^graphql \d+$/iu;
+const LIVE_FILTER_REGEX = /^live \d+$/iu;
+const ON_FILTER_REGEX = /^on \d+$/iu;
+const ALL_FILTER_REGEX = /^all \d+$/iu;
 
 const collectOperationTexts = async (page: Page): Promise<string[]> => {
   const opElements = page.locator("[data-testid='operation-row']");
@@ -39,7 +40,7 @@ test.describe("Filter & Sort", () => {
       await expect(
         page
           .locator("button")
-          .filter({ hasText: new RegExp(`^${label}$`, "iu") })
+          .filter({ hasText: new RegExp(`^${label} \\d+$`, "iu") })
           .first()
       ).toBeVisible();
     }

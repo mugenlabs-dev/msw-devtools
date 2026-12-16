@@ -14,7 +14,7 @@ export const Switch = ({ isOn, label, onToggle }: SwitchProps) => {
 
   let background: string = theme.colors.toggleOff;
   if (isOn) {
-    background = isHovered ? theme.colors.successHover : theme.colors.success;
+    background = isHovered ? theme.colors.toggleOnHover : theme.colors.toggleOn;
   } else if (isHovered) {
     background = theme.colors.toggleOffHover;
   }
@@ -32,11 +32,12 @@ export const Switch = ({ isOn, label, onToggle }: SwitchProps) => {
         borderRadius: theme.radius.pill,
         cursor: "pointer",
         flexShrink: 0,
-        height: "20px",
+        height: "16px",
         ...focusableInputStyle,
         position: "relative",
         transition: transition("background"),
-        width: "36px",
+        padding: 0,
+        width: "28px",
       }}
       type="button"
       {...hoverProps}
@@ -46,12 +47,12 @@ export const Switch = ({ isOn, label, onToggle }: SwitchProps) => {
         style={{
           background: theme.colors.white,
           borderRadius: theme.radius.round,
-          height: "16px",
-          left: isOn ? "18px" : "2px",
+          height: "12px",
+          left: isOn ? "14px" : "2px",
           position: "absolute",
           top: "2px",
           transition: transition("left"),
-          width: "16px",
+          width: "12px",
         }}
       />
     </button>

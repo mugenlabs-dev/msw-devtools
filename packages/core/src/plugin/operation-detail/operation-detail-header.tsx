@@ -1,5 +1,5 @@
 import { Switch } from "#/plugin/switch";
-import { focusableInputStyle, theme, transition } from "#/plugin/theme";
+import { buttonStyle, chipStyle, focusableInputStyle, theme } from "#/plugin/theme";
 import { useHover } from "#/plugin/use-hover";
 
 import type { OperationDetailHeaderProps } from "./types";
@@ -18,28 +18,24 @@ const HeaderButton = ({
   title: string;
 }) => {
   const { hoverProps, isHovered } = useHover();
-  const hoverColor = isDestructive ? theme.colors.error : theme.colors.textPrimary;
-
-  let background = "transparent";
-  if (isHovered) {
-    background = isDestructive ? theme.colors.errorBg : theme.colors.surfaceHover;
-  }
+  const isDanger = isHovered && isDestructive;
 
   return (
     <button
       data-msw-dt-input=""
       onClick={onClick}
       style={{
-        background,
-        border: `1px solid ${isHovered && isDestructive ? theme.colors.error : theme.colors.borderInput}`,
-        borderRadius: theme.radius.lg,
-        color: isHovered ? hoverColor : theme.colors.textSecondary,
-        cursor: "pointer",
+        ...buttonStyle(isHovered),
+        ...(isDanger
+          ? {
+              background: theme.colors.errorBg,
+              border: `1px solid ${theme.colors.error}`,
+              color: theme.colors.error,
+            }
+          : {}),
         flexShrink: 0,
-        fontSize: theme.fontSize.md,
         ...focusableInputStyle,
-        padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
-        transition: transition("background"),
+        padding: `${theme.spacing.xs} ${theme.spacing.lg}`,
         whiteSpace: "nowrap",
       }}
       title={title}
@@ -77,7 +73,7 @@ export const OperationDetailHeader = ({
         style={{
           color: theme.colors.textPrimary,
           flexShrink: 0,
-          fontSize: theme.fontSize.xl,
+          fontSize: theme.fontSize.lg,
           fontWeight: 600,
           maxWidth: "100%",
           ...ellipsis,
@@ -89,15 +85,11 @@ export const OperationDetailHeader = ({
       <span
         data-testid="detail-address"
         style={{
-          background: typeBadge.bg,
-          borderRadius: theme.radius.md,
-          color: typeBadge.color,
+          color: theme.colors.textSecondary,
           flex: "0 1 auto",
-          fontSize: theme.fontSize.md,
-          fontWeight: 600,
+          fontFamily: theme.fontFamily.mono,
+          fontSize: theme.fontSize.base,
           minWidth: 0,
-          padding: `${theme.spacing.xs} ${theme.spacing.md}`,
-          textTransform: "uppercase",
           ...ellipsis,
         }}
         title={typeBadge.label}
@@ -123,9 +115,10 @@ export const OperationDetailHeader = ({
     <span
       data-testid="mock-state"
       style={{
-        color: config.enabled ? theme.colors.success : theme.colors.textSecondary,
-        flexShrink: 0,
+        ...chipStyle(config.enabled ? theme.colors.tone.green : theme.colors.tone.gray),
         fontSize: theme.fontSize.md,
+        lineHeight: "20px",
+        padding: `0 ${theme.spacing.md}`,
         whiteSpace: "nowrap",
       }}
     >

@@ -222,7 +222,7 @@ export const ApiReferenceSection = () => (
       <ApiEntry
         badge="TanStackDevtoolsReactPlugin"
         badgeVariant="default"
-        description="Creates a TanStack DevTools plugin that auto-starts the MSW service worker on mount. No manual worker setup required."
+        description="Creates a TanStack DevTools plugin that auto-starts the MSW service worker on mount. No manual worker setup required. The panel is drawn in the theme of TanStack Devtools, light or dark, and changes with it."
         name="createMswDevToolsPlugin"
         signature="createMswDevToolsPlugin(options?: MswDevToolsPluginOptions): TanStackDevtoolsReactPlugin"
       >

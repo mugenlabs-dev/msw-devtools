@@ -29,7 +29,7 @@ export const ErrorOverrideNotice = ({
       style={{
         alignItems: "center",
         border,
-        borderRadius: theme.radius.lg,
+        borderRadius: theme.radius.md,
         color,
         display: "flex",
         fontSize: theme.fontSize.md,

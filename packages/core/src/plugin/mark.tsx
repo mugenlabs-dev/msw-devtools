@@ -19,7 +19,7 @@ export const Mark = ({ label, title, tone = "changed" }: MarkProps) => {
         color,
         flexShrink: 0,
         fontSize: theme.fontSize.md,
-        fontWeight: 500,
+        fontWeight: 600,
         lineHeight: "14px",
         padding: `0 ${theme.spacing.sm}`,
         whiteSpace: "nowrap",

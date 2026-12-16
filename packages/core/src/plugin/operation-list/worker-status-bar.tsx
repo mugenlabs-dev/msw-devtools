@@ -1,4 +1,4 @@
-import { focusableInputStyle, theme, transition } from "#/plugin/theme";
+import { buttonStyle, focusableInputStyle, theme } from "#/plugin/theme";
 import { useHover } from "#/plugin/use-hover";
 
 import type { WorkerStatusBarProps } from "./types";
@@ -11,16 +11,10 @@ const BarButton = ({ label, onClick }: { label: string; onClick: () => void }) =
       data-msw-dt-input=""
       onClick={onClick}
       style={{
-        background: isHovered ? theme.colors.surfaceHoverStrong : "transparent",
-        border: `1px solid ${theme.colors.borderInput}`,
-        borderRadius: theme.radius.md,
-        color: theme.colors.textDisabled,
-        cursor: "pointer",
+        ...buttonStyle(isHovered),
         flexShrink: 0,
-        fontSize: theme.fontSize.md,
         ...focusableInputStyle,
-        padding: `${theme.spacing.sm} ${theme.spacing.md}`,
-        transition: transition("background"),
+        padding: `${theme.spacing.xs} ${theme.spacing.md}`,
         whiteSpace: "nowrap",
       }}
       type="button"
@@ -43,7 +37,6 @@ export const WorkerStatusBar = ({
   <div
     style={{
       alignItems: "center",
-      background: status.bg,
       borderBottom: `1px solid ${theme.colors.border}`,
       display: "flex",
       gap: theme.spacing.md,
@@ -54,17 +47,16 @@ export const WorkerStatusBar = ({
       style={{
         background: status.color,
         borderRadius: theme.radius.round,
-        boxShadow: workerStatus === "active" ? `0 0 6px ${status.color}` : "none",
         flexShrink: 0,
-        height: "8px",
-        width: "8px",
+        height: "6px",
+        width: "6px",
       }}
     />
     <span
       style={{
         color: status.color,
         flexShrink: 0,
-        fontSize: theme.fontSize.md,
+        fontSize: theme.fontSize.base,
         fontWeight: 600,
         whiteSpace: "nowrap",
       }}
@@ -92,7 +84,7 @@ export const WorkerStatusBar = ({
       <>
         <span
           style={{
-            color: theme.colors.textPrimary,
+            color: theme.colors.textSecondary,
             fontSize: theme.fontSize.md,
             fontVariantNumeric: "tabular-nums",
             marginLeft: "auto",

@@ -30,16 +30,13 @@ const GroupHeader = ({
       onClick={onToggle}
       style={{
         alignItems: "center",
-        background: isHovered
-          ? theme.colors.surfaceGroupHeaderHover
-          : theme.colors.surfaceGroupHeader,
+        background: isHovered ? theme.colors.surfaceBarHover : theme.colors.surfaceBar,
         border: "none",
         borderBottom: `1px solid ${theme.colors.border}`,
         cursor: "pointer",
         display: "flex",
         gap: theme.spacing.md,
-        // ~8px vertical breathing room so packed toolbar targets don't collide
-        padding: `${theme.spacing.lg} ${theme.spacing.xl}`,
+        padding: `${theme.spacing.md} ${theme.spacing.xl}`,
         textAlign: "left",
         transition: transition("background"),
         width: "100%",
@@ -59,18 +56,16 @@ const GroupHeader = ({
       </span>
       <span
         style={{
-          color: theme.colors.textSecondary,
-          fontSize: theme.fontSize.md,
-          fontWeight: 600,
-          letterSpacing: "0.5px",
-          textTransform: "uppercase",
+          color: theme.colors.textPrimary,
+          fontSize: theme.fontSize.base,
+          fontWeight: 500,
         }}
       >
         {name}
       </span>
       <span
         style={{
-          color: theme.colors.textDimmed,
+          color: theme.colors.textSecondary,
           fontSize: theme.fontSize.md,
           fontVariantNumeric: "tabular-nums",
           marginLeft: "auto",

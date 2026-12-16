@@ -1,5 +1,6 @@
 import type { TanStackDevtoolsReactPlugin } from "@tanstack/react-devtools";
 import { MswDevToolsPlugin } from "./msw-dev-tools-plugin";
+import type { ThemeName } from "./theme";
 
 export interface MswDevToolsPluginOptions {
   /** Whether to open the devtools panel by default. Default: true */
@@ -9,7 +10,20 @@ export interface MswDevToolsPluginOptions {
 }
 
 /**
+ * The theme TanStack Devtools hands a plugin when it draws it: the name itself
+ * (0.9), or an object that holds it (0.10). Dark when it hands neither.
+ */
+export const readShellTheme = (shell: unknown): ThemeName => {
+  const name =
+    typeof shell === "object" && shell !== null ? (shell as { theme?: unknown }).theme : shell;
+  return name === "light" ? "light" : "dark";
+};
+
+/**
  * Creates a TanStack DevTools plugin config object for MSW DevTools.
+ *
+ * The panel is drawn in the theme of TanStack Devtools, light or dark, and
+ * changes with it.
  *
  * Usage:
  * ```tsx
@@ -25,5 +39,7 @@ export const createMswDevToolsPlugin = (
   defaultOpen: options?.defaultOpen ?? true,
   id: "@mugenlabs/msw-devtools",
   name: options?.name ?? "MSW Mocks",
-  render: <MswDevToolsPlugin />,
+  render: (_element: HTMLElement, shell: unknown) => (
+    <MswDevToolsPlugin theme={readShellTheme(shell)} />
+  ),
 });

@@ -19,7 +19,7 @@ export const getStatusDotColor = (
   isErrorVariant: boolean | undefined
 ): string => {
   if (!isEnabled) {
-    return theme.colors.textDimmed;
+    return theme.colors.textSecondary;
   }
   if (isErrorVariant === true) {
     return theme.colors.error;
@@ -27,11 +27,11 @@ export const getStatusDotColor = (
   return theme.colors.success;
 };
 
-export const statusConfig: Record<WorkerStatus, { bg: string; color: string; label: string }> = {
-  active: { bg: theme.colors.successBg, color: theme.colors.success, label: "MSW Active" },
-  error: { bg: theme.colors.errorBg, color: theme.colors.error, label: "MSW Error" },
-  idle: { bg: theme.colors.surfaceHover, color: theme.colors.textSecondary, label: "MSW Idle" },
-  starting: { bg: theme.colors.warningBg, color: theme.colors.warning, label: "Starting..." },
+export const statusConfig: Record<WorkerStatus, { color: string; label: string }> = {
+  active: { color: theme.colors.success, label: "MSW Active" },
+  error: { color: theme.colors.error, label: "MSW Error" },
+  idle: { color: theme.colors.textSecondary, label: "MSW Idle" },
+  starting: { color: theme.colors.warning, label: "Starting..." },
 };
 
 /** Group descriptors by their group key into a Map. */
@@ -139,12 +139,6 @@ const isEdited = (
   );
 };
 
-/** How many of the mocks the panel has changed. */
-export const countEdited = (
-  descriptors: MockOperationDescriptor[],
-  operations: Record<string, OperationMockConfig>
-): number => descriptors.filter((d) => isEdited(d, operations)).length;
-
 /** Whether a mock's name, or the path of a REST mock, has the typed text in it. Case is ignored. */
 export const matchesSearch = (descriptor: MockOperationDescriptor, search: string): boolean => {
   const text = search.trim().toLowerCase();
@@ -185,6 +179,28 @@ const applyFilter = (
   }
   return descriptors;
 };
+
+const FILTER_OPTIONS: readonly FilterOption[] = [
+  "all",
+  "live",
+  "enabled",
+  "edited",
+  "rest",
+  "graphql",
+];
+
+/** How many of the mocks each filter lets through. */
+export const countByFilter = (
+  descriptors: MockOperationDescriptor[],
+  operations: Record<string, OperationMockConfig>,
+  seenOperations: Set<string>
+): Record<FilterOption, number> =>
+  Object.fromEntries(
+    FILTER_OPTIONS.map((filter) => [
+      filter,
+      applyFilter(descriptors, operations, seenOperations, filter).length,
+    ])
+  ) as Record<FilterOption, number>;
 
 /** Apply a sort option to descriptors. */
 const applySort = (

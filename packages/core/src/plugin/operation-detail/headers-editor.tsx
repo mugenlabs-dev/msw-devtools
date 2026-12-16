@@ -1,7 +1,7 @@
 import { Debouncer } from "@tanstack/pacer";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { AlertCircle, RotateCcw } from "#/plugin/icons";
-import { focusableInputStyle, theme, transition } from "#/plugin/theme";
+import { focusableInputStyle, theme } from "#/plugin/theme";
 import { useHover } from "#/plugin/use-hover";
 
 import type { HeadersEditorProps } from "./types";
@@ -23,9 +23,7 @@ const isValidHeadersJson = (text: string): boolean => {
 
 const sectionLabelStyle = {
   color: theme.colors.textSecondary,
-  fontSize: theme.fontSize.md,
-  fontWeight: 600,
-  textTransform: "uppercase",
+  fontSize: theme.fontSize.base,
 } as const;
 
 /**
@@ -190,9 +188,8 @@ export const HeadersEditor = ({
               fontSize: theme.fontSize.md,
               gap: theme.spacing.xs,
               minHeight: "22px",
-              opacity: resetHover.isHovered ? 0.85 : 1,
               padding: `0 ${theme.spacing.xs}`,
-              transition: transition("opacity"),
+              textDecoration: resetHover.isHovered ? "underline" : "none",
             }}
             type="button"
             {...resetHover.hoverProps}
@@ -210,7 +207,7 @@ export const HeadersEditor = ({
         style={{
           background: theme.colors.surface,
           border: `1px solid ${borderColor}`,
-          borderRadius: theme.radius.lg,
+          borderRadius: theme.radius.md,
           color: theme.colors.textPrimary,
           fontFamily: theme.fontFamily.mono,
           fontSize: theme.fontSize.md,

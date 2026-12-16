@@ -4,7 +4,7 @@ import type { HandlerVariant, MockOperationDescriptor } from "#/registry/types";
 import { defaultConfig } from "#/store/store";
 import type { OperationMockConfig } from "#/store/types";
 import {
-  countEdited,
+  countByFilter,
   filterAndSortDescriptors,
   getOverrideMarks,
   hasOverrides,
@@ -211,9 +211,24 @@ describe("filterAndSortDescriptors", () => {
   });
 
   it("counts the edited mocks among the registered ones only", () => {
-    expect(countEdited(all, operations)).toBe(1);
-    expect(countEdited([users, viewer], operations)).toBe(0);
-    expect(countEdited(all, { ...operations, Unregistered: config({ delay: 9 }) })).toBe(1);
-    expect(countEdited(all, {})).toBe(0);
+    const edited = (...args: Parameters<typeof countByFilter>) => countByFilter(...args).edited;
+
+    expect(edited(all, operations, new Set())).toBe(1);
+    expect(edited([users, viewer], operations, new Set())).toBe(0);
+    expect(edited(all, { ...operations, Unregistered: config({ delay: 9 }) }, new Set())).toBe(1);
+    expect(edited(all, {}, new Set())).toBe(0);
+  });
+
+  it("counts what each filter lets through, as the filter itself does", () => {
+    const seen = new Set([users.operationName]);
+    const counts = countByFilter(all, operations, seen);
+
+    for (const filter of ["all", "live", "enabled", "edited", "rest", "graphql"] as const) {
+      expect(counts[filter]).toBe(
+        filterAndSortDescriptors(all, operations, seen, filter, "default").length
+      );
+    }
+    expect(counts.all).toBe(all.length);
+    expect(counts.live).toBe(1);
   });
 });

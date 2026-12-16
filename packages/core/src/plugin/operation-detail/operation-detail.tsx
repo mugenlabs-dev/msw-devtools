@@ -4,7 +4,7 @@ import { MousePointerClick } from "#/plugin/icons";
 import { JsonEditor } from "#/plugin/json-editor";
 import { useRegistryDescriptors } from "#/plugin/operation-list/hooks";
 import { hasOverrides } from "#/plugin/operation-list/utils";
-import { focusableInputStyle, theme } from "#/plugin/theme";
+import { buttonStyle, focusableInputStyle, sectionBarStyle, theme } from "#/plugin/theme";
 import { mockRegistry } from "#/registry/registry";
 import { overridesFor, resolveActiveVariant } from "#/registry/types";
 import { MAX_DELAY_MS, useMockStore } from "#/store/store";
@@ -26,9 +26,7 @@ const controlGroupStyle = {
 
 const controlLabelStyle = {
   color: theme.colors.textSecondary,
-  fontSize: theme.fontSize.md,
-  fontWeight: 600,
-  textTransform: "uppercase",
+  fontSize: theme.fontSize.base,
   whiteSpace: "nowrap",
 } as const;
 
@@ -99,6 +97,12 @@ const OperationDetailInner = ({
   }
 
   const derived = getDerivedState(descriptor, config, captured);
+  let headersDot: string = theme.colors.textSecondary;
+  if (derived.hasHeadersOverride) {
+    headersDot = theme.colors.borderActive;
+  } else if (isHeadersOpen) {
+    headersDot = theme.colors.tone.purple.color;
+  }
 
   return (
     <div
@@ -112,11 +116,12 @@ const OperationDetailInner = ({
       }}
     >
       {/* Sticky header — stays fixed at top of detail pane */}
+      <div style={sectionBarStyle}>Mock Details</div>
       <div
         style={{
           borderBottom: `1px solid ${theme.colors.border}`,
           flexShrink: 0,
-          padding: theme.spacing.xl,
+          padding: `${theme.spacing.lg} ${theme.spacing.xl}`,
         }}
       >
         <OperationDetailHeader
@@ -142,117 +147,141 @@ const OperationDetailInner = ({
           display: "flex",
           flex: 1,
           flexDirection: "column",
-          gap: theme.spacing.lg,
           overflow: "auto",
           overscrollBehavior: "contain",
-          padding: theme.spacing.xl,
         }}
       >
-        {/* What is answered, on one line that wraps: status or error, delay, variant, headers. */}
+        <div style={sectionBarStyle}>Response Settings</div>
         <div
           style={{
-            alignItems: "center",
-            columnGap: theme.spacing.xl,
             display: "flex",
-            flexWrap: "wrap",
-            rowGap: theme.spacing.md,
+            flexDirection: "column",
+            flexShrink: 0,
+            gap: theme.spacing.lg,
+            padding: `${theme.spacing.lg} ${theme.spacing.xl}`,
           }}
         >
-          <div style={controlGroupStyle}>
-            <StatusCodeInput
-              config={config}
-              effectiveStatusCode={derived.effectiveStatusCode}
-              onStatusCodeChange={handlers.handleStatusCodeChange}
-              onStatusCodeReset={handlers.handleStatusCodeReset}
+          {/* What is answered, on one line that wraps: status or error, delay, variant, headers. */}
+          <div
+            style={{
+              alignItems: "center",
+              columnGap: theme.spacing.xl,
+              display: "flex",
+              flexWrap: "wrap",
+              rowGap: theme.spacing.md,
+            }}
+          >
+            <div style={controlGroupStyle}>
+              <StatusCodeInput
+                config={config}
+                effectiveStatusCode={derived.effectiveStatusCode}
+                onStatusCodeChange={handlers.handleStatusCodeChange}
+                onStatusCodeReset={handlers.handleStatusCodeReset}
+                operationName={operationName}
+              />
+            </div>
+
+            <ErrorOverrideSelector
+              onChange={handlers.handleErrorOverrideChange}
               operationName={operationName}
+              value={config.errorOverride}
             />
-          </div>
 
-          <ErrorOverrideSelector
-            onChange={handlers.handleErrorOverrideChange}
-            operationName={operationName}
-            value={config.errorOverride}
-          />
+            <div style={controlGroupStyle}>
+              <label htmlFor={`delay-${operationName}`} style={controlLabelStyle}>
+                Delay
+              </label>
+              <input
+                data-msw-dt-input=""
+                id={`delay-${operationName}`}
+                max={MAX_DELAY_MS}
+                min={0}
+                onChange={handlers.handleDelayChange}
+                step={100}
+                style={{
+                  background: theme.colors.surface,
+                  border: `1px solid ${config.delay > 0 ? theme.colors.borderActive : theme.colors.borderField}`,
+                  borderRadius: theme.radius.md,
+                  color: theme.colors.textPrimary,
+                  fontSize: theme.fontSize.base,
+                  ...focusableInputStyle,
+                  padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
+                  width: "64px",
+                }}
+                type="number"
+                value={config.delay}
+              />
+              <span style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.md }}>
+                ms
+              </span>
+            </div>
 
-          <div style={controlGroupStyle}>
-            <label htmlFor={`delay-${operationName}`} style={controlLabelStyle}>
-              Delay
-            </label>
-            <input
+            {/* With one variant there is nothing to choose. */}
+            {descriptor.variants.length > 1 ? (
+              <VariantSelector
+                activeVariantId={activeVariant?.id ?? config.activeVariantId}
+                onVariantChange={handlers.handleVariantChange}
+                operationName={operationName}
+                variants={descriptor.variants}
+              />
+            ) : null}
+
+            <button
+              aria-controls={headersPanelId}
+              aria-expanded={isHeadersOpen}
               data-msw-dt-input=""
-              id={`delay-${operationName}`}
-              max={MAX_DELAY_MS}
-              min={0}
-              onChange={handlers.handleDelayChange}
-              step={100}
+              onClick={toggleHeaders}
               style={{
-                background: theme.colors.surface,
-                border: `1px solid ${config.delay > 0 ? theme.colors.borderActive : theme.colors.borderField}`,
-                borderRadius: theme.radius.lg,
-                color: theme.colors.textPrimary,
-                fontSize: theme.fontSize.base,
+                ...buttonStyle(false),
+                ...(isHeadersOpen
+                  ? {
+                      background: theme.colors.tone.purple.bg,
+                      color: theme.colors.tone.purple.color,
+                    }
+                  : {}),
+                alignItems: "center",
+                border: `1px solid ${derived.hasHeadersOverride ? theme.colors.borderActive : theme.colors.borderInput}`,
+                display: "inline-flex",
+                gap: theme.spacing.md,
                 ...focusableInputStyle,
                 padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
-                width: "64px",
               }}
-              type="number"
-              value={config.delay}
-            />
-            <span style={{ color: theme.colors.textMuted, fontSize: theme.fontSize.md }}>ms</span>
+              type="button"
+            >
+              <span
+                style={{
+                  background: headersDot,
+                  borderRadius: theme.radius.round,
+                  height: "6px",
+                  width: "6px",
+                }}
+              />
+              {derived.hasHeadersOverride ? "Headers (edited)" : "Headers"}
+            </button>
           </div>
 
-          {/* With one variant there is nothing to choose. */}
-          {descriptor.variants.length > 1 ? (
-            <VariantSelector
-              activeVariantId={activeVariant?.id ?? config.activeVariantId}
-              onVariantChange={handlers.handleVariantChange}
-              operationName={operationName}
-              variants={descriptor.variants}
+          {derived.isErrorOverrideActive ? (
+            <ErrorOverrideNotice
+              errorOverride={config.errorOverride}
+              isMockOn={config.enabled}
+              onRemove={turnErrorOff}
             />
           ) : null}
 
-          <button
-            aria-controls={headersPanelId}
-            aria-expanded={isHeadersOpen}
-            data-msw-dt-input=""
-            onClick={toggleHeaders}
-            style={{
-              background: isHeadersOpen ? theme.colors.accentBg : "transparent",
-              border: `1px solid ${derived.hasHeadersOverride ? theme.colors.borderActive : theme.colors.borderInput}`,
-              borderRadius: theme.radius.md,
-              color: isHeadersOpen ? theme.colors.accentLight : theme.colors.textSecondary,
-              cursor: "pointer",
-              fontSize: theme.fontSize.md,
-              ...focusableInputStyle,
-              padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
-            }}
-            type="button"
-          >
-            {derived.hasHeadersOverride ? "Headers (edited)" : "Headers"}
-          </button>
+          {isHeadersOpen ? (
+            <div id={headersPanelId}>
+              <HeadersEditor
+                effectiveHeaders={derived.effectiveHeaders}
+                hasHeadersOverride={derived.hasHeadersOverride}
+                key={editorKey}
+                onHeadersChange={handlers.handleHeadersChange}
+                onHeadersReset={handlers.handleHeadersReset}
+                operationName={operationName}
+                ownHeaders={derived.ownHeaders}
+              />
+            </div>
+          ) : null}
         </div>
-
-        {derived.isErrorOverrideActive ? (
-          <ErrorOverrideNotice
-            errorOverride={config.errorOverride}
-            isMockOn={config.enabled}
-            onRemove={turnErrorOff}
-          />
-        ) : null}
-
-        {isHeadersOpen ? (
-          <div id={headersPanelId}>
-            <HeadersEditor
-              effectiveHeaders={derived.effectiveHeaders}
-              hasHeadersOverride={derived.hasHeadersOverride}
-              key={editorKey}
-              onHeadersChange={handlers.handleHeadersChange}
-              onHeadersReset={handlers.handleHeadersReset}
-              operationName={operationName}
-              ownHeaders={derived.ownHeaders}
-            />
-          </div>
-        ) : null}
 
         <div
           style={{
@@ -285,7 +314,7 @@ export const OperationDetail = ({ onDeleted, operationName }: OperationDetailPro
       <div
         style={{
           alignItems: "center",
-          color: theme.colors.textDimmed,
+          color: theme.colors.textSecondary,
           display: "flex",
           flex: 1,
           flexDirection: "column",

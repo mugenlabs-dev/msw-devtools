@@ -2,7 +2,7 @@ import { useId } from "react";
 
 import { RotateCcw } from "#/plugin/icons";
 import { STATUS_RANGE_HINT } from "#/plugin/operation-list/utils";
-import { focusableInputStyle, theme, transition } from "#/plugin/theme";
+import { focusableInputStyle, theme } from "#/plugin/theme";
 import { useHover } from "#/plugin/use-hover";
 import { isServedStatus, MAX_STATUS_CODE, MIN_STATUS_CODE } from "#/store/store";
 
@@ -31,9 +31,7 @@ export const StatusCodeInput = ({
         htmlFor={`status-${operationName}`}
         style={{
           color: theme.colors.textSecondary,
-          fontSize: theme.fontSize.md,
-          fontWeight: 600,
-          textTransform: "uppercase",
+          fontSize: theme.fontSize.base,
           whiteSpace: "nowrap",
         }}
       >
@@ -52,7 +50,7 @@ export const StatusCodeInput = ({
         style={{
           background: theme.colors.surface,
           border: `1px solid ${statusBorderColor}`,
-          borderRadius: theme.radius.lg,
+          borderRadius: theme.radius.md,
           color: theme.colors.textPrimary,
           fontSize: theme.fontSize.base,
           ...focusableInputStyle,
@@ -84,9 +82,8 @@ export const StatusCodeInput = ({
             fontSize: theme.fontSize.md,
             gap: theme.spacing.xs,
             minHeight: "22px",
-            opacity: resetHover.isHovered ? 0.85 : 1,
             padding: `0 ${theme.spacing.xs}`,
-            transition: transition("opacity"),
+            textDecoration: resetHover.isHovered ? "underline" : "none",
           }}
           type="button"
           {...resetHover.hoverProps}

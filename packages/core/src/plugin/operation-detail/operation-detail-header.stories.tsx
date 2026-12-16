@@ -9,8 +9,6 @@ const meta: Meta<typeof OperationDetailHeader> = {
     onToggle: fn(),
     operationName: "GET /api/users",
     typeBadge: {
-      bg: theme.colors.methodGet.bg,
-      color: theme.colors.methodGet.color,
       label: "GET /api/users",
     },
   },
@@ -65,8 +63,6 @@ export const DisabledPost: Story = {
     config: { enabled: false },
     operationName: "POST /api/users",
     typeBadge: {
-      bg: theme.colors.methodPost.bg,
-      color: theme.colors.methodPost.color,
       label: "POST /api/users",
     },
   },
@@ -86,8 +82,6 @@ export const GraphQLQuery: Story = {
   args: {
     operationName: "GetUsers",
     typeBadge: {
-      bg: theme.colors.gqlQuery.bg,
-      color: theme.colors.gqlQuery.color,
       label: "query",
     },
   },
@@ -117,8 +111,6 @@ export const LongAddress: Story = {
     onResetAll: fn(),
     operationName: "GET /api/v2/organisations/:organisationId/members",
     typeBadge: {
-      bg: theme.colors.methodGet.bg,
-      color: theme.colors.methodGet.color,
       label: "GET https://api.example.com/api/v2/organisations/:organisationId/members/:memberId",
     },
   },

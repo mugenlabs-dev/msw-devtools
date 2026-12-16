@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { useState } from "react";
 import { expect, waitFor, within } from "storybook/test";
 import { withMockSeed, withPluginContainer } from "#/plugin/__stories__/decorators";
 import {
@@ -25,7 +26,7 @@ export const Default: Story = {
     await step("Verify initial render", async () => {
       await canvas.findByText("MSW Active");
       await canvas.findByText("0/7 on");
-      await expect(canvas.getByRole("button", { name: "All" })).toBeInTheDocument();
+      await expect(canvas.getByRole("button", { name: "All 7" })).toBeInTheDocument();
       await expect(canvas.getByText("GET /api/users")).toBeInTheDocument();
       await expect(canvas.getByText("POST /api/users")).toBeInTheDocument();
       await expect(canvas.getByText("DELETE /api/users/:id")).toBeInTheDocument();
@@ -69,7 +70,7 @@ export const Default: Story = {
       });
     });
     await step("Filter REST operations", async () => {
-      await userEvent.click(canvas.getByRole("button", { name: "REST" }));
+      await userEvent.click(canvas.getByRole("button", { name: "REST 5" }));
       await waitFor(() => {
         expect(canvas.queryByText("GetUsers")).not.toBeInTheDocument();
       });
@@ -77,7 +78,7 @@ export const Default: Story = {
       await expect(canvas.getAllByText("GET /api/users").length).toBeGreaterThan(0);
     });
     await step("Filter GraphQL operations", async () => {
-      await userEvent.click(canvas.getByRole("button", { name: "GraphQL" }));
+      await userEvent.click(canvas.getByRole("button", { name: "GraphQL 2" }));
       await waitFor(() => {
         // Only GraphQL operation rows should remain in the list
         expect(canvas.getAllByTestId("operation-row")).toHaveLength(2);
@@ -86,7 +87,7 @@ export const Default: Story = {
       await expect(canvas.getAllByText("CreateUser").length).toBeGreaterThan(0);
     });
     await step("Toggle grouping off", async () => {
-      await userEvent.click(canvas.getByRole("button", { name: "All" }));
+      await userEvent.click(canvas.getByRole("button", { name: "All 7" }));
       await waitFor(() => {
         expect(canvas.getAllByTestId("operation-row")).toHaveLength(7);
       });
@@ -210,4 +211,70 @@ export const NarrowPanel: Story = {
       await expect(canvas.queryByRole("button", { name: "Toggle mock" })).not.toBeInTheDocument();
     });
   },
+};
+
+export const LightTheme: Story = {
+  args: { theme: "light" },
+  decorators: [withMockSeed({ operations: buildOperations(allDescriptors, enabledConfig) })],
+  name: "Light Theme",
+  play: async ({ canvas, step }) => {
+    await step("The panel is drawn in the light palette", async () => {
+      await canvas.findByText("7/7 on");
+      const panel = canvas.getByTestId("msw-devtools-panel");
+      await expect(panel).toHaveAttribute("data-msw-dt-theme", "light");
+      await expect(getComputedStyle(panel).backgroundColor).toBe("rgb(249, 250, 251)");
+      await expect(getComputedStyle(panel).colorScheme).toBe("light");
+    });
+  },
+};
+
+/** Stands in for TanStack Devtools, which draws the panel again when its theme changes. */
+const PanelWithThemeButton = () => {
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+      <button
+        onClick={() => {
+          setTheme(theme === "dark" ? "light" : "dark");
+        }}
+        type="button"
+      >
+        Switch theme
+      </button>
+      <div style={{ flex: 1, minHeight: 0 }}>
+        <MswDevToolsPlugin theme={theme} />
+      </div>
+    </div>
+  );
+};
+
+export const ThemeChange: Story = {
+  decorators: [withMockSeed({ operations: buildOperations(allDescriptors, enabledConfig) })],
+  name: "Theme Change Keeps What Is Open",
+  play: async ({ canvas, userEvent, step }) => {
+    const panel = await canvas.findByTestId("msw-devtools-panel");
+    await step("The panel is dark unless told otherwise", async () => {
+      await expect(panel).toHaveAttribute("data-msw-dt-theme", "dark");
+      await expect(getComputedStyle(panel).backgroundColor).toBe("rgb(25, 28, 36)");
+    });
+    await step("A mock is opened and a filter chosen", async () => {
+      await userEvent.click(await canvas.findByRole("button", { name: "REST 5" }));
+      await userEvent.click(canvas.getByRole("button", { name: rowNamed("GET /api/products") }));
+      await canvas.findByRole("button", { name: "Toggle mock" });
+    });
+    await step("Changing the theme repaints the panel and leaves both as they were", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Switch theme" }));
+      await expect(panel).toHaveAttribute("data-msw-dt-theme", "light");
+      await expect(getComputedStyle(panel).backgroundColor).toBe("rgb(249, 250, 251)");
+      await expect(canvas.getByRole("button", { name: "REST 5" })).toHaveAttribute(
+        "aria-pressed",
+        "true"
+      );
+      await expect(
+        canvas.getByRole("button", { name: rowNamed("GET /api/products") })
+      ).toHaveAttribute("aria-current", "true");
+      await expect(canvas.getByRole("button", { name: "Toggle mock" })).toBeInTheDocument();
+    });
+  },
+  render: () => <PanelWithThemeButton />,
 };

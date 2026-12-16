@@ -71,9 +71,9 @@ E2E tests that turn mocks off answer PokeAPI and sprite requests with a Playwrig
 
 The panel is held to WCAG 2 AA by tests, so a change that breaks it fails CI:
 
-- **Every story** ends with an [axe](https://github.com/dequelabs/axe-core) check (`packages/core/.storybook/accessibility.ts`), run by `pnpm test-storybook`. It checks what the story shows, then checks contrast again with the pointer on each control in turn, because a hover changes colours. There is nothing to add to a story for this, and no way to switch it off for one.
-- **Every text colour** in `packages/core/src/plugin/theme.ts` is checked against each surface it is drawn on, at 4.5:1 (`theme.test.ts`). A new colour, or an existing one on a new surface, needs a line there. So does a shape that marks a control out without text, such as a field's outline or a switch's track, at 3:1: axe has no rule for those.
-- **The panel in the demo** is checked with axe on both tabs (`e2e/accessibility.test.ts`).
+- **Every story** ends with an [axe](https://github.com/dequelabs/axe-core) check (`packages/core/.storybook/accessibility.ts`), run by `pnpm test-storybook`. It checks what the story shows, then checks contrast again with the pointer on each control in turn, because a hover changes colours. It does all of that twice, in the dark palette and in the light one. There is nothing to add to a story for this, and no way to switch it off for one.
+- **Every text colour** in `packages/core/src/plugin/theme.ts` is checked against each surface it is drawn on, at 4.5:1, in both palettes (`theme.test.ts`). A new colour, or an existing one on a new surface, needs a line there. So does a shape that marks a control out without text, such as a field's outline or a switch's track, at 3:1: axe has no rule for those.
+- **The panel in the demo** is checked with axe on both tabs, in a light system and in a dark one (`e2e/accessibility.test.ts`).
 
 The story check only sees the states that stories show. A new state of the panel (a new control, notice, badge or mode) needs a story that ends in that state. Do not lower the opacity of text to show that something is off or unused: it takes the text under 4.5:1. Say it in words.
 

@@ -13,9 +13,7 @@ export const VariantSelector = ({
       htmlFor={`variant-${operationName}`}
       style={{
         color: theme.colors.textSecondary,
-        fontSize: theme.fontSize.md,
-        fontWeight: 600,
-        textTransform: "uppercase",
+        fontSize: theme.fontSize.base,
       }}
     >
       Variant
@@ -27,7 +25,7 @@ export const VariantSelector = ({
       style={{
         background: theme.colors.surface,
         border: `1px solid ${theme.colors.borderField}`,
-        borderRadius: theme.radius.lg,
+        borderRadius: theme.radius.md,
         color: theme.colors.textPrimary,
         cursor: "pointer",
         maxWidth: "220px",
