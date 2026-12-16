@@ -170,6 +170,10 @@ registerRestMocks({
         from the defaults.
       </li>
       <li>
+        What a tab saw is its own: its LIVE badges, the answers it captured and its list of unmocked
+        requests are not shared with other tabs.
+      </li>
+      <li>
         When the browser&apos;s storage for the site is full, the panel says that changes are not
         being saved.
       </li>

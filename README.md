@@ -26,7 +26,7 @@ A [TanStack DevTools](https://tanstack.com/devtools) plugin for managing [MSW](h
 - **Response Schemas** -- Pass a zod, valibot or arktype schema (anything that implements [Standard Schema](https://standardschema.dev)) when you register a mock, and the JSON editor lists where an edited body no longer matches it
 - **Find, Filter & Sort** -- Find a mock by its name or path, filter by type (REST/GraphQL) or state (on, live, edited in the panel), and sort alphabetically
 - **Auto Refetch** -- Adapters for TanStack Query, SWR, URQL, Apollo Client, and RTK Query trigger automatic refetches when mock config changes (Axios has no cache to invalidate -- use `useMockRefetch` instead)
-- **Persisted State** -- All settings (enabled mocks, variants, overrides, filters) and the mocks created in the panel persist across page refreshes, including for mocks registered later by lazily loaded routes, and stay in sync across open tabs: a mock changed in one tab answers with the change in the others, and their adapters refetch. When the browser's storage for the site is full, the panel says that changes are not being saved
+- **Persisted State** -- All settings (enabled mocks, variants, overrides, filters) and the mocks created in the panel persist across page refreshes, including for mocks registered later by lazily loaded routes, and stay in sync across open tabs: a mock changed in one tab answers with the change in the others, and their adapters refetch. What a tab saw is its own: its LIVE badges, the answers it captured and its list of unmocked requests are not shared with other tabs. When the browser's storage for the site is full, the panel says that changes are not being saved
 
 ## Packages
 
