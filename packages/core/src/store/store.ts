@@ -377,11 +377,15 @@ export const useMockStore = create<MockStoreState>()(
           set((state) => {
             const ofOperation = state.capturedResponseData.get(operationName);
             const known = ofOperation?.get(variantId);
-            if (known && (answer.json === null || answer.json === known.json)) {
+            const held: CapturedResponse = { ...known, ...answer };
+            if (answer.json === null && known?.json != null) {
+              held.json = known.json;
+            }
+            if (known && known.json === held.json && known.status === held.status) {
               return state;
             }
             const next = new Map(state.capturedResponseData);
-            next.set(operationName, new Map(ofOperation).set(variantId, answer));
+            next.set(operationName, new Map(ofOperation).set(variantId, held));
             return { capturedResponseData: next };
           });
         },

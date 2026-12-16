@@ -443,6 +443,7 @@ describe("operation handles", () => {
       const captured = useMockStore.getState().capturedResponseData.get("GET /api/users");
       expect([...(captured?.keys() ?? [])]).toStrictEqual(["empty"]);
       expect(JSON.parse(captured?.get("empty")?.json ?? "null")).toStrictEqual({ users: [] });
+      expect(captured?.get("empty")?.status).toBe(200);
     });
 
     it("notes a selected variant that does not answer with JSON", async () => {
@@ -466,7 +467,7 @@ describe("operation handles", () => {
 
       expect([
         ...(useMockStore.getState().capturedResponseData.get("GET /api/users") ?? []),
-      ]).toStrictEqual([["not-found", { json: null }]]);
+      ]).toStrictEqual([["not-found", { json: null, status: 404 }]]);
     });
 
     it("does not replace a body captured from a real request", async () => {

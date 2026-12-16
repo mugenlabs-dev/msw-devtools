@@ -1,7 +1,7 @@
 import { panelMockUrl } from "#/msw/panel-mocks";
 import { theme } from "#/plugin/theme";
 import type { MockOperationDescriptor } from "#/registry/types";
-import type { OperationMockConfig } from "#/store/types";
+import type { CapturedResponse, OperationMockConfig } from "#/store/types";
 
 import type { DetailDerivedState } from "./types";
 
@@ -24,12 +24,18 @@ export const getTypeBadge = (descriptor: MockOperationDescriptor) => {
   return { label: `${method} ${path}`, ...c };
 };
 
+/**
+ * What the detail pane shows. `captured` is what the selected variant last
+ * answered with: without a status override the status field shows its status,
+ * and nothing until it has answered.
+ */
 export const getDerivedState = (
   descriptor: MockOperationDescriptor,
-  config: OperationMockConfig
+  config: OperationMockConfig,
+  captured?: CapturedResponse
 ): DetailDerivedState => ({
   effectiveHeaders: config.customHeaders ?? "{}",
-  effectiveStatusCode: config.statusCode ?? 200,
+  effectiveStatusCode: config.statusCode ?? captured?.status ?? null,
   hasHeadersOverride: config.customHeaders !== null,
   isErrorOverrideActive: config.errorOverride != null,
   typeBadge: getTypeBadge(descriptor),

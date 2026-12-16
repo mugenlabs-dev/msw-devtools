@@ -54,14 +54,17 @@ export interface UnmockedRequest {
   url: string;
 }
 
-/** What the editor has of the answers of one variant of a mock. */
+/** What the panel has of the answers of one variant of a mock, before the panel's overrides. */
 export interface CapturedResponse {
   /**
    * The last JSON body the variant answered with, pretty-printed. `null` when
    * no answer of its had JSON for the editor: it was another content type, had
-   * no body, or was too long to keep.
+   * no body, or was too long to keep. Unset until the body of its first answer
+   * has been read.
    */
-  json: string | null;
+  json?: string | null;
+  /** The status the variant's handler last answered with. */
+  status?: number;
 }
 
 /** A mock created in the panel from an unmocked request. Persisted, keyed by operation name. */
@@ -81,7 +84,7 @@ export interface MockStoreState {
   /** Saves a mock created in the panel under its operation name. */
   addPanelMock: (operationName: string, mock: PanelMock) => void;
   /**
-   * What was captured of each mock's answers for the editor: by operation name,
+   * What was captured of each mock's answers for the panel: by operation name,
    * then by the id of the variant that answered. A variant keeps what it gave
    * while another one answers.
    */
@@ -112,8 +115,10 @@ export interface MockStoreState {
   seenOperations: Set<string>;
   setActiveVariant: (operationName: string, variantId: string) => void;
   /**
-   * Records an answer of the variant for the editor. An answer with no JSON to
-   * show (`json` is `null`) leaves the JSON the same variant gave before.
+   * Records what is known of an answer of the variant, on top of what is held
+   * for it: its status once the handler answers, its JSON once the body is
+   * read. An answer with no JSON to show (`json` is `null`) leaves the JSON
+   * the same variant gave before.
    */
   setCapturedResponse: (operationName: string, variantId: string, answer: CapturedResponse) => void;
   setCustomHeaders: (operationName: string, headers: string | null) => void;

@@ -70,6 +70,9 @@
  * that body is described as JSON, parses, and is at most 5 MB, whether or not
  * an override kept it from the client; any other body gives the editor
  * nothing, and a stream kept from the client is read no further than 5 MB.
+ * The panel is told the status the handler answered with as soon as the
+ * handler answers, whatever status the panel then sets on the answer: the
+ * status field shows it while nothing is overridden.
  * Each variant has a place of its own in the editor: what a request gives is
  * held for the variant that answered, and what another variant gave before
  * stays as it was. README, Features: "Only JSON responses are read for the
@@ -708,6 +711,8 @@ interface Expectation {
   editor: string | null;
   /** True when the body was replaced or emptied, so `content-length` is held to the new body. */
   newBody: boolean;
+  /** The status the request tells the panel the handler answered with; null for nothing. */
+  ownStatus: number | null;
   /** True when plain MSW cannot run the handler, so nothing is owed. */
   unjudged?: boolean;
 }
@@ -743,11 +748,28 @@ const errorAnswer = (plan: History, error: Exclude<ErrorOverride, null>): Answer
  * the JSON value of the handler's body, which is the referee's body, printed
  * with two spaces, whether or not an override keeps that body from the client.
  */
+/** True when the request is answered with the response of the selected variant's resolver. */
+const answersItself = (plan: History, plain: Answer, index: number): boolean => {
+  const shape: Shape = SHAPES[plan.shape];
+  return (
+    plan.on &&
+    plan.error === null &&
+    shape.responds &&
+    !(shape.once && index > 0) &&
+    plain.outcome === "response"
+  );
+};
+
+/**
+ * The status field shows the status the handler answered with: the referee's
+ * status, whatever status override is then applied to the answer.
+ */
+const statusToldToPanel = (plan: History, plain: Answer, index: number): number | null =>
+  answersItself(plan, plain, index) ? (plain.status ?? null) : null;
+
 const givenToEditor = (plan: History, plain: Answer, index: number): string | null => {
   const shape: Shape = SHAPES[plan.shape];
-  const answersItself =
-    plan.on && plan.error === null && shape.responds && !(shape.once && index > 0);
-  if (!answersItself || plain.outcome !== "response" || shape.cancels) {
+  if (!answersItself(plan, plain, index) || shape.cancels) {
     return null;
   }
   if (shape.editor !== undefined) {
@@ -761,7 +783,7 @@ const givenToEditor = (plan: History, plain: Answer, index: number): string | nu
 };
 
 /** The referee's answer with the status, header and JSON overrides applied. */
-const overridden = (plan: History, plain: Answer): Omit<Expectation, "editor"> => {
+const overridden = (plan: History, plain: Answer): Pick<Expectation, "answer" | "newBody"> => {
   const status = validStatus(plan.status);
   const json = parsed(jsonOf(plan));
   const headers = plain.headers ?? [];
@@ -814,7 +836,11 @@ const inForce = (plan: History): History =>
 const valueAt = (trace: readonly Observation[], checkpoint: string): unknown =>
   trace.find((observation) => observation.checkpoint === checkpoint)?.value;
 
-const answerOwed = (plan: History, plain: Answer, index: number): Omit<Expectation, "editor"> => {
+const answerOwed = (
+  plan: History,
+  plain: Answer,
+  index: number
+): Pick<Expectation, "answer" | "newBody"> => {
   // A `once` handler takes the first request; the rest are the next handler's.
   if ((SHAPES[plan.shape] as Shape).once && index > 0) {
     return { answer: plain, newBody: false };
@@ -846,6 +872,7 @@ const model = (plan: History, trace: readonly Observation[]): Expectation[] => {
     return {
       ...answerOwed(config, plain, index),
       editor: givenToEditor(config, plain, index),
+      ownStatus: statusToldToPanel(config, plain, index),
       ...(unjudged ? { unjudged } : {}),
     };
   });
@@ -1043,6 +1070,18 @@ const heldFor = (variantId: string): string | undefined =>
 
 const editorHolds = (): string | undefined => heldFor(answeringVariantId());
 
+/** Stands in the status field's place before a request: no response has it. */
+const NO_STATUS = 0;
+
+/** The status the last request told the panel the handler answered with; null for none. */
+const statusTold = (): number | null => {
+  const status = useMockStore
+    .getState()
+    .capturedResponseData.get(OPERATION)
+    ?.get(answeringVariantId())?.status;
+  return status === undefined || status === NO_STATUS ? null : status;
+};
+
 /** Stands in the editor's place of a variant that does not answer, to tell that no request touches it. */
 const ANOTHER_GAVE = "what another variant gave";
 
@@ -1138,9 +1177,10 @@ const run = async (
   try {
     for (let index = 0; index < plan.requests; index += 1) {
       if (prefix === "dev") {
-        useMockStore
-          .getState()
-          .setCapturedResponse(OPERATION, answeringVariantId(), { json: NOTHING_NEW });
+        useMockStore.getState().setCapturedResponse(OPERATION, answeringVariantId(), {
+          json: NOTHING_NEW,
+          status: NO_STATUS,
+        });
       }
       // biome-ignore lint/performance/noAwaitInLoops: the requests are a sequence
       const answer = await exchange(shape, side, patience());
@@ -1150,6 +1190,7 @@ const run = async (
       observe(`${prefix}:${index}`, answer);
       if (prefix === "dev") {
         observe(`editor:${index}`, await editorAfterRequest());
+        observe(`own-status:${index}`, statusTold());
         observe(`live:${index}`, useMockStore.getState().seenOperations.has(OPERATION));
       }
     }
@@ -1497,6 +1538,15 @@ const checkEditor = (
             valueAt(trace, `editor:${index}`) ?? null,
             expectation.editor,
             "the editor was not given the JSON the handler answered with, and nothing else"
+          ),
+      expectation.unjudged
+        ? undefined
+        : differs(
+            `own-status:${index}`,
+            EDITOR,
+            valueAt(trace, `own-status:${index}`) ?? null,
+            expectation.ownStatus,
+            "the panel was not told the status the handler answered with, and no other"
           ),
       (SHAPES[plan.shape] as Shape).cancels && expectation.newBody
         ? differs(
@@ -2103,6 +2153,18 @@ oracleProperty<History, Expectation[]>({
       name: "a kept stream that is read to its end",
     },
     {
+      corrupt: (trace) => replaceAt(trace, "own-status:0", 204),
+      history: { constructed: "a 204 override keeps a JSON body from the client" },
+      law: EDITOR,
+      name: "a status field that shows the override as the handler's own status",
+    },
+    {
+      corrupt: (trace) => replaceAt(trace, "own-status:0", null),
+      history: { constructed: "a JSON response, nothing set" },
+      law: EDITOR,
+      name: "a status field that is told nothing",
+    },
+    {
       corrupt: (trace) => replaceAt(trace, "editor:others", ['{\n  "a": 1\n}']),
       history: { constructed: "the second of two variants, with a JSON override written for it" },
       law: EDITOR,
@@ -2115,11 +2177,11 @@ oracleProperty<History, Expectation[]>({
   id: "response-editor-is-given-the-handlers-json",
   law: {
     authority:
-      'README, Features: "Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". The limit of 5 MB is not in the README; the code sets it. Project decision, 2026-12-16: the editor holds what each variant answered with apart from the others.',
+      'README, Features: "Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched". The limit of 5 MB is not in the README; the code sets it. Project decision, 2026-12-16: the editor holds what each variant answered with apart from the others, and the status field shows the status the handler answered with.',
     limits:
       "What registering a mock gives the editor is not judged, only what a request gives it. The limit is driven at exactly 5 MB and at one byte more. A HEAD request is driven with a handler that has no body. Nothing is owed for a generator resolver that plain MSW of the installed version does not run.",
     statement:
-      "For every handler, configuration and request of a switched-on mock, once the client has read the answer the editor holds the JSON value of the body the handler answered with, printed with two-space indentation, when that body is described as JSON, parses as JSON and is at most 5 MB long, whether or not an override kept the body from the client; the request gives the editor nothing when the body is anything else, when the client cancelled its read, when the handler gave no response of its own, or when an error override is set; a stream that an override keeps from the client is cancelled once more than 5 MB of it has been read; and what the editor holds for a variant that did not answer stays as it was.",
+      "For every handler, configuration and request of a switched-on mock, once the client has read the answer the editor holds the JSON value of the body the handler answered with, printed with two-space indentation, when that body is described as JSON, parses as JSON and is at most 5 MB long, whether or not an override kept the body from the client; the request gives the editor nothing when the body is anything else, when the client cancelled its read, when the handler gave no response of its own, or when an error override is set; a stream that an override keeps from the client is cancelled once more than 5 MB of it has been read; the panel is told the status the handler answered with, whatever status override is set, and no status when the handler gave no response of its own, when an error override is set or when the mock is switched off; and what the editor holds for a variant that did not answer stays as it was.",
   },
   model,
   owns: ["src/msw/create-handler.ts"],

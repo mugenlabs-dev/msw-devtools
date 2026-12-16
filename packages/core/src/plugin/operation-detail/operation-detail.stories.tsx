@@ -284,29 +284,39 @@ export const VariantWithoutJson: Story = {
     const { setCapturedResponse } = useMockStore.getState();
     await step("The editor shows the JSON the default variant answered with", async () => {
       await canvas.findByRole("combobox", { name: "Variant" });
+      // Nothing is known of a variant that has not answered: not its body, not its status.
+      await expect(canvas.getByLabelText("Status")).toHaveValue(null);
       setCapturedResponse("GET /api/users/:id", "variant-0", {
         json: '{\n  "id": 1,\n  "name": "Alice"\n}',
+        status: 200,
       });
       await waitFor(() => expect(editorText()).toContain("Alice"));
+      await expect(canvas.getByLabelText("Status")).toHaveValue(200);
     });
     await step("Another variant does not show that JSON as its own", async () => {
       await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Variant" }), "not-found");
       await waitFor(() => expect(editorText()).toBe("// Waiting for first request..."));
+      await expect(canvas.getByLabelText("Status")).toHaveValue(null);
     });
     await step("Once it answers without JSON, the editor says so", async () => {
-      setCapturedResponse("GET /api/users/:id", "not-found", { json: null });
+      setCapturedResponse("GET /api/users/:id", "not-found", { json: null, status: 404 });
       await waitFor(() => expect(editorText()).toContain("No JSON to show"));
       await expect(editorText()).not.toContain("Alice");
+      // The status it answered with, where the field used to say 200.
+      await expect(canvas.getByLabelText("Status")).toHaveValue(404);
     });
     await step("A late answer of the variant selected before changes nothing", async () => {
       setCapturedResponse("GET /api/users/:id", "variant-0", {
         json: '{\n  "id": 2,\n  "name": "Bob"\n}',
+        status: 200,
       });
       await expect(editorText()).toContain("No JSON to show");
+      await expect(canvas.getByLabelText("Status")).toHaveValue(404);
     });
     await step("Each variant shows its own last answer when it is selected again", async () => {
       await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Variant" }), "variant-0");
       await waitFor(() => expect(editorText()).toContain("Bob"));
+      await expect(canvas.getByLabelText("Status")).toHaveValue(200);
     });
   },
 };

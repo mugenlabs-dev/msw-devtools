@@ -35,6 +35,8 @@ export const StatusCodeInput = ({
         max={599}
         min={200}
         onChange={onStatusCodeChange}
+        // No override and no answer yet: the variant's status is not known.
+        placeholder="—"
         style={{
           background: theme.colors.surface,
           border: `1px solid ${statusBorderColor}`,
@@ -45,8 +47,9 @@ export const StatusCodeInput = ({
           padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
           width: "64px",
         }}
+        title={effectiveStatusCode === null ? "Shown once this variant has answered" : undefined}
         type="number"
-        value={effectiveStatusCode}
+        value={effectiveStatusCode ?? ""}
       />
       {config.statusCode !== null && (
         <button

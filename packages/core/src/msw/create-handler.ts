@@ -248,6 +248,10 @@ const applyOverrides = (
   if (original.type === "error" || original.headers.get("x-msw-intention") === "passthrough") {
     return original;
   }
+  // The panel shows what the handler answered with, next to what it overrides.
+  useMockStore
+    .getState()
+    .setCapturedResponse(target.operationName, target.variantId, { status: original.status });
   const jsonOverride = parseJsonOverride(config.customJsonOverride);
   const hasHeaderOverride = config.customHeaders != null && config.customHeaders !== "";
   const statusOverride = resolveStatusOverride(config.statusCode);

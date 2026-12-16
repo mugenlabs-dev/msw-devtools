@@ -463,6 +463,24 @@ describe("mockStore - captured responses", () => {
     expect(useMockStore.getState().capturedResponseData).toBe(before);
   });
 
+  it("holds the status the variant answered with next to its JSON", () => {
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { status: 201 });
+
+    expect(captured()).toStrictEqual([["variant-0", { status: 201 }]]);
+
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: "{}" });
+
+    expect(captured()).toStrictEqual([["variant-0", { json: "{}", status: 201 }]]);
+  });
+
+  it("takes the status of a later answer and keeps the JSON when that answer has none", () => {
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: "{}", status: 200 });
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { status: 404 });
+    useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: null });
+
+    expect(captured()).toStrictEqual([["variant-0", { json: "{}", status: 404 }]]);
+  });
+
   it("holds one mock's answers apart from another's", () => {
     useMockStore.getState().setCapturedResponse("GET /a", "variant-0", { json: "{}" });
     useMockStore.getState().setCapturedResponse("GET /b", "variant-0", { json: "[]" });

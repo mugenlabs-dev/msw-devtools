@@ -63,7 +63,7 @@ const OperationDetailInner = ({
     if (hasJsonOverride) {
       return jsonOverride;
     }
-    if (captured === undefined) {
+    if (captured?.json === undefined) {
       return WAITING_TEXT;
     }
     return captured.json ?? NO_JSON_TEXT;
@@ -95,7 +95,7 @@ const OperationDetailInner = ({
     return null;
   }
 
-  const derived = getDerivedState(descriptor, config);
+  const derived = getDerivedState(descriptor, config, captured);
 
   return (
     <div

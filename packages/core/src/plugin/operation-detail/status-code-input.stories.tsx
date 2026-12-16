@@ -46,6 +46,33 @@ export const Default: Story = {
   },
 };
 
+export const NotKnownYet: Story = {
+  args: { effectiveStatusCode: null },
+  name: "Not Known Until The Variant Answers",
+  play: async ({ canvas, step }) => {
+    await step("The field is empty, with a dash in its place", async () => {
+      const input = canvas.getByRole("spinbutton");
+      await expect(input).toHaveValue(null);
+      await expect(input).toHaveAttribute("placeholder", "—");
+      await expect(canvas.queryByText("Reset")).not.toBeInTheDocument();
+    });
+  },
+};
+
+export const OwnStatus: Story = {
+  args: { effectiveStatusCode: 404 },
+  name: "The Variant's Own Status (404)",
+  play: async ({ canvas, step }) => {
+    await step(
+      "The status the variant answered with, and no Reset: nothing is overridden",
+      async () => {
+        await expect(canvas.getByRole("spinbutton")).toHaveValue(404);
+        await expect(canvas.queryByText("Reset")).not.toBeInTheDocument();
+      }
+    );
+  },
+};
+
 export const CustomOverride: Story = {
   args: {
     config: customStatusConfig,

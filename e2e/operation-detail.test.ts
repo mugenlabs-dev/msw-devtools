@@ -70,7 +70,8 @@ test.describe("Operation Detail Panel", () => {
     await selectOperation(page, "GET Gengar");
 
     const statusInput = page.locator("input[id^='status-']");
-    await expect(statusInput).toBeVisible();
+    // The status the mock answered with, known from the moment it is registered.
+    await expect(statusInput).toHaveValue("200");
 
     await statusInput.fill("418");
 
@@ -82,6 +83,7 @@ test.describe("Operation Detail Panel", () => {
     await expect(page.locator("button").filter({ hasText: /reset/iu }).first()).not.toBeVisible({
       timeout: 2000,
     });
+    await expect(statusInput).toHaveValue("200");
   });
 
   test("JSON editor displays captured response data after fetch", async ({ page }) => {
