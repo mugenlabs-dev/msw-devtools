@@ -26,7 +26,7 @@ export const VariantSelector = ({
       onChange={onVariantChange}
       style={{
         background: theme.colors.surface,
-        border: `1px solid ${theme.colors.borderInput}`,
+        border: `1px solid ${theme.colors.borderField}`,
         borderRadius: theme.radius.lg,
         color: theme.colors.textPrimary,
         cursor: "pointer",

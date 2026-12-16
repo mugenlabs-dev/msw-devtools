@@ -13,7 +13,7 @@ export const StatusCodeInput = ({
 }: StatusCodeInputProps) => {
   const resetHover = useHover();
   const statusBorderColor =
-    config.statusCode === null ? theme.colors.borderInput : theme.colors.borderActive;
+    config.statusCode === null ? theme.colors.borderField : theme.colors.borderActive;
 
   return (
     <>
@@ -61,7 +61,7 @@ export const StatusCodeInput = ({
             fontSize: theme.fontSize.md,
             gap: theme.spacing.xs,
             minHeight: "22px",
-            opacity: resetHover.isHovered ? 0.7 : 1,
+            opacity: resetHover.isHovered ? 0.85 : 1,
             padding: `0 ${theme.spacing.xs}`,
             transition: transition("opacity"),
           }}

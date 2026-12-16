@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { expect, fn } from "storybook/test";
 import {
   buildUnmockedRequests,
+  rowNamed,
   unmockedAnonymous,
   unmockedBerry,
 } from "#/plugin/__stories__/fixtures";
@@ -42,11 +43,11 @@ export const Default: Story = {
   play: async ({ canvas, userEvent, step, args }) => {
     await step("Lists the newest request first", async () => {
       const rows = canvas.getAllByTestId("unmocked-row");
-      await expect(rows.map((row) => row.getAttribute("aria-label"))).toStrictEqual([
-        "GET /api/berries/1",
-        "GetEvolutionChain",
-        "POST /api/team",
-      ]);
+      await expect(rows).toHaveLength(3);
+      // The name a screen reader says is everything the row shows, name first.
+      await expect(rows[0]).toHaveAccessibleName("GET /api/berries/1 rest GET · 200 ×4");
+      await expect(rows[1]).toHaveAccessibleName("GetEvolutionChain graphql query · 200 ×1");
+      await expect(rows[2]).toHaveAccessibleName("POST /api/team rest POST · no answer ×2");
       await expect(canvas.getByText("3 requests with no mock")).toBeInTheDocument();
     });
     await step("Shows each request's kind, last answer and count", async () => {
@@ -56,7 +57,7 @@ export const Default: Story = {
       await expect(team).toHaveTextContent("restPOST · no answer×2");
     });
     await step("Reports the selected request and the clear button", async () => {
-      await userEvent.click(canvas.getByRole("button", { name: "POST /api/team" }));
+      await userEvent.click(canvas.getByRole("button", { name: rowNamed("POST /api/team") }));
       await expect(args.onSelect).toHaveBeenCalledWith("POST https://api.example.com/api/team");
       await userEvent.click(canvas.getByRole("button", { name: "Clear" }));
       await expect(args.onClear).toHaveBeenCalledTimes(1);
@@ -67,13 +68,12 @@ export const Default: Story = {
 export const Selected: Story = {
   args: { selectedKey: unmockedBerry.key },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole("button", { name: "GET /api/berries/1" })).toHaveAttribute(
-      "aria-current",
-      "true"
-    );
-    await expect(canvas.getByRole("button", { name: "POST /api/team" })).not.toHaveAttribute(
-      "aria-current"
-    );
+    await expect(
+      canvas.getByRole("button", { name: rowNamed("GET /api/berries/1") })
+    ).toHaveAttribute("aria-current", "true");
+    await expect(
+      canvas.getByRole("button", { name: rowNamed("POST /api/team") })
+    ).not.toHaveAttribute("aria-current");
   },
 };
 
@@ -91,6 +91,8 @@ export const OneUnnamedOperation: Story = {
   name: "One GraphQL Operation Without A Name",
   play: async ({ canvas }) => {
     await expect(canvas.getByText("1 request with no mock")).toBeInTheDocument();
-    await expect(canvas.getByRole("button", { name: "Unnamed operation" })).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("button", { name: rowNamed("Unnamed operation") })
+    ).toBeInTheDocument();
   },
 };

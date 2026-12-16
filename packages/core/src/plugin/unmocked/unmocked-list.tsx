@@ -35,7 +35,6 @@ const UnmockedRowComponent = ({
   return (
     <button
       aria-current={isSelected ? "true" : undefined}
-      aria-label={name}
       data-msw-dt-input=""
       data-testid="unmocked-row"
       onClick={onClick}

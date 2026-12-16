@@ -67,6 +67,16 @@ CI also runs unit tests, Storybook, typecheck, and Playwright against the peer m
 
 E2E tests that turn mocks off answer PokeAPI and sprite requests with a Playwright stand-in (`e2e/live-api-stub.ts`), so they don't depend on third-party uptime. Set `E2E_LIVE_POKEAPI=1` to hit the real APIs; the nightly CI run does.
 
+## Accessibility
+
+The panel is held to WCAG 2 AA by tests, so a change that breaks it fails CI:
+
+- **Every story** ends with an [axe](https://github.com/dequelabs/axe-core) check (`packages/core/.storybook/accessibility.ts`), run by `pnpm test-storybook`. It checks what the story shows, then checks contrast again with the pointer on each control in turn, because a hover changes colours. There is nothing to add to a story for this, and no way to switch it off for one.
+- **Every text colour** in `packages/core/src/plugin/theme.ts` is checked against each surface it is drawn on, at 4.5:1 (`theme.test.ts`). A new colour, or an existing one on a new surface, needs a line there. So does a shape that marks a control out without text, such as a field's outline or a switch's track, at 3:1: axe has no rule for those.
+- **The panel in the demo** is checked with axe on both tabs (`e2e/accessibility.test.ts`).
+
+The story check only sees the states that stories show. A new state of the panel (a new control, notice, badge or mode) needs a story that ends in that state. Do not lower the opacity of text to show that something is off or unused: it takes the text under 4.5:1. Say it in words.
+
 ## Releases
 
 Releases are driven by [Changesets](https://github.com/changesets/changesets).
@@ -88,6 +98,6 @@ The site's [changelog](https://msw-devtools.mugenlabs.dev/changelog) is kept by 
 
 - **Formatting and linting**: [Biome](https://biomejs.dev) with the [Ultracite](https://www.ultracite.ai) preset (`biome.jsonc`), 100-column lines. Run `pnpm lint:fix` rather than hand-formatting. `pnpm install` sets `core.hooksPath` to `.githooks/` (unless you already set your own hooks path, or there's no git checkout); the `pre-push` hook runs `pnpm lint` so a format drift fails before CI. `git push --no-verify` skips it, and CI still runs the same check.
 - **TypeScript**: strict, ESM only. Public API surface is re-exported from `packages/core/src/index.ts` (and the per-library adapters under `src/adapters/*`, each exposed as a subpath such as `@mugenlabs/msw-devtools/adapters/swr`) — add new exports there.
-- **Tests**: [Vitest](https://vitest.dev). Unit tests are colocated with their source. Behaviour changes should come with a test.
+- **Tests**: [Vitest](https://vitest.dev). Unit tests are colocated with their source. Behaviour changes should come with a test. A new state of the panel comes with a story, which is what checks its accessibility (see [Accessibility](#accessibility)).
 - **Keep the docs in sync**: the public API is documented in three places — the root `README.md` (`pnpm readme:sync` copies it to `packages/core/README.md` for npm), the docs site (`apps/demo/src/docs/sections/*`), and the JSDoc on the exported functions. Update all three when an option changes.
 - **Commits**: no strict convention enforced; a clear imperative subject line is enough.

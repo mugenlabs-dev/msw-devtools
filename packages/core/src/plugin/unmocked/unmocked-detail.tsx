@@ -48,9 +48,9 @@ const UnmockedDetailInner = ({
     }
   }, [onMocked, request.key]);
 
-  let mockBackground: string = mockHover.isHovered ? theme.colors.accentLight : theme.colors.accent;
+  let mockBackground: string = mockHover.isHovered ? theme.colors.accentHover : theme.colors.accent;
   if (blocked !== null) {
-    mockBackground = theme.colors.toggleOff;
+    mockBackground = theme.colors.borderInput;
   }
 
   return (

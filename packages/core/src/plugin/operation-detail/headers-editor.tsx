@@ -85,7 +85,7 @@ export const HeadersEditor = ({
     onHeadersReset();
   }, [debouncer, onHeadersReset]);
 
-  let borderColor: string = theme.colors.borderInput;
+  let borderColor: string = theme.colors.borderField;
   if (!isValid) {
     borderColor = theme.colors.error;
   } else if (hasHeadersOverride) {
@@ -141,7 +141,7 @@ export const HeadersEditor = ({
               fontSize: theme.fontSize.md,
               gap: theme.spacing.xs,
               minHeight: "22px",
-              opacity: resetHover.isHovered ? 0.7 : 1,
+              opacity: resetHover.isHovered ? 0.85 : 1,
               padding: `0 ${theme.spacing.xs}`,
               transition: transition("opacity"),
             }}

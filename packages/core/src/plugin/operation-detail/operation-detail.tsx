@@ -17,9 +17,6 @@ import type { OperationDetailProps } from "./types";
 import { getDerivedState } from "./utils";
 import { VariantSelector } from "./variant-selector";
 
-/** The status, headers and body while a forced error answers in their place. */
-const NOT_SERVED_OPACITY = 0.5;
-
 const controlGroupStyle = {
   alignItems: "center",
   display: "flex",
@@ -88,7 +85,6 @@ const OperationDetailInner = ({
   }
 
   const derived = getDerivedState(descriptor, config);
-  const notServedOpacity = derived.isErrorOverrideActive ? NOT_SERVED_OPACITY : 1;
 
   return (
     <div
@@ -148,7 +144,7 @@ const OperationDetailInner = ({
             rowGap: theme.spacing.md,
           }}
         >
-          <div style={{ ...controlGroupStyle, opacity: notServedOpacity }}>
+          <div style={controlGroupStyle}>
             <StatusCodeInput
               config={config}
               effectiveStatusCode={derived.effectiveStatusCode}
@@ -177,7 +173,7 @@ const OperationDetailInner = ({
               step={100}
               style={{
                 background: theme.colors.surface,
-                border: `1px solid ${config.delay > 0 ? theme.colors.borderActive : theme.colors.borderInput}`,
+                border: `1px solid ${config.delay > 0 ? theme.colors.borderActive : theme.colors.borderField}`,
                 borderRadius: theme.radius.lg,
                 color: theme.colors.textPrimary,
                 fontSize: theme.fontSize.base,
@@ -266,7 +262,7 @@ const OperationDetailInner = ({
         ) : null}
 
         {isHeadersOpen ? (
-          <div id={headersPanelId} style={{ opacity: notServedOpacity }}>
+          <div id={headersPanelId}>
             <HeadersEditor
               effectiveHeaders={derived.effectiveHeaders}
               hasHeadersOverride={derived.hasHeadersOverride}
@@ -284,7 +280,6 @@ const OperationDetailInner = ({
             flex: 1,
             flexDirection: "column",
             minHeight: 0,
-            opacity: notServedOpacity,
           }}
         >
           <JsonEditor

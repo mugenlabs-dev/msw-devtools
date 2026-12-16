@@ -7,6 +7,7 @@ import {
   buildOperations,
   delayedConfig,
   enabledConfig,
+  rowNamed,
   unmockedBerry,
 } from "#/plugin/__stories__/fixtures";
 import { theme } from "#/plugin/theme";
@@ -45,7 +46,7 @@ export const Default: Story = {
       await expect(canvas.getAllByTestId("operation-row")).toHaveLength(7);
     });
     await step("Select operation", async () => {
-      const row = canvas.getByRole("button", { name: "GET /api/users" });
+      const row = canvas.getByRole("button", { name: rowNamed("GET /api/users") });
       await userEvent.click(row);
       await expect(args.onSelectOperation).toHaveBeenCalledWith("GET /api/users");
     });
@@ -134,7 +135,7 @@ export const WithSelection: Story = {
   play: async ({ canvas, step }) => {
     await step("Verify selection highlight", async () => {
       await canvas.findByText("0/7 on");
-      const selectButton = canvas.getByRole("button", { name: "GET /api/users" });
+      const selectButton = canvas.getByRole("button", { name: rowNamed("GET /api/users") });
       await expect(selectButton).toHaveAttribute("aria-current", "true");
       const selectedRow = selectButton.closest("[data-testid='operation-row']") as HTMLElement;
       await expect(getComputedStyle(selectedRow).borderLeft).toContain("2px");
@@ -188,13 +189,12 @@ export const UnmockedTab: Story = {
       await expect(canvas.getByRole("tabpanel", { name: "Unmocked 3" })).toBeInTheDocument();
     });
     await step("Marks the selected request", async () => {
-      await expect(canvas.getByRole("button", { name: "GET /api/berries/1" })).toHaveAttribute(
-        "aria-current",
-        "true"
-      );
+      await expect(
+        canvas.getByRole("button", { name: rowNamed("GET /api/berries/1") })
+      ).toHaveAttribute("aria-current", "true");
     });
     await step("Selecting a request reports its key", async () => {
-      await userEvent.click(canvas.getByRole("button", { name: "GetEvolutionChain" }));
+      await userEvent.click(canvas.getByRole("button", { name: rowNamed("GetEvolutionChain") }));
       await expect(args.onSelectUnmocked).toHaveBeenCalledWith(
         "graphql query GetEvolutionChain https://api.example.com/graphql"
       );

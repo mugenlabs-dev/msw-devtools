@@ -6,6 +6,7 @@ import {
   allUnmockedRequests,
   buildOperations,
   enabledConfig,
+  rowNamed,
 } from "#/plugin/__stories__/fixtures";
 import { MswDevToolsPlugin } from "./msw-dev-tools-plugin";
 
@@ -44,10 +45,7 @@ export const Default: Story = {
       await expect(canvas.queryByText("Select an operation to configure")).not.toBeInTheDocument();
     });
     await step("Select and toggle mock", async () => {
-      const row = canvas
-        .getAllByTestId("operation-row")
-        .find((r) => r.getAttribute("aria-label") === "GET /api/users") as HTMLElement;
-      await userEvent.click(row);
+      await userEvent.click(canvas.getByRole("button", { name: rowNamed("GET /api/users") }));
       const toggle = await canvas.findByRole("button", { name: "Toggle mock" });
       await expect(toggle).toHaveAttribute("aria-pressed", "false");
       await expect(canvas.getByTestId("mock-state")).toHaveTextContent("Off, real answer");
@@ -57,10 +55,7 @@ export const Default: Story = {
       await expect(canvas.getByText("1/7 on")).toBeInTheDocument();
     });
     await step("Select and set error override", async () => {
-      const row = canvas
-        .getAllByTestId("operation-row")
-        .find((r) => r.getAttribute("aria-label") === "GET /api/users") as HTMLElement;
-      await userEvent.click(row);
+      await userEvent.click(canvas.getByRole("button", { name: rowNamed("GET /api/users") }));
       await canvas.findByRole("button", { name: "Toggle mock" });
       await userEvent.click(canvas.getByRole("button", { name: "Set error override to 500" }));
       await waitFor(() => {
@@ -138,7 +133,7 @@ export const MockAnUnmockedRequest: Story = {
       await expect(canvas.getByText("Select a request to mock it")).toBeInTheDocument();
     });
     await step("Selecting a request shows its last real answer", async () => {
-      await userEvent.click(canvas.getByRole("button", { name: "GET /api/berries/1" }));
+      await userEvent.click(canvas.getByRole("button", { name: rowNamed("GET /api/berries/1") }));
       await expect(await canvas.findByTestId("unmocked-response")).toHaveTextContent("cheri");
     });
     await step("Mocking it opens the new mock among the mocks, switched on", async () => {
@@ -170,7 +165,7 @@ export const MockAnUnmockedRequest: Story = {
       await expect(canvas.queryByText("Created in the panel")).not.toBeInTheDocument();
     });
     await step("A mock registered in code has no delete button", async () => {
-      await userEvent.click(canvas.getByRole("button", { name: "GET /api/users" }));
+      await userEvent.click(canvas.getByRole("button", { name: rowNamed("GET /api/users") }));
       await canvas.findByRole("button", { name: "Toggle mock" });
       await expect(canvas.queryByRole("button", { name: "Delete mock" })).not.toBeInTheDocument();
     });
@@ -201,7 +196,9 @@ export const NarrowPanel: Story = {
       const row = canvas
         .getAllByTestId("operation-row")
         .find((r) => r.textContent?.includes("GET /api/products")) as HTMLElement;
-      await userEvent.click(within(row).getByRole("button", { name: "GET /api/products" }));
+      await userEvent.click(
+        within(row).getByRole("button", { name: rowNamed("GET /api/products") })
+      );
       await canvas.findByRole("button", { name: "Toggle mock" });
       await expect(canvas.queryByText("MSW Active")).not.toBeInTheDocument();
       const toggle = canvas.getByRole("button", { name: "Toggle mock" }).getBoundingClientRect();
