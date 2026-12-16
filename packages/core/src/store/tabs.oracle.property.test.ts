@@ -76,7 +76,9 @@
  * tabs do the same. Both tabs register the same mocks: a mock registered in
  * one tab only (another route) keeps its own settings and is not driven. The
  * change type must name something that changed on a mock that changed; which
- * of several changes it names is not judged.
+ * of several changes it names is not judged. Mocks that were all switched the
+ * same way are told as All on or All off, whatever else changed on them: a
+ * mock that is off answers nothing, so its other settings do not show.
  */
 import type { Observation, Verdict } from "@tanstack/oracles";
 import { differs, oracleProperty, pass, violation } from "@tanstack/oracles";
@@ -270,6 +272,7 @@ const REMADE = "a mock is made again after it was deleted";
 const TWO_AT_ONCE = "a tab reads two saves of the other tab at once";
 const OPPOSITE = "a tab reads at once that one mock was switched on and another off";
 const WITH_DELETE = "a tab reads at once a change of settings and a deleted mock";
+const ALL_AND_MORE = "a tab reads at once an override on one mock and All on or All off";
 
 /** Whether the step can be taken in this world: the panel offers nothing else. */
 const isLegal = (world: World, step: Step): boolean => {
@@ -368,6 +371,7 @@ const readTogether = (unread: Step[], step: Step): string[] => {
     TWO_AT_ONCE,
     switched.some((a) => switched.some((b) => a.op !== b.op && a.on !== b.on)) && OPPOSITE,
     step.kind === "delete" && WITH_DELETE,
+    step.kind === "all" && unread.some((one) => one.kind !== "switch") && ALL_AND_MORE,
   ].filter((state) => state !== false);
 };
 
@@ -904,8 +908,9 @@ const wrongTelling = (
     return "several mocks changed and the adapters were not told all of them at once";
   }
   const switches = new Set(changed.map((mock) => operationsOf(now)[mock.name]?.enabled));
-  const onlySwitched = changed.every((mock) => same(mock.fields, ["enabled"]));
-  if (onlySwitched && switches.size === 1) {
+  // Whatever else changed on them: All off after an override is still All off.
+  const allSwitched = changed.every((mock) => mock.fields.includes("enabled"));
+  if (allSwitched && switches.size === 1) {
     const owed = switches.has(true) ? "enable-all" : "disable-all";
     return event.changeType === owed
       ? undefined
@@ -1079,6 +1084,19 @@ const histories = {
       enters: [WITH_DELETE],
       name: "a mock switched off and another deleted, read at once",
     },
+    {
+      // One mock changed in two ways and the other in one: both were switched off.
+      build: (generated: History): History =>
+        lead(
+          [
+            fast({ by: A, error: 500, held: false, kind: "error", op: 0 }),
+            { by: A, kind: "all", on: false },
+          ],
+          generated
+        ),
+      enters: [ALL_AND_MORE],
+      name: "an error forced on one mock and All off, read at once",
+    },
   ],
   fixed: [
     {
@@ -1114,6 +1132,7 @@ const histories = {
     TWO_AT_ONCE,
     OPPOSITE,
     WITH_DELETE,
+    ALL_AND_MORE,
   ],
 };
 
@@ -1339,6 +1358,13 @@ oracleProperty<History, Expectation[]>({
       law: TOLD,
       name: "a tab that tells nothing when a switch and a deleted mock are read at once",
     },
+    {
+      corrupt: (trace) =>
+        rewrite(trace, "told:1:1", () => [{ changeType: "error-override", operationName: "*" }]),
+      history: { constructed: "an error forced on one mock and All off, read at once" },
+      law: TOLD,
+      name: "a tab that tells a forced error when all mocks were switched off",
+    },
   ],
   check: checkTold,
   driver,
@@ -1349,7 +1375,7 @@ oracleProperty<History, Expectation[]>({
     limits:
       "What the tab that made the change tells its own adapters is not judged: the panel's own controls do that. When a mock changed in several ways, or several mocks changed in different ways, any change that was made passes.",
     statement:
-      "For every sequence of changes made in either of two open tabs, each time the other tab reads what was saved, whether one save or several at once, its adapters are told nothing when no mock's settings changed there, and exactly once when some did: the changed mock by name with a change that was made on it, or all mocks (*) when several changed, as enable-all or disable-all when all of them were only switched on or only switched off, and otherwise with a change that was made on one of them. Whenever what the other tab answers changed, its adapters were told.",
+      "For every sequence of changes made in either of two open tabs, each time the other tab reads what was saved, whether one save or several at once, its adapters are told nothing when no mock's settings changed there, and exactly once when some did: the changed mock by name with a change that was made on it, or all mocks (*) when several changed, as enable-all or disable-all when all of them were switched on or all of them switched off, whatever else changed on them, and otherwise with a change that was made on one of them. Whenever what the other tab answers changed, its adapters were told.",
   },
   model,
   owns: ["src/store/updates-between.ts"],
