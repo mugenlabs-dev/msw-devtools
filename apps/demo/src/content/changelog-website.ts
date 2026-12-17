@@ -10,6 +10,17 @@ export const SITE_CHANGES: SiteChange[] = [
     items: [
       {
         tag: "Playground",
+        text: "A card stops loading when the live API has not answered in 10 seconds, and says so, with a pointer to switching its mock on. It used to load forever, as the GraphQL cards did while PokeAPI's GraphQL server was down.",
+      },
+    ],
+    prs: [74],
+    title: "Cards give up on an API that does not answer",
+  },
+  {
+    date: "2026-12-17",
+    items: [
+      {
+        tag: "Playground",
         text: "The 3.x and 2.x switch opens the library you are on in the other version. It used to go back to TanStack Query.",
       },
       {
