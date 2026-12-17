@@ -152,15 +152,21 @@ test.describe("Operation Detail Panel", () => {
     const editor = page.locator("textarea").last();
     const layer = page.getByTestId("json-highlight");
     await expect(layer).toHaveText(await editor.inputValue());
-    // A key is shown in the key colour by the layer under the see-through field.
+    // A key and a string are each shown in their colour by the layer under the see-through
+    // field. The page is light, so the devtools are, and so is the panel.
     await expect(layer.locator("span", { hasText: '"name"' }).first()).toHaveCSS(
       "color",
-      "rgb(147, 197, 253)"
+      "rgb(52, 64, 84)"
+    );
+    await expect(layer.locator("span", { hasText: '"gengar"' }).first()).toHaveCSS(
+      "color",
+      "rgb(105, 56, 239)"
     );
     await expect(editor).toHaveCSS("color", "rgba(0, 0, 0, 0)");
 
     // The box around the field scrolls, not the field. Typing at the end has to scroll it.
-    const box = page.locator("[data-msw-dt-input-box]");
+    // The search field has a box of the same kind: this is the one around the editor.
+    const box = page.locator("[data-msw-dt-input-box]").filter({ has: layer });
     await editor.click();
     await page.keyboard.press("Meta+ArrowDown");
     await page.keyboard.press("Control+End");

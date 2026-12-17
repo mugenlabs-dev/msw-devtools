@@ -26,7 +26,8 @@ A [TanStack DevTools](https://tanstack.com/devtools) plugin for managing [MSW](h
 - **LIVE Tracking** -- See which operations have been intercepted by MSW on the current page. The list resets when the page changes, which is its pathname or the route a hash router keeps in the hash (`#/users`), not on query-string or history-state updates or on a hash that names a place on the page. An operation is LIVE whether its mock is on or off, and what was requested since your last click or key press is kept across a page change, so a route loader's requests keep their badge. A request counts from the moment MSW hands it to its mock, not from when the app sends it, so one sent just before a click and answered just after it keeps its badge too
 - **Unmocked Requests** -- A second tab lists the requests your app makes that no mock takes, with the real answer each one got. One click turns a request into a mock that starts with that answer, so an endpoint can be mocked and its edge cases tried before anyone has written a handler for it
 - **Response Schemas** -- Pass a zod, valibot or arktype schema (anything that implements [Standard Schema](https://standardschema.dev)) when you register a mock, and the JSON editor lists where an edited body no longer matches it
-- **Find, Filter & Sort** -- Find a mock by its name or path, filter by type (REST/GraphQL) or state (on, live, edited in the panel), and sort alphabetically
+- **Find, Filter & Sort** -- Find a mock by its name or path, filter by type (REST/GraphQL) or state (on, live, edited in the panel), and sort alphabetically. The filter in force shows how many mocks it lets through
+- **Light & Dark** -- The panel is styled after TanStack Query Devtools and follows the theme of TanStack Devtools, light or dark
 - **Auto Refetch** -- Adapters for TanStack Query, SWR, URQL, Apollo Client, and RTK Query trigger automatic refetches when mock config changes (Axios has no cache to invalidate -- use `useMockRefetch` instead)
 - **Persisted State** -- All settings (enabled mocks, variants, overrides, filters) and the mocks created in the panel persist across page refreshes, including for mocks registered later by lazily loaded routes, and stay in sync across open tabs: a mock changed in one tab answers with the change in the others, and their adapters refetch. What a tab saw is its own: its LIVE badges, the answers it captured and its list of unmocked requests are not shared with other tabs. When the browser's storage for the site is full, the panel says that changes are not being saved
 
@@ -151,6 +152,8 @@ function App() {
 ```
 
 The MSW service worker starts automatically when the plugin mounts. In the Next.js App Router, put this in a client component, marked `"use client"`, that your root layout renders.
+
+The panel is drawn in the theme of TanStack Devtools, light or dark, and changes when you change the theme in its settings. There is no theme option of its own to set.
 
 > **Custom worker options:** If you need to customise the worker (e.g. a different `serviceWorkerUrl`), call `startWorker()` before the plugin mounts. The plugin detects an already-running worker and skips auto-start. Options passed after the worker has started are ignored, and a console warning says so.
 >
@@ -406,7 +409,8 @@ The API is the same on MSW 2 and MSW 3. Only your MSW imports differ: on MSW 3, 
 | `registerRestMocks(...defs)` | Register REST mock handlers. Metadata is auto-derived from `HttpHandler` info. Returns `OperationHandlesFor<typeof defs>`. Throws at registration if a handler or variant is a GraphQL handler. |
 | `registerGraphqlMocks(...defs)` | Register GraphQL mock handlers. Metadata is auto-derived from the handler info. Returns `OperationHandlesFor<typeof defs>`. Throws at registration if a handler or variant is not a GraphQL handler, or is a subscription handler (not supported). |
 | `registerAdapter(adapter)` | Register a data-fetching adapter for auto-refetch. Returns an unregister function. |
-| `createMswDevToolsPlugin(options?)` | Create the TanStack DevTools plugin config object. |
+| `createMswDevToolsPlugin(options?)` | Create the TanStack DevTools plugin config object. The panel takes its theme, light or dark, from TanStack Devtools. |
+| `MswDevToolsPlugin` | The panel as a React component, for rendering it without `createMswDevToolsPlugin`. Takes an optional `theme` prop, `"dark"` (the default) or `"light"`. |
 | `useMockRefetch(operation, refetch)` | React hook that auto-refetches when mock config changes for a specific operation. Accepts an `OperationHandle` (recommended) or a raw operation-name string. |
 | `startWorker(options?)` | Manually start the MSW service worker. |
 | `stopWorker()` | Stop the worker and detach the devtools from it. Registered mocks and persisted config are kept; the LIVE list and the list of unmocked requests are emptied. |

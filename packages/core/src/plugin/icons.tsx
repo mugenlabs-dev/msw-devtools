@@ -105,3 +105,21 @@ export const RotateCcw = ({ color = defaults.color, size = defaults.size, style 
     <path d="M3 3v5h5" />
   </svg>
 );
+
+export const Search = ({ color = defaults.color, size = defaults.size, style }: IconProps) => (
+  <svg
+    aria-hidden="true"
+    fill="none"
+    height={size}
+    stroke={color}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    strokeWidth={2}
+    style={style}
+    viewBox="0 0 24 24"
+    width={size}
+  >
+    <circle cx="11" cy="11" r="8" />
+    <path d="m21 21-4.3-4.3" />
+  </svg>
+);

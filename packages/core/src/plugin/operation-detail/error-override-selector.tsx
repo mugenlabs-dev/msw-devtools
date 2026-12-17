@@ -1,14 +1,15 @@
 import { useCallback } from "react";
-import { focusableInputStyle, theme, transition } from "#/plugin/theme";
+import { buttonStyle, focusableInputStyle, theme, transition } from "#/plugin/theme";
 import { useHover } from "#/plugin/use-hover";
 import type { ErrorOverride } from "#/store/types";
 
-const ERROR_OPTIONS: { label: string; value: Exclude<ErrorOverride, null> }[] = [
-  { label: "401", value: 401 },
-  { label: "404", value: 404 },
-  { label: "429", value: 429 },
-  { label: "500", value: 500 },
-  { label: "Network error", value: "networkError" },
+/** Each error in the colour of its kind: the client's, the server's, the network's. */
+const ERROR_OPTIONS: { color: string; label: string; value: Exclude<ErrorOverride, null> }[] = [
+  { color: theme.colors.warning, label: "401", value: 401 },
+  { color: theme.colors.warning, label: "404", value: 404 },
+  { color: theme.colors.warning, label: "429", value: 429 },
+  { color: theme.colors.error, label: "500", value: 500 },
+  { color: theme.colors.pink, label: "Network error", value: "networkError" },
 ];
 
 interface ErrorOverrideSelectorProps {
@@ -18,22 +19,17 @@ interface ErrorOverrideSelectorProps {
 }
 
 const ErrorOptionButton = ({
+  color,
   isActive,
   label,
   onClick,
 }: {
+  color: string;
   isActive: boolean;
   label: string;
   onClick: () => void;
 }) => {
   const { hoverProps, isHovered } = useHover();
-
-  let bg: string = theme.colors.surface;
-  if (isActive) {
-    bg = isHovered ? theme.colors.errorBgHover : theme.colors.errorBg;
-  } else if (isHovered) {
-    bg = theme.colors.surfaceHover;
-  }
 
   return (
     <button
@@ -42,13 +38,19 @@ const ErrorOptionButton = ({
       data-msw-dt-input=""
       onClick={onClick}
       style={{
-        background: bg,
-        border: `1px solid ${isActive ? theme.colors.error : theme.colors.borderInput}`,
-        borderRadius: theme.radius.md,
-        color: isActive ? theme.colors.error : theme.colors.textSecondary,
-        cursor: "pointer",
-        fontSize: theme.fontSize.md,
-        fontWeight: isActive ? 600 : 400,
+        ...buttonStyle(isHovered),
+        ...(isActive
+          ? {
+              background: isHovered ? theme.colors.errorBgHover : theme.colors.errorBg,
+              border: `1px solid ${theme.colors.error}`,
+            }
+          : {}),
+        alignItems: "center",
+        // The one in force is red whatever its kind: it is what answers now.
+        color: isActive ? theme.colors.error : color,
+        display: "inline-flex",
+        fontWeight: 500,
+        gap: theme.spacing.md,
         ...focusableInputStyle,
         padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
         transition: [
@@ -60,6 +62,14 @@ const ErrorOptionButton = ({
       type="button"
       {...hoverProps}
     >
+      <span
+        style={{
+          background: "currentColor",
+          borderRadius: theme.radius.round,
+          height: "6px",
+          width: "6px",
+        }}
+      />
       {label}
     </button>
   );
@@ -97,16 +107,15 @@ export const ErrorOverrideSelector = ({
         aria-hidden="true"
         style={{
           color: theme.colors.textSecondary,
-          fontSize: theme.fontSize.md,
-          fontWeight: 600,
-          marginRight: theme.spacing.xs,
-          textTransform: "uppercase",
+          fontSize: theme.fontSize.base,
+          marginRight: theme.spacing.sm,
         }}
       >
         Error
       </span>
       {ERROR_OPTIONS.map((opt) => (
         <ErrorOptionButton
+          color={opt.color}
           isActive={value === opt.value}
           key={opt.label}
           label={opt.label}

@@ -7,7 +7,7 @@ import { findSchemaIssues } from "#/registry/response-schema";
 import { AlertCircle, RotateCcw } from "./icons";
 import { JsonHighlight } from "./json-highlight";
 import { Mark } from "./mark";
-import { focusableInputStyle, theme, transition } from "./theme";
+import { buttonStyle, focusableInputStyle, sectionBarStyle, theme } from "./theme";
 import { useHover } from "./use-hover";
 
 interface JsonEditorProps {
@@ -89,7 +89,7 @@ const SchemaIssueList = ({ issues }: { issues: SchemaIssue[] }) => (
     data-testid="schema-issues"
     role="status"
     style={{
-      background: `color-mix(in oklch, ${theme.colors.warningBg} 45%, ${theme.colors.background})`,
+      background: theme.colors.surface,
       border: `1px solid color-mix(in oklch, ${theme.colors.warning} 35%, transparent)`,
       borderRadius: theme.radius.md,
       display: "flex",
@@ -212,33 +212,10 @@ export const JsonEditor = ({ value, onChange, onReset, hasOverride, schema }: Js
   };
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flex: 1,
-        flexDirection: "column",
-        gap: theme.spacing.md,
-        minHeight: 0,
-      }}
-    >
-      <div
-        style={{
-          alignItems: "center",
-          display: "flex",
-          gap: theme.spacing.md,
-        }}
-      >
-        <label
-          htmlFor={textareaId}
-          style={{
-            color: theme.colors.textSecondary,
-            fontSize: theme.fontSize.md,
-            fontWeight: 600,
-            textTransform: "uppercase",
-          }}
-        >
-          Response JSON
-        </label>
+    <div style={{ display: "flex", flex: 1, flexDirection: "column", minHeight: 0 }}>
+      {/* The label is the bar that heads the section. */}
+      <div style={sectionBarStyle}>
+        <label htmlFor={textareaId}>Response JSON</label>
         {hasOverride ? <Mark label="edited" /> : null}
         <div style={{ display: "flex", gap: theme.spacing.md, marginLeft: "auto" }}>
           {!isValid && (
@@ -259,20 +236,12 @@ export const JsonEditor = ({ value, onChange, onReset, hasOverride, schema }: Js
             <button
               onClick={handleReset}
               style={{
+                ...buttonStyle(resetHover.isHovered),
                 alignItems: "center",
-                background: resetHover.isHovered
-                  ? theme.colors.surfaceHoverStrong
-                  : theme.colors.surfaceHover,
-                border: `1px solid ${theme.colors.borderInput}`,
-                borderRadius: theme.radius.md,
-                color: theme.colors.textDisabled,
-                cursor: "pointer",
                 display: "inline-flex",
-                fontSize: theme.fontSize.md,
                 gap: theme.spacing.xs,
                 minHeight: "22px",
                 padding: `0 ${theme.spacing.lg}`,
-                transition: transition("background"),
               }}
               type="button"
               {...resetHover.hoverProps}
@@ -282,63 +251,74 @@ export const JsonEditor = ({ value, onChange, onReset, hasOverride, schema }: Js
           ) : null}
         </div>
       </div>
-      {/*
+      <div
+        style={{
+          display: "flex",
+          flex: 1,
+          flexDirection: "column",
+          gap: theme.spacing.md,
+          minHeight: 0,
+          padding: theme.spacing.xl,
+        }}
+      >
+        {/*
         The text field is see-through and lies over a layer that shows its text
         in colour. Neither scrolls: the box around them does, so both are
         always the same width and move together.
       */}
-      <div
-        data-msw-dt-input-box=""
-        style={{
-          background: theme.colors.surface,
-          border: `1px solid ${borderColor}`,
-          borderRadius: theme.radius.lg,
-          display: "flex",
-          // A basis in px: with no height to fill, the box is its minimum height and scrolls.
-          flex: "1 1 0px",
-          flexDirection: "column",
-          minHeight: "120px",
-          ...focusableInputStyle,
-          overflow: "auto",
-          resize: "vertical",
-        }}
-      >
-        {/* As tall as the text, and never shorter than the box, so a click anywhere lands in the field. */}
-        <div style={{ flex: "1 0 auto", position: "relative" }}>
-          <pre
-            aria-hidden="true"
-            data-testid="json-highlight"
-            style={{ ...textBoxStyle, color: theme.colors.textPrimary, pointerEvents: "none" }}
-          >
-            <JsonHighlight isColoured={localValue.length <= HIGHLIGHT_LIMIT} text={localValue} />
-            {/* A last line that is empty has no height without something on it. */}
-            {localValue.endsWith("\n") ? " " : null}
-          </pre>
-          <textarea
-            aria-invalid={isValid ? undefined : true}
-            id={textareaId}
-            onChange={handleChange}
-            spellCheck={false}
-            style={{
-              ...textBoxStyle,
-              background: "transparent",
-              border: 0,
-              boxSizing: "border-box",
-              caretColor: theme.colors.textPrimary,
-              color: "transparent",
-              height: "100%",
-              inset: 0,
-              outline: "none",
-              overflow: "hidden",
-              position: "absolute",
-              resize: "none",
-              width: "100%",
-            }}
-            value={localValue}
-          />
+        <div
+          data-msw-dt-input-box=""
+          style={{
+            background: theme.colors.surface,
+            border: `1px solid ${borderColor}`,
+            borderRadius: theme.radius.md,
+            display: "flex",
+            // A basis in px: with no height to fill, the box is its minimum height and scrolls.
+            flex: "1 1 0px",
+            flexDirection: "column",
+            minHeight: "120px",
+            ...focusableInputStyle,
+            overflow: "auto",
+            resize: "vertical",
+          }}
+        >
+          {/* As tall as the text, and never shorter than the box, so a click anywhere lands in the field. */}
+          <div style={{ flex: "1 0 auto", position: "relative" }}>
+            <pre
+              aria-hidden="true"
+              data-testid="json-highlight"
+              style={{ ...textBoxStyle, color: theme.colors.textPrimary, pointerEvents: "none" }}
+            >
+              <JsonHighlight isColoured={localValue.length <= HIGHLIGHT_LIMIT} text={localValue} />
+              {/* A last line that is empty has no height without something on it. */}
+              {localValue.endsWith("\n") ? " " : null}
+            </pre>
+            <textarea
+              aria-invalid={isValid ? undefined : true}
+              id={textareaId}
+              onChange={handleChange}
+              spellCheck={false}
+              style={{
+                ...textBoxStyle,
+                background: "transparent",
+                border: 0,
+                boxSizing: "border-box",
+                caretColor: theme.colors.textPrimary,
+                color: "transparent",
+                height: "100%",
+                inset: 0,
+                outline: "none",
+                overflow: "hidden",
+                position: "absolute",
+                resize: "none",
+                width: "100%",
+              }}
+              value={localValue}
+            />
+          </div>
         </div>
+        {hasSchemaIssues ? <SchemaIssueList issues={schemaIssues} /> : null}
       </div>
-      {hasSchemaIssues ? <SchemaIssueList issues={schemaIssues} /> : null}
     </div>
   );
 };

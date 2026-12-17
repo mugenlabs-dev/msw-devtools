@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import { memo, useCallback } from "react";
 import { Mark } from "#/plugin/mark";
 import { Switch } from "#/plugin/switch";
-import { theme, transition } from "#/plugin/theme";
+import { chipStyle, theme, transition } from "#/plugin/theme";
 import { useHover } from "#/plugin/use-hover";
 
 import type { OperationRowProps } from "./types";
@@ -47,9 +47,8 @@ const OperationRowComponent = ({
       style={{
         alignItems: "center",
         background: rowBg,
-        borderLeft: isSelected
-          ? `2px solid ${theme.colors.borderSelected}`
-          : "2px solid transparent",
+        borderBottom: `1px solid ${theme.colors.border}`,
+        borderLeft: `2px solid ${isSelected ? theme.colors.accent : "transparent"}`,
         display: "flex",
         gap: theme.spacing.lg,
         paddingRight: theme.spacing.xl,
@@ -82,8 +81,8 @@ const OperationRowComponent = ({
             background: getStatusDotColor(isEnabled, isErrorVariant),
             borderRadius: theme.radius.round,
             flexShrink: 0,
-            height: "8px",
-            width: "8px",
+            height: "6px",
+            width: "6px",
           }}
         />
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -107,27 +106,12 @@ const OperationRowComponent = ({
             >
               {descriptor.operationName}
             </span>
-            {isSeen ? (
-              <span
-                style={{
-                  background: theme.colors.info,
-                  borderRadius: theme.radius.sm,
-                  color: theme.colors.white,
-                  flexShrink: 0,
-                  fontSize: theme.fontSize.xs,
-                  fontWeight: 600,
-                  lineHeight: "16px",
-                  padding: `0px ${theme.spacing.sm}`,
-                }}
-              >
-                LIVE
-              </span>
-            ) : null}
+            {isSeen ? <span style={chipStyle(theme.colors.tone.blue)}>LIVE</span> : null}
           </div>
           <div
             style={{
               alignItems: "center",
-              color: theme.colors.textMuted,
+              color: theme.colors.textSecondary,
               display: "flex",
               // Marks that do not fit go to a line of their own.
               flexWrap: "wrap",
@@ -138,14 +122,9 @@ const OperationRowComponent = ({
           >
             <span
               style={{
-                background:
-                  descriptor.type === "graphql" ? theme.colors.graphqlBg : theme.colors.restBg,
-                borderRadius: theme.radius.sm,
-                color: descriptor.type === "graphql" ? theme.colors.graphql : theme.colors.rest,
-                fontSize: theme.fontSize.xs,
-                fontWeight: 600,
-                lineHeight: "14px",
-                padding: `0px ${theme.spacing.sm}`,
+                ...chipStyle(
+                  descriptor.type === "graphql" ? theme.colors.tone.purple : theme.colors.tone.teal
+                ),
                 textTransform: "uppercase",
               }}
             >

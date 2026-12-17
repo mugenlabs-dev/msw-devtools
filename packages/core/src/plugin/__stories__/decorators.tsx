@@ -69,7 +69,7 @@ export const withMockSeed = (options: MockSeedOptions = {}): Decorator => {
 };
 
 /**
- * Decorator that wraps the story in a fixed-height dark container.
+ * Decorator that wraps the story in a fixed-height container the colour of the panel.
  * Useful for container components that rely on height: 100%.
  */
 export const withPluginContainer: Decorator = (Story) => (

@@ -2,19 +2,17 @@ import { useCallback } from "react";
 
 import { createPanelMock, whyNotMockable } from "#/msw/panel-mocks";
 import { MousePointerClick } from "#/plugin/icons";
-import { theme, transition } from "#/plugin/theme";
+import { sectionBarStyle, theme, transition } from "#/plugin/theme";
 import { useHover } from "#/plugin/use-hover";
 import { useMockStore } from "#/store/store";
 import type { UnmockedRequest } from "#/store/types";
 
 import type { UnmockedDetailProps } from "./types";
-import { unmockedRequestBadge, unmockedRequestName } from "./utils";
+import { unmockedRequestAddress, unmockedRequestName } from "./utils";
 
 const labelStyle = {
-  color: theme.colors.textLabel,
-  fontSize: theme.fontSize.md,
-  fontWeight: 600,
-  textTransform: "uppercase",
+  color: theme.colors.textSecondary,
+  fontSize: theme.fontSize.base,
 } as const;
 
 const Fact = ({ label, value }: { label: string; value: string }) => (
@@ -39,7 +37,6 @@ const UnmockedDetailInner = ({
 }) => {
   const mockHover = useHover();
   const blocked = whyNotMockable(request);
-  const badge = unmockedRequestBadge(request);
 
   const onMock = useCallback(() => {
     const operationName = createPanelMock(request.key);
@@ -48,13 +45,16 @@ const UnmockedDetailInner = ({
     }
   }, [onMocked, request.key]);
 
-  let mockBackground: string = mockHover.isHovered ? theme.colors.accentHover : theme.colors.accent;
+  let mockBackground: string = mockHover.isHovered
+    ? theme.colors.accentSolidHover
+    : theme.colors.accentSolid;
   if (blocked !== null) {
-    mockBackground = theme.colors.borderInput;
+    mockBackground = theme.colors.surfaceBarHover;
   }
 
   return (
     <div style={{ display: "flex", flex: 1, flexDirection: "column", minHeight: 0, minWidth: 0 }}>
+      <div style={sectionBarStyle}>Request Details</div>
       <div
         style={{
           alignItems: "center",
@@ -63,14 +63,14 @@ const UnmockedDetailInner = ({
           flexShrink: 0,
           gap: theme.spacing.lg,
           justifyContent: "space-between",
-          padding: theme.spacing.xl,
+          padding: `${theme.spacing.lg} ${theme.spacing.xl}`,
         }}
       >
         <div style={{ minWidth: 0 }}>
           <span
             style={{
               color: theme.colors.textPrimary,
-              fontSize: theme.fontSize.xl,
+              fontSize: theme.fontSize.lg,
               fontWeight: 600,
             }}
           >
@@ -78,17 +78,14 @@ const UnmockedDetailInner = ({
           </span>
           <span
             style={{
-              background: badge.bg,
-              borderRadius: theme.radius.md,
-              color: badge.color,
-              fontSize: theme.fontSize.md,
-              fontWeight: 600,
+              color: theme.colors.textSecondary,
+              fontFamily: theme.fontFamily.mono,
+              fontSize: theme.fontSize.base,
               marginLeft: theme.spacing.lg,
-              padding: `${theme.spacing.xs} ${theme.spacing.md}`,
-              textTransform: "uppercase",
+              overflowWrap: "anywhere",
             }}
           >
-            {badge.label}
+            {unmockedRequestAddress(request)}
           </span>
         </div>
         <button
@@ -97,7 +94,7 @@ const UnmockedDetailInner = ({
           style={{
             background: mockBackground,
             border: "none",
-            borderRadius: theme.radius.lg,
+            borderRadius: theme.radius.md,
             color: blocked === null ? theme.colors.white : theme.colors.textSecondary,
             cursor: blocked === null ? "pointer" : "not-allowed",
             flexShrink: 0,
@@ -133,7 +130,7 @@ const UnmockedDetailInner = ({
           <p
             role="note"
             style={{
-              background: `color-mix(in oklch, ${theme.colors.warningBg} 45%, ${theme.colors.background})`,
+              background: theme.colors.surface,
               border: `1px solid color-mix(in oklch, ${theme.colors.warning} 35%, transparent)`,
               borderRadius: theme.radius.md,
               color: theme.colors.textPrimary,
@@ -150,7 +147,7 @@ const UnmockedDetailInner = ({
         {request.responseJson === null ? (
           <p
             style={{
-              color: theme.colors.textMuted,
+              color: theme.colors.textSecondary,
               fontSize: theme.fontSize.md,
               lineHeight: 1.5,
               margin: 0,
@@ -167,8 +164,8 @@ const UnmockedDetailInner = ({
               style={{
                 background: theme.colors.surface,
                 border: `1px solid ${theme.colors.border}`,
-                borderRadius: theme.radius.lg,
-                color: theme.colors.textLabel,
+                borderRadius: theme.radius.md,
+                color: theme.colors.textPrimary,
                 flex: 1,
                 fontFamily: theme.fontFamily.mono,
                 fontSize: theme.fontSize.base,
@@ -190,7 +187,7 @@ const UnmockedDetailInner = ({
         {blocked === null ? (
           <p
             style={{
-              color: theme.colors.textMuted,
+              color: theme.colors.textSecondary,
               fontSize: theme.fontSize.md,
               lineHeight: 1.5,
               margin: 0,
@@ -219,7 +216,7 @@ export const UnmockedDetail = ({ onMocked, requestKey }: UnmockedDetailProps) =>
       <div
         style={{
           alignItems: "center",
-          color: theme.colors.textDimmed,
+          color: theme.colors.textSecondary,
           display: "flex",
           flex: 1,
           flexDirection: "column",

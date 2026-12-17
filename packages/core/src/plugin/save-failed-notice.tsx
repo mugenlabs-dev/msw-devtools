@@ -24,9 +24,9 @@ export const SaveFailedNotice = () => {
       data-testid="save-failed-notice"
       role="status"
       style={{
-        background: theme.colors.warningBg,
+        background: theme.colors.tone.yellow.bg,
         borderBottom: `1px solid ${theme.colors.border}`,
-        color: theme.colors.warning,
+        color: theme.colors.tone.yellow.color,
         flexShrink: 0,
         fontSize: theme.fontSize.md,
         padding: `${theme.spacing.md} ${theme.spacing.xl}`,

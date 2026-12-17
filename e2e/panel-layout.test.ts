@@ -83,7 +83,7 @@ test.describe("Panel layout", () => {
     await expect(resetAll).toHaveCount(0);
     // Nothing is edited now, so the Edited filter has nothing to list.
     await expect(page.getByTestId("empty-list")).toContainText("No mock matches.");
-    await expect(page.getByRole("button", { exact: true, name: "Edited" })).toBeVisible();
+    await expect(page.getByRole("button", { exact: true, name: "Edited 0" })).toBeVisible();
   });
 
   test("a status that is not served is said so in the field and in the list", async ({ page }) => {

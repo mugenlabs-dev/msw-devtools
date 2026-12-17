@@ -9,7 +9,7 @@ import {
   waitForOperationCount,
 } from "./helpers";
 
-const LIVE_FILTER_REGEX = /^live$/iu;
+const LIVE_FILTER_REGEX = /^live \d+$/iu;
 const LIVE_BADGE_REGEX = /^LIVE$/u;
 
 /**

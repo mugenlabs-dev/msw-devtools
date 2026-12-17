@@ -1,6 +1,6 @@
 import { useCallback, useRef } from "react";
 
-import { focusableInputStyle, theme, transition } from "#/plugin/theme";
+import { chipStyle, focusableInputStyle, theme, transition } from "#/plugin/theme";
 import { useHover } from "#/plugin/use-hover";
 
 import type { ListTab, ListTabsProps } from "./types";
@@ -35,12 +35,7 @@ const Tab = ({
     onSelect(tab);
   }, [onSelect, tab]);
 
-  let color: string = theme.colors.textSecondary;
-  if (isSelected) {
-    color = theme.colors.textPrimary;
-  } else if (isHovered) {
-    color = theme.colors.textDisabled;
-  }
+  const color = isSelected || isHovered ? theme.colors.textPrimary : theme.colors.textSecondary;
 
   return (
     <button
@@ -52,21 +47,21 @@ const Tab = ({
       role="tab"
       style={{
         alignItems: "center",
-        background: "none",
+        background: isSelected ? theme.colors.surfaceRaised : "transparent",
         border: "none",
-        borderBottom: `2px solid ${isSelected ? theme.colors.borderSelected : "transparent"}`,
         color,
         cursor: "pointer",
         display: "inline-flex",
-        flex: 1,
-        fontSize: theme.fontSize.md,
-        fontWeight: isSelected ? 600 : 400,
+        fontSize: theme.fontSize.base,
+        fontWeight: 500,
         gap: theme.spacing.md,
         justifyContent: "center",
         ...focusableInputStyle,
+        // Inside the edge of the switch, which cuts off whatever is outside it.
         outlineOffset: "-2px",
-        padding: `${theme.spacing.lg} 0`,
-        transition: transition("color"),
+        padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
+        transition: [transition("background"), transition("color")].join(", "),
+        whiteSpace: "nowrap",
       }}
       tabIndex={isSelected ? 0 : -1}
       type="button"
@@ -74,17 +69,11 @@ const Tab = ({
     >
       {label}
       <span
-        style={{
-          background: isHighlighted ? theme.colors.warningBg : theme.colors.border,
-          borderRadius: theme.radius.pill,
-          color: isHighlighted ? theme.colors.warning : theme.colors.textLabel,
-          fontSize: theme.fontSize.md,
-          fontVariantNumeric: "tabular-nums",
-          fontWeight: 600,
-          lineHeight: "15px",
-          minWidth: "16px",
-          padding: `0 ${theme.spacing.sm}`,
-        }}
+        style={
+          isHighlighted
+            ? { ...chipStyle(theme.colors.tone.yellow), fontVariantNumeric: "tabular-nums" }
+            : { color: theme.colors.textSecondary, fontVariantNumeric: "tabular-nums" }
+        }
       >
         {count}
       </span>
@@ -92,7 +81,10 @@ const Tab = ({
   );
 };
 
-/** Switches the list between registered mocks and requests no mock took. */
+/**
+ * Switches the list between registered mocks and requests no mock took. Drawn
+ * as one control in two halves, and still a tab list to whatever reads it.
+ */
 export const ListTabs = ({ mockCount, onTabChange, tab, unmockedCount }: ListTabsProps) => {
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -118,7 +110,14 @@ export const ListTabs = ({ mockCount, onTabChange, tab, unmockedCount }: ListTab
       onKeyDown={onKeyDown}
       ref={listRef}
       role="tablist"
-      style={{ borderBottom: `1px solid ${theme.colors.border}`, display: "flex", flexShrink: 0 }}
+      style={{
+        background: theme.colors.surfaceBar,
+        border: `1px solid ${theme.colors.borderInput}`,
+        borderRadius: theme.radius.md,
+        display: "flex",
+        flexShrink: 0,
+        overflow: "hidden",
+      }}
     >
       {TABS.map(({ id, label }) => (
         <Tab

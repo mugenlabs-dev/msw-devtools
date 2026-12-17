@@ -287,11 +287,11 @@ export const Highlighted: Story = {
       }
     );
     await step("Keys, strings, numbers and literals each have their colour", async () => {
-      await expect(colourOf(layer, '"name"')).toBe("rgb(147, 197, 253)");
-      await expect(colourOf(layer, '"mimikyu"')).toBe("rgb(252, 165, 165)");
-      await expect(colourOf(layer, "778")).toBe("rgb(252, 211, 77)");
-      await expect(colourOf(layer, "true")).toBe("rgb(196, 181, 253)");
-      await expect(colourOf(layer, "null")).toBe("rgb(196, 181, 253)");
+      await expect(colourOf(layer, '"name"')).toBe("rgb(208, 213, 221)");
+      await expect(colourOf(layer, '"mimikyu"')).toBe("rgb(155, 138, 251)");
+      await expect(colourOf(layer, "778")).toBe("rgb(254, 200, 75)");
+      await expect(colourOf(layer, "true")).toBe("rgb(95, 233, 208)");
+      await expect(colourOf(layer, "null")).toBe("rgb(95, 233, 208)");
     });
     await step("The field lies exactly over the layer", async () => {
       await expect(alignment(textarea, layer)).toBe("aligned");
@@ -300,9 +300,9 @@ export const Highlighted: Story = {
       await userEvent.clear(textarea);
       await userEvent.type(textarea, '{{"ok": tru');
       await expect(layer.textContent).toBe('{"ok": tru');
-      await expect(colourOf(layer, '"ok"')).toBe("rgb(147, 197, 253)");
+      await expect(colourOf(layer, '"ok"')).toBe("rgb(208, 213, 221)");
       await userEvent.type(textarea, "e");
-      await expect(colourOf(layer, "true")).toBe("rgb(196, 181, 253)");
+      await expect(colourOf(layer, "true")).toBe("rgb(95, 233, 208)");
     });
     await step("A last empty line is as tall in the layer as in the field", async () => {
       const before = layer.getBoundingClientRect().height;

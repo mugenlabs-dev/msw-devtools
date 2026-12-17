@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { memo, useCallback } from "react";
 
-import { theme, transition } from "#/plugin/theme";
+import { buttonStyle, chipStyle, theme, transition } from "#/plugin/theme";
 import { useHover } from "#/plugin/use-hover";
 import type { UnmockedRequest } from "#/store/types";
 
@@ -42,7 +42,8 @@ const UnmockedRowComponent = ({
         alignItems: "center",
         background,
         border: "none",
-        borderLeft: `2px solid ${isSelected ? theme.colors.borderSelected : "transparent"}`,
+        borderBottom: `1px solid ${theme.colors.border}`,
+        borderLeft: `2px solid ${isSelected ? theme.colors.accent : "transparent"}`,
         color: "inherit",
         cursor: "pointer",
         display: "flex",
@@ -84,21 +85,16 @@ const UnmockedRowComponent = ({
         <span
           style={{
             alignItems: "center",
-            color: theme.colors.textMuted,
+            color: theme.colors.textSecondary,
             display: "flex",
             fontSize: theme.fontSize.md,
             gap: theme.spacing.sm,
+            marginTop: theme.spacing.xs,
           }}
         >
           <span
             style={{
-              background: isGraphql ? theme.colors.graphqlBg : theme.colors.restBg,
-              borderRadius: theme.radius.sm,
-              color: isGraphql ? theme.colors.graphql : theme.colors.rest,
-              fontSize: theme.fontSize.xs,
-              fontWeight: 600,
-              lineHeight: "14px",
-              padding: `0px ${theme.spacing.sm}`,
+              ...chipStyle(isGraphql ? theme.colors.tone.purple : theme.colors.tone.teal),
               textTransform: "uppercase",
             }}
           >
@@ -152,14 +148,8 @@ export const UnmockedList = ({ onClear, onSelect, requests, selectedKey }: Unmoc
           <button
             onClick={onClear}
             style={{
-              background: clearHover.isHovered ? theme.colors.surfaceHover : "transparent",
-              border: `1px solid ${theme.colors.borderInput}`,
-              borderRadius: theme.radius.md,
-              color: theme.colors.textSecondary,
-              cursor: "pointer",
-              fontSize: theme.fontSize.md,
-              padding: `${theme.spacing.sm} ${theme.spacing.lg}`,
-              transition: transition("background"),
+              ...buttonStyle(clearHover.isHovered),
+              padding: `${theme.spacing.xs} ${theme.spacing.md}`,
             }}
             type="button"
             {...clearHover.hoverProps}
@@ -172,7 +162,7 @@ export const UnmockedList = ({ onClear, onSelect, requests, selectedKey }: Unmoc
         {newestFirst.length === 0 ? (
           <p
             style={{
-              color: theme.colors.textDimmed,
+              color: theme.colors.textSecondary,
               fontSize: theme.fontSize.md,
               lineHeight: 1.5,
               margin: 0,

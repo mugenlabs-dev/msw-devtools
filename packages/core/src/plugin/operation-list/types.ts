@@ -63,21 +63,25 @@ export interface WorkerStatusBarProps {
   enabledCount: number;
   onDisableAll: () => void;
   onEnableAll: () => void;
-  status: { bg: string; color: string; label: string };
+  status: { color: string; label: string };
   /** Why the worker did not start. */
   workerError: string | null;
   workerStatus: WorkerStatus;
 }
 
 export interface FilterButtonProps {
+  /** How many mocks the filter lets through. Shown while the filter is the one in force. */
+  count: number;
   isActive: boolean;
   label: string;
   onClick: () => void;
+  /** The colours of what the filter is about: a filter looks like the badge it filters on. */
+  tone: { bg: string; color: string };
 }
 
 export interface FilterSortBarProps {
-  /** How many mocks the panel has changed. Shown on the Edited filter. */
-  editedCount: number;
+  /** How many mocks each filter lets through, whatever is typed into "Find a mock". */
+  counts: Record<FilterOption, number>;
   filter: FilterOption;
   isGrouped: boolean;
   onFilterChange: (opt: FilterOption) => void;

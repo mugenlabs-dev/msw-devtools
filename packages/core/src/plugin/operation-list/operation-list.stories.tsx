@@ -26,7 +26,8 @@ const meta: Meta<typeof OperationList> = {
   component: OperationList,
   decorators: [
     (Story) => (
-      <div style={{ background: theme.colors.background, height: "500px" }}>
+      // A flex row, as in the panel: the list takes its height and scrolls inside it.
+      <div style={{ background: theme.colors.background, display: "flex", height: "500px" }}>
         <Story />
       </div>
     ),
@@ -76,7 +77,7 @@ export const Default: Story = {
     await step("Verify initial render", async () => {
       await canvas.findByText("MSW Active");
       await canvas.findByText("0/7 on");
-      await expect(canvas.getByRole("button", { name: "All" })).toBeInTheDocument();
+      await expect(canvas.getByRole("button", { name: "All 7" })).toBeInTheDocument();
       await expect(canvas.getAllByTestId("operation-row")).toHaveLength(7);
     });
     await step("Select operation", async () => {
@@ -98,14 +99,14 @@ export const Default: Story = {
       });
     });
     await step("Filter to REST", async () => {
-      await userEvent.click(canvas.getByRole("button", { name: "REST" }));
+      await userEvent.click(canvas.getByRole("button", { name: "REST 5" }));
       await waitFor(() => {
         expect(canvas.getAllByTestId("operation-row")).toHaveLength(5);
       });
       await expect(canvas.queryByText("GetUsers")).not.toBeInTheDocument();
     });
     await step("Filter to GraphQL", async () => {
-      await userEvent.click(canvas.getByRole("button", { name: "GraphQL" }));
+      await userEvent.click(canvas.getByRole("button", { name: "GraphQL 2" }));
       await waitFor(() => {
         expect(canvas.getAllByTestId("operation-row")).toHaveLength(2);
       });
@@ -218,7 +219,7 @@ export const UnmockedTab: Story = {
       await expect(
         canvas.queryByRole("searchbox", { name: "Find a mock" })
       ).not.toBeInTheDocument();
-      await expect(canvas.queryByRole("button", { name: "Edited" })).not.toBeInTheDocument();
+      await expect(canvas.queryByRole("button", { name: /^Edited/u })).not.toBeInTheDocument();
       await expect(canvas.getByRole("button", { name: "All on" })).toBeInTheDocument();
       await expect(canvas.getByRole("tabpanel", { name: "Unmocked 3" })).toBeInTheDocument();
     });

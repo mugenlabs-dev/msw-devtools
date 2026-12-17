@@ -69,6 +69,9 @@ export default defineConfig({
           },
           name: "storybook",
           setupFiles: ["./packages/core/.storybook/vitest.setup.ts"],
+          // Each story ends in the accessibility check, which puts the pointer on every
+          // control in both palettes. The whole panel takes about 26s of that in CI.
+          testTimeout: 60_000,
         },
       },
     ],
