@@ -20,6 +20,10 @@ export interface MswDevToolsPluginProps {
   theme?: "dark" | "light";
 }
 
+/**
+ * The panel as a React component, for rendering it without
+ * `createMswDevToolsPlugin`. It starts the worker when it mounts.
+ */
 export const MswDevToolsPlugin = ({ theme: themeName = "dark" }: MswDevToolsPluginProps) => {
   const palette: ThemeName = themeName === "light" ? "light" : "dark";
 

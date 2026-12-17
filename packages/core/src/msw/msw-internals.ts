@@ -47,6 +47,7 @@ export type AnyHandler = GraphqlHandlerLike | RestHandlerLike;
 
 /** The subset of MSW's `RequestHandlerOptions` the devtools preserve. */
 export interface HandlerOptions {
+  /** The handler answers one request and then stops matching. */
   once?: boolean;
 }
 

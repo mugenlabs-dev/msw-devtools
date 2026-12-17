@@ -91,6 +91,13 @@ const warnIfOptionsIgnored = (options: WorkerOptions | undefined): void => {
   }
 };
 
+/**
+ * Starts the MSW service worker with a handler for every registered mock, and
+ * resolves with it. `createMswDevToolsPlugin` calls it when the panel mounts,
+ * so call it yourself only to pass options or to start before the panel does.
+ * A later call resolves with the same worker, and its options are ignored with
+ * a warning.
+ */
 export const startWorker = (options?: WorkerOptions): Promise<SetupWorker> => {
   if ((started && worker) || starting) {
     warnIfOptionsIgnored(options);

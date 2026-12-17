@@ -1,10 +1,8 @@
 // --- DevTools Plugin ---
 
 // --- Adapter System ---
-// ---------------------------------------------------------------------------
-// Internal — used by the plugin UI and adapters. Not part of the public API.
-// Do not document or recommend these to end users.
-// ---------------------------------------------------------------------------
+// `registerAdapter` is public. `getAdapters` and the event bus are internal:
+// the plugin UI and the adapters use them. Do not document or recommend them.
 export { getAdapters, registerAdapter } from "./adapter/adapter-registry";
 export { dispatchMockUpdate, MOCK_UPDATE_EVENT_NAME, onMockUpdate } from "./adapter/event-bus";
 export type { MockChangeType, MockUpdateEvent, MswDevToolAdapter } from "./adapter/types";
@@ -26,6 +24,7 @@ export type {
   GraphQLOperationType,
   GraphqlMockDef,
   HandlerVariant,
+  HandlerVariantInput,
   MockOperationDescriptor,
   OperationHandle,
   OperationHandles,

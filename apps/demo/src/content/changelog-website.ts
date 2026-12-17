@@ -9,6 +9,25 @@ export const SITE_CHANGES: SiteChange[] = [
     date: "2026-12-17",
     items: [
       {
+        tag: "Docs",
+        text: "The API reference gains `MswDevToolsPlugin` and its `theme` prop, the shape of an adapter you write yourself, `mockRegistry`, `useMockStore` and `mockStore`, `getPersistenceKey`, and the types `MockStoreState`, `OperationMockConfig`, `HandlerVariantInput` and `MockUpdateEvent`.",
+      },
+      {
+        tag: "Docs",
+        text: "The adapter guide ends with a section on writing your own adapter, and Live Overrides says that a delay is at most 60 seconds.",
+      },
+      {
+        tag: "Fix",
+        text: "The quick start names the type the register functions return, `OperationHandlesFor`. It said `OperationHandles`.",
+      },
+    ],
+    prs: [75],
+    title: "The docs catch up with the API",
+  },
+  {
+    date: "2026-12-17",
+    items: [
+      {
         tag: "Playground",
         text: "A card stops loading when the live API has not answered in 10 seconds, and says so, with a pointer to switching its mock on. It used to load forever, as the GraphQL cards did while PokeAPI's GraphQL server was down.",
       },

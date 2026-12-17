@@ -97,6 +97,7 @@ interface MockOperationDescriptorBase {
   variants: HandlerVariant[];
 }
 
+/** A registered GraphQL mock, as the registry holds it. */
 export type GraphQLMockDescriptor = MockOperationDescriptorBase & {
   /**
    * The endpoint the handler is scoped to via `graphql.link(url)`.
@@ -109,11 +110,14 @@ export type GraphQLMockDescriptor = MockOperationDescriptorBase & {
    * so the display name can be overridden without breaking request matching.
    */
   graphqlOperationName: string | RegExp;
+  /** Which kind of handler it is: `graphql.query`, `graphql.mutation` or `graphql.operation`. */
   operationType: GraphQLOperationType;
   type: "graphql";
 };
 
+/** A registered REST mock, as the registry holds it. */
 export type RestMockDescriptor = MockOperationDescriptorBase & {
+  /** The HTTP method the handler matches, lower-case. */
   method: RestMethod;
   /**
    * The URL path pattern, exactly as passed to MSW's http.get/post/etc.
@@ -123,6 +127,7 @@ export type RestMockDescriptor = MockOperationDescriptorBase & {
   type: "rest";
 };
 
+/** A registered mock. Its `type` tells a REST mock from a GraphQL one. */
 export type MockOperationDescriptor = GraphQLMockDescriptor | RestMockDescriptor;
 
 // ---------------------------------------------------------------------------
@@ -218,8 +223,10 @@ export const overridesFor = (
   };
 };
 
+/** Whether the registered mock is a GraphQL one. */
 export const isGraphQLDescriptor = (d: MockOperationDescriptor): d is GraphQLMockDescriptor =>
   d.type === "graphql";
 
+/** Whether the registered mock is a REST one. */
 export const isRestDescriptor = (d: MockOperationDescriptor): d is RestMockDescriptor =>
   d.type === "rest";

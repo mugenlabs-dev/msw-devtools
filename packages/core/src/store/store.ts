@@ -315,7 +315,10 @@ const withoutKey = <Value>(record: Record<string, Value>, key: string): Record<s
 /** Read once: persist and the cross-tab listener must agree on the key. */
 const persistenceKey = openPersistenceKey();
 
-/** @internal — Used by the plugin UI. Not part of the public API. */
+/**
+ * The panel's state as a Zustand hook: the settings of every mock, the
+ * unmocked requests and the worker status. See {@link MockStoreState}.
+ */
 export const useMockStore = create<MockStoreState>()(
   devtools(
     persist(
@@ -614,5 +617,5 @@ if (typeof window !== "undefined") {
   });
 }
 
-/** @internal — Framework-agnostic store access. Not part of the public API. */
+/** The same store outside React: `mockStore.getState()` and `mockStore.subscribe(listener)`. */
 export const mockStore = useMockStore;

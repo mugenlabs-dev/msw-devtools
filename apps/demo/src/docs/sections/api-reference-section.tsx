@@ -244,12 +244,54 @@ export const ApiReferenceSection = () => (
         />
       </ApiEntry>
       <ApiEntry
+        badge="ReactElement"
+        badgeVariant="default"
+        description="The panel as a React component, for rendering it without createMswDevToolsPlugin. It starts the worker when it mounts."
+        name="MswDevToolsPlugin"
+        signature="<MswDevToolsPlugin theme?: 'dark' | 'light' />"
+      >
+        <ParamTable
+          params={[
+            {
+              defaultVal: "'dark'",
+              description:
+                "The colours the panel is drawn in. createMswDevToolsPlugin passes the theme of TanStack Devtools.",
+              name: "theme",
+              type: "'dark' | 'light'",
+            },
+          ]}
+        />
+      </ApiEntry>
+      <ApiEntry
         badge="() => void"
         badgeVariant="muted"
-        description="Register a data-fetching adapter. When mock config changes, the adapter automatically refetches queries. Returns an unregister function for cleanup. Change kinds include toggle, variant, json-override, status-override, headers-override, and bulk enable-all / disable-all."
+        description="Register a data-fetching adapter. When mock config changes, the adapter automatically refetches queries. Returns an unregister function for cleanup. Change kinds include toggle, variant, json-override, status-override, headers-override, and bulk enable-all / disable-all. Pass one of the built-in adapters, or your own object of type MswDevToolAdapter."
         name="registerAdapter"
         signature="registerAdapter(adapter: MswDevToolAdapter): () => void"
-      />
+      >
+        <ParamTable
+          params={[
+            {
+              description:
+                "Names the adapter. Registering a second adapter with the same id replaces the first.",
+              name: "adapter.id",
+              type: "string",
+            },
+            {
+              description:
+                "Runs after each change to a mock, in this tab or in another one. Bulk changes send ALL_OPERATIONS as the name.",
+              name: "adapter.onMockUpdate",
+              type: "(operationName: string, changeType: MockChangeType) => void",
+            },
+            {
+              description:
+                "Optional. Runs once when the adapter is registered. A function it returns runs when the adapter is unregistered.",
+              name: "adapter.setup",
+              type: "() => (() => void) | undefined",
+            },
+          ]}
+        />
+      </ApiEntry>
     </ApiCategory>
 
     {/* ── React Hooks ── */}
@@ -291,6 +333,13 @@ function UserCard() {
         description="Sets the localStorage key for panel state. Call it from @mugenlabs/msw-devtools/persistence in its own module, and import that module before the main package: the store reads the key once when it loads. A later call logs a warning and is ignored. The default key is msw-devtools-store. Two bundles on one origin need different keys or they overwrite each other."
         name="setPersistenceKey"
         signature="setPersistenceKey(key: string): void"
+      />
+      <ApiEntry
+        badge="string"
+        badgeVariant="green"
+        description='Returns the localStorage key the store reads: the one set with setPersistenceKey, or DEFAULT_PERSISTENCE_KEY ("msw-devtools-store"), which the same entry exports. Import both from @mugenlabs/msw-devtools/persistence.'
+        name="getPersistenceKey"
+        signature="getPersistenceKey(): string"
       />
       <ApiEntry
         badge="Promise<SetupWorker>"
@@ -339,6 +388,61 @@ void startWorker({
         description="Stops the MSW service worker started by startWorker() and detaches everything the devtools attached to it (registry subscription, request tracker, SPA navigation patch). Registered mocks and persisted configuration are kept, so a later startWorker() resumes where it left off; the LIVE list and the Unmocked list are emptied, since nothing is intercepted while the worker is stopped. Useful in tests and hot-reload setups."
         name="stopWorker"
         signature="stopWorker(): Promise<void>"
+      />
+      <ApiEntry
+        badge="object"
+        badgeVariant="default"
+        description="Every mock registered on the page. getAll() and get(operationName) read the descriptors, size counts them, subscribe(listener) runs the listener when the list changes and returns an unsubscribe function, and unregister(operationName) takes a mock out."
+        name="mockRegistry"
+        signature="mockRegistry.getAll(): MockOperationDescriptor[]"
+      />
+      <ApiEntry
+        badge="hook"
+        badgeVariant="default"
+        description="The panel's state as a Zustand hook: the settings of every mock (operations), the unmocked requests, the mocks made in the panel and the worker status. mockStore is the same store outside React, with getState() and subscribe(listener)."
+        name="useMockStore / mockStore"
+        signature="useMockStore<T>(selector: (state: MockStoreState) => T): T"
+      >
+        <div className="mt-3">
+          <CodeBlock lang="typescript">
+            {`import { mockStore, useMockStore } from "@mugenlabs/msw-devtools";
+
+// In a component
+const status = useMockStore((state) => state.workerStatus);
+
+// Anywhere else
+mockStore.getState().setEnabled("GET /api/users", true);
+mockStore.getState().setDelay("GET /api/users", 2000);`}
+          </CodeBlock>
+        </div>
+      </ApiEntry>
+      <ApiEntry
+        badge="type"
+        badgeVariant="default"
+        description="The state and actions of useMockStore and mockStore: operations (an OperationMockConfig per operation name), workerStatus, unmockedRequests, panelMocks, the filter, sort and grouping of the list, and setters such as setEnabled, setActiveVariant, setDelay and setErrorOverride."
+        name="MockStoreState"
+        signature='{ operations: Record<string, OperationMockConfig>, workerStatus: "idle" | "starting" | "active" | "error", ... }'
+      />
+      <ApiEntry
+        badge="type"
+        badgeVariant="default"
+        description='The settings of one mock in the store. delay is in milliseconds, and the store keeps at most 60,000 (60 seconds): a longer one is stored as 60,000. errorOverride is 401, 404, 429, 500, "networkError", or null for no error.'
+        name="OperationMockConfig"
+        signature="{ enabled, activeVariantId, delay, statusCode, customHeaders, customJsonOverride, errorOverride, ... }"
+      />
+      <ApiEntry
+        badge="type"
+        badgeVariant="default"
+        description="What you pass as a variant: a bare handler, or an object that also gives the variant a label and a schema."
+        name="HandlerVariantInput"
+        signature="HandlerVariantInput<H> = H | { handler: H, label?: string, schema?: ResponseSchema }"
+      />
+      <ApiEntry
+        badge="type"
+        badgeVariant="default"
+        description="One change to a mock, as affectsOperation takes it. An adapter gets the same two values as the arguments of onMockUpdate."
+        name="MockUpdateEvent"
+        signature="{ operationName: string, changeType: MockChangeType }"
       />
       <ApiEntry
         badge='"*"'

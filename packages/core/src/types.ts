@@ -11,15 +11,20 @@ export type { ResponseSchema } from "./registry/response-schema";
 export type {
   GraphQLMockDescriptor,
   GraphQLOperationType,
+  GraphqlMockDef,
   HandlerVariant,
+  HandlerVariantInput,
   MockOperationDescriptor,
   OperationHandle,
   OperationHandles,
   OperationHandlesFor,
   RestMethod,
+  RestMockDef,
   RestMockDescriptor,
 } from "./registry/types";
 export type {
+  CapturedResponse,
+  ErrorOverride,
   GraphQLRequestOperation,
   MockStoreState,
   OperationMockConfig,

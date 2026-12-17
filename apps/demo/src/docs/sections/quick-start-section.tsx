@@ -76,7 +76,7 @@ export const QuickStartSection = () => (
       Pass your MSW handlers directly to <code className={inlineCode}>registerRestMocks</code> or{" "}
       <code className={inlineCode}>registerGraphqlMocks</code>. The operation name, method, and path
       are auto-derived from the handler. Each call returns type-safe{" "}
-      <code className={inlineCode}>OperationHandles</code> you can destructure and pass to{" "}
+      <code className={inlineCode}>OperationHandlesFor</code> you can destructure and pass to{" "}
       <code className={inlineCode}>useMockRefetch</code> instead of hard-coding name strings:
     </p>
     <p className={prose}>
