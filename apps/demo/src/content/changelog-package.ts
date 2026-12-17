@@ -8,6 +8,24 @@ import type { PackageRelease } from "../changelog/types";
  */
 export const PACKAGE_RELEASES: PackageRelease[] = [
   {
+    added: [
+      "A light theme next to the dark one. The panel is drawn in the theme of TanStack Devtools and changes when you change the theme there.",
+      '`MswDevToolsPlugin` takes an optional `theme` prop, `"dark"` or `"light"`, for when you render it yourself.',
+    ],
+    breaking: [],
+    bump: "minor",
+    changed: [
+      "The panel has a new look, styled after TanStack Query Devtools.",
+      "The filters sit on one line, each in the colour of what it filters on, and the one in force shows how many mocks it lets through.",
+    ],
+    date: "2026-12-17",
+    fixed: [],
+    headline: "A new look for the panel, styled after TanStack Query Devtools, in light and dark.",
+    prs: [71, 72],
+    url: "https://github.com/mugenlabs-dev/msw-devtools/commit/f258af7",
+    version: "0.12.0",
+  },
+  {
     added: [],
     breaking: [],
     bump: "patch",

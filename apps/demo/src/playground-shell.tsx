@@ -46,7 +46,9 @@ const PlaygroundTabs = () => {
 export const PlaygroundPageShell = ({ children }: { children: ReactNode }) => {
   const matches = useMatches();
   const routeKey = matches.at(-1)?.fullPath ?? "";
-  const { major, msw2Href, msw3Href } = usePlaygroundConfig();
+  const { major, msw2Base, msw3Base } = usePlaygroundConfig();
+  // The other major opens on the same library, not back on the first tab.
+  const slug = PLAYGROUND_TABS.find((tab) => routeKey.endsWith(`/${tab.slug}`))?.slug ?? "query";
   const running = major === "2" ? "MSW 2" : "MSW 3";
   const other = major === "2" ? "MSW 3" : "MSW 2";
 
@@ -64,7 +66,11 @@ export const PlaygroundPageShell = ({ children }: { children: ReactNode }) => {
           runs {running}. Switch to {other} for the same playground.
         </p>
         <div className="mb-6 flex justify-center">
-          <MswVersionSwitch active={major} msw2Href={msw2Href} msw3Href={msw3Href} />
+          <MswVersionSwitch
+            active={major}
+            msw2Href={`${msw2Base}/${slug}`}
+            msw3Href={`${msw3Base}/${slug}`}
+          />
         </div>
         <PlaygroundTabs />
       </div>

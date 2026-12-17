@@ -4,6 +4,7 @@ import { useCallback, useEffect } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { CodeBlock } from "../docs/components/code-block";
 import { playgroundCardsGrid } from "../lib/utils";
+import { type PlaygroundMajor, usePlaygroundConfig } from "../playground-config";
 import { playgroundFetch } from "../playground-fetch";
 import type { GraphQLPokemon } from "../pokemon-card";
 import {
@@ -177,10 +178,16 @@ const TogekissCard = () => {
 
 // --- Code snippet ---
 
-const SWR_CODE = `// 1. Register REST + GraphQL handlers
+/** MSW 3 moved `graphql` to `msw/graphql`. MSW 2 exports it from the package root. */
+const mswImports = (major: PlaygroundMajor) =>
+  major === "2"
+    ? `import { graphql, http, HttpResponse } from "msw";`
+    : `import { http, HttpResponse } from "msw";
+import { graphql } from "msw/graphql";`;
+
+const swrCode = (major: PlaygroundMajor) => `// 1. Register REST + GraphQL handlers
 import { registerRestMocks, registerGraphqlMocks } from "@mugenlabs/msw-devtools";
-import { http, HttpResponse } from "msw";
-import { graphql } from "msw/graphql";
+${mswImports(major)}
 
 const api = graphql.link("https://graphql.pokeapi.co/v1beta2");
 
@@ -218,6 +225,11 @@ function SetupSwr() {
   useEffect(() => registerAdapter(createSwrAdapter(mutate)), [mutate]);
   return null;
 }`;
+
+const SwrCode = () => {
+  const { major } = usePlaygroundConfig();
+  return <CodeBlock lang="typescript">{swrCode(major)}</CodeBlock>;
+};
 
 // --- Adapter ---
 
@@ -269,6 +281,6 @@ export const SwrPage = () => (
         <TogekissCard />
       </div>
     </div>
-    <CodeBlock lang="typescript">{SWR_CODE}</CodeBlock>
+    <SwrCode />
   </div>
 );

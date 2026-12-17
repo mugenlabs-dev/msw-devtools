@@ -2,6 +2,7 @@ import { useQuery as useTanStackQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { CodeBlock } from "../docs/components/code-block";
 import { playgroundCardsGrid } from "../lib/utils";
+import { type PlaygroundMajor, usePlaygroundConfig } from "../playground-config";
 import { playgroundFetch } from "../playground-fetch";
 import type { GraphQLPokemon } from "../pokemon-card";
 import {
@@ -215,7 +216,10 @@ const SnorlaxCard = () => {
 // Code Snippet
 // ---------------------------------------------------------------------------
 
-const QUERY_CODE = `// 1. Register REST handlers — method + path auto-derived from handler
+/** MSW 3 moved `graphql` to `msw/graphql`. MSW 2 exports it from the package root. */
+const queryCode = (
+  major: PlaygroundMajor
+) => `// 1. Register REST handlers — method + path auto-derived from handler
 import { registerRestMocks } from "@mugenlabs/msw-devtools";
 import { http, HttpResponse } from "msw";
 
@@ -226,7 +230,7 @@ registerRestMocks(
 
 // 2. Register GraphQL handlers — operationName auto-derived from handler
 import { registerGraphqlMocks } from "@mugenlabs/msw-devtools";
-import { graphql } from "msw/graphql";
+import { graphql } from "${major === "2" ? "msw" : "msw/graphql"}";
 
 const api = graphql.link("https://graphql.pokeapi.co/v1beta2");
 
@@ -258,6 +262,11 @@ const { data } = useQuery({
 import { registerAdapter } from "@mugenlabs/msw-devtools";
 import { createTanStackQueryAdapter } from "@mugenlabs/msw-devtools/adapters/tanstack-query";
 registerAdapter(createTanStackQueryAdapter(queryClient));`;
+
+const QueryCode = () => {
+  const { major } = usePlaygroundConfig();
+  return <CodeBlock lang="typescript">{queryCode(major)}</CodeBlock>;
+};
 
 // ---------------------------------------------------------------------------
 // Page Component
@@ -303,6 +312,6 @@ export const QueryPage = () => (
       </div>
     </div>
 
-    <CodeBlock lang="typescript">{QUERY_CODE}</CodeBlock>
+    <QueryCode />
   </div>
 );

@@ -110,6 +110,27 @@ test.describe("MSW 2 playground", () => {
     }
   });
 
+  test("the version switch keeps the open library", async ({ page }) => {
+    await enableAllMocksViaStorage(page, msw2Storage);
+    await page.goto("./fetch");
+    await waitForDemoReady(page);
+
+    await expect(page.getByTestId("msw-switch-2")).toHaveAttribute("href", "/msw2/fetch");
+    await expect(page.getByTestId("msw-switch-3")).toHaveAttribute("href", "/playground/fetch");
+  });
+
+  test("code samples import graphql from the MSW 2 entry point", async ({ page }) => {
+    await enableAllMocksViaStorage(page, msw2Storage);
+
+    for (const slug of ["query", "swr"]) {
+      await page.goto(`./${slug}`);
+      await waitForDemoReady(page);
+      const sample = page.locator("code", { hasText: "registerGraphqlMocks" });
+      await expect(sample).toContainText(/import \{ graphql.*\} from "msw";/u);
+      await expect(sample).not.toContainText("msw/graphql");
+    }
+  });
+
   test("index opens the query page", async ({ page }) => {
     await enableAllMocksViaStorage(page, msw2Storage);
     await page.goto("./");
