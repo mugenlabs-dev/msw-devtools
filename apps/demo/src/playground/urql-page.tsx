@@ -93,7 +93,7 @@ const EeveeCard = () => {
     <PokemonCard
       badge={GRAPHQL_BADGE}
       data={mapGraphQLPokemon(raw?.pokemon?.[0])}
-      error={error?.message ?? null}
+      error={error?.networkError?.message ?? error?.message ?? null}
       library="urql"
       loading={fetching}
       method="QUERY"
@@ -115,7 +115,7 @@ const LaprasCard = () => {
     <PokemonCard
       badge={GRAPHQL_BADGE}
       data={mapGraphQLPokemon(raw?.pokemon?.[0])}
-      error={error?.message ?? null}
+      error={error?.networkError?.message ?? error?.message ?? null}
       library="urql"
       loading={fetching}
       method="QUERY"
@@ -137,7 +137,7 @@ const AlakazamCard = () => {
     <PokemonCard
       badge={GRAPHQL_BADGE}
       data={mapGraphQLPokemon(raw?.pokemon?.[0])}
-      error={error?.message ?? null}
+      error={error?.networkError?.message ?? error?.message ?? null}
       library="urql"
       loading={fetching}
       method="QUERY"
@@ -159,7 +159,7 @@ const ArcanineCard = () => {
     <PokemonCard
       badge={GRAPHQL_BADGE}
       data={mapGraphQLPokemon(raw?.pokemon?.[0])}
-      error={error?.message ?? null}
+      error={error?.networkError?.message ?? error?.message ?? null}
       library="urql"
       loading={fetching}
       method="QUERY"
@@ -181,7 +181,7 @@ const SteelixCard = () => {
     <PokemonCard
       badge={GRAPHQL_BADGE}
       data={mapGraphQLPokemon(raw?.pokemon?.[0])}
-      error={error?.message ?? null}
+      error={error?.networkError?.message ?? error?.message ?? null}
       library="urql"
       loading={fetching}
       method="QUERY"
@@ -203,7 +203,7 @@ const HeracrossCard = () => {
     <PokemonCard
       badge={GRAPHQL_BADGE}
       data={mapGraphQLPokemon(raw?.pokemon?.[0])}
-      error={error?.message ?? null}
+      error={error?.networkError?.message ?? error?.message ?? null}
       library="urql"
       loading={fetching}
       method="QUERY"

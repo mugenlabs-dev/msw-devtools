@@ -23,12 +23,17 @@ import { createUrqlClient } from "./graphql/client";
 import { trackEvent } from "./lib/analytics";
 import "./mocks/setup";
 import { startPlaygroundWorker } from "./mocks/start-playground-worker";
+import { LiveApiTimeoutError } from "./playground-fetch";
 import { PlaygroundPageShell } from "./playground-shell";
 
 // Create TanStack Query client
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { refetchOnWindowFocus: false },
+    queries: {
+      refetchOnWindowFocus: false,
+      // A timeout has waited long enough: retrying would keep the card loading for another three.
+      retry: (failureCount, error) => !(error instanceof LiveApiTimeoutError) && failureCount < 3,
+    },
   },
 });
 
@@ -96,7 +101,12 @@ export const PlaygroundLayout = () => {
   );
   return (
     <QueryClientProvider client={queryClient}>
-      <SWRConfig value={{ revalidateOnFocus: false }}>
+      <SWRConfig
+        value={{
+          revalidateOnFocus: false,
+          shouldRetryOnError: (error) => !(error instanceof LiveApiTimeoutError),
+        }}
+      >
         <ApolloProvider client={apolloClient}>
           <UrqlProvider value={urql}>
             <PlaygroundPageShell>

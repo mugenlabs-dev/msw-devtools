@@ -42,6 +42,16 @@ const pokemonApi = createApi({
   reducerPath: "pokemonApi",
 });
 
+/** A request that got no answer comes back as `{ status: "FETCH_ERROR", error: "Error: <message>" }`. */
+const errorText = (error: unknown): string | null => {
+  if (!error) {
+    return null;
+  }
+  return typeof error === "object" && "error" in error
+    ? String(error.error).replace(/^Error: /u, "")
+    : String(error);
+};
+
 const store = configureStore({
   middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(pokemonApi.middleware),
   reducer: {
@@ -81,7 +91,7 @@ const InfernapeCard = () => {
     <PokemonCard
       badge={REST_BADGE}
       data={data ? mapRestPokemon(data) : null}
-      error={error ? String(error) : null}
+      error={errorText(error)}
       library="RTK Query"
       loading={isLoading}
       method="GET"
@@ -103,7 +113,7 @@ const WeavileCard = () => {
     <PokemonCard
       badge={REST_BADGE}
       data={data ? mapRestPokemon(data) : null}
-      error={error ? String(error) : null}
+      error={errorText(error)}
       library="RTK Query"
       loading={isLoading}
       method="GET"
@@ -125,7 +135,7 @@ const ZoroarkCard = () => {
     <PokemonCard
       badge={REST_BADGE}
       data={data ? mapRestPokemon(data) : null}
-      error={error ? String(error) : null}
+      error={errorText(error)}
       library="RTK Query"
       loading={isLoading}
       method="GET"
@@ -152,7 +162,7 @@ const VolcaronaCard = () => {
     <PokemonCard
       badge={GRAPHQL_BADGE}
       data={mapGraphQLPokemon(data?.data?.pokemon?.[0])}
-      error={error ? String(error) : null}
+      error={errorText(error)}
       library="RTK Query"
       loading={isLoading}
       method="QUERY"
@@ -175,7 +185,7 @@ const HydreigonCard = () => {
     <PokemonCard
       badge={GRAPHQL_BADGE}
       data={mapGraphQLPokemon(data?.data?.pokemon?.[0])}
-      error={error ? String(error) : null}
+      error={errorText(error)}
       library="RTK Query"
       loading={isLoading}
       method="QUERY"
@@ -198,7 +208,7 @@ const ChandelureCard = () => {
     <PokemonCard
       badge={GRAPHQL_BADGE}
       data={mapGraphQLPokemon(data?.data?.pokemon?.[0])}
-      error={error ? String(error) : null}
+      error={errorText(error)}
       library="RTK Query"
       loading={isLoading}
       method="QUERY"

@@ -131,6 +131,19 @@ test.describe("MSW 2 playground", () => {
     }
   });
 
+  test("GraphQL cards give up on a live API that does not answer", async ({ context, page }) => {
+    await stubLivePokeApi(context, { force: true });
+    // Registered last, so it wins: the GraphQL API takes the request and never answers.
+    await context.route("https://graphql.pokeapi.co/**", () => undefined);
+    await page.clock.install();
+    await page.goto("./apollo");
+    await expect(page.getByRole("button", { name: "Refetch" })).toHaveCount(6, { timeout: 30_000 });
+
+    await page.clock.fastForward(10_000);
+
+    await expect(page.getByText("The live API did not answer.")).toHaveCount(6);
+  });
+
   test("index opens the query page", async ({ page }) => {
     await enableAllMocksViaStorage(page, msw2Storage);
     await page.goto("./");
