@@ -6,6 +6,40 @@ import type { SiteChange } from "../changelog/types";
  */
 export const SITE_CHANGES: SiteChange[] = [
   {
+    date: "2026-12-17",
+    items: [
+      {
+        tag: "Playground",
+        text: "The 3.x and 2.x switch opens the library you are on in the other version. It used to go back to TanStack Query.",
+      },
+      {
+        tag: "Fix",
+        text: "On the MSW 2 playground, the TanStack Query and SWR code samples import `graphql` from `msw`. They showed `msw/graphql`, which MSW 2 does not have.",
+      },
+    ],
+    prs: [73],
+    title: "The version switch keeps your library",
+  },
+  {
+    date: "2026-12-17",
+    items: [
+      {
+        tag: "Design",
+        text: "The panel has a new look, styled after TanStack Query Devtools, in light and dark. It follows the theme of TanStack Devtools and changes when you change the theme in its settings.",
+      },
+      {
+        tag: "Playground",
+        text: "The panel's filters sit on one line, each in the colour of what it filters on, and the one in force shows how many mocks it lets through.",
+      },
+      {
+        tag: "Docs",
+        text: "The API reference says where the panel takes its theme from.",
+      },
+    ],
+    prs: [71],
+    title: "A new look for the panel",
+  },
+  {
     date: "2026-12-16",
     items: [
       {
