@@ -4,8 +4,9 @@ export type PlaygroundMajor = "2" | "3";
 
 export interface PlaygroundConfig {
   major: PlaygroundMajor;
-  msw2Href: string;
-  msw3Href: string;
+  /** Where each major's playground lives, without a trailing slash. */
+  msw2Base: string;
+  msw3Base: string;
   /** Route prefix without a trailing slash. Demo: "/playground". MSW 2 SPA: "". */
   pathPrefix: "" | "/playground";
 }
@@ -30,14 +31,14 @@ export const usePlaygroundConfig = (): PlaygroundConfig => {
 
 export const demoPlaygroundConfig = {
   major: "3",
-  msw2Href: "/msw2/query",
-  msw3Href: "/playground/query",
+  msw2Base: "/msw2",
+  msw3Base: "/playground",
   pathPrefix: "/playground",
 } as const satisfies PlaygroundConfig;
 
 export const msw2PlaygroundConfig = {
   major: "2",
-  msw2Href: "/msw2/query",
-  msw3Href: "/playground/query",
+  msw2Base: "/msw2",
+  msw3Base: "/playground",
   pathPrefix: "",
 } as const satisfies PlaygroundConfig;
