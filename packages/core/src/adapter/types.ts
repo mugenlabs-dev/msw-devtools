@@ -1,3 +1,7 @@
+/**
+ * What `registerAdapter` takes: how the devtools tell a data-fetching client
+ * that a mock changed, so the client fetches again.
+ */
 export interface MswDevToolAdapter {
   /** Unique identifier for this adapter (e.g., 'urql', 'apollo', 'swr'). */
   id: string;
@@ -17,6 +21,7 @@ export interface MswDevToolAdapter {
   setup?: () => (() => void) | undefined;
 }
 
+/** What changed about a mock. An adapter gets it with the name of the operation. */
 export type MockChangeType =
   | "toggle"
   | "variant"
@@ -37,7 +42,9 @@ export type MockChangeType =
  */
 export const ALL_OPERATIONS = "*";
 
+/** One change to a mock, as `affectsOperation` takes it. */
 export interface MockUpdateEvent {
+  /** What changed. */
   changeType: MockChangeType;
   /** The affected operation, or {@link ALL_OPERATIONS} for bulk changes. */
   operationName: string;

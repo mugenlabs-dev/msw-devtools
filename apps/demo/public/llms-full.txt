@@ -22,7 +22,7 @@ A [TanStack DevTools](https://tanstack.com/devtools) plugin for managing [MSW](h
 
 - **Toggle Mocks** -- Enable or disable individual mock handlers on the fly. **All on** and **All off** switch the mocks the panel lists, and leave what is saved for a mock that is not registered on the page, such as one of a route that is not loaded
 - **Switch Variants** -- Swap between response variants (success, error, empty, custom)
-- **Live Overrides** -- Edit JSON response bodies, status codes, headers, and delays in real time. Until you override it, the status field shows the status the selected variant answered with. A status outside 200 to 599 is not served, and the status field and the list say so. The JSON editor colours keys, strings, numbers and literals. The list marks each mock you have changed (status, delay, body, headers, forced error), and **Reset all** puts a mock back. Header overrides are merged into the handler's own headers, which the panel lists above them. A `content-type` set there is kept next to a JSON override, and a `content-length` is ignored, so a typed length cannot disagree with the body. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched. An override changes only what it names, and network errors and `passthrough()` answers are never overridden. A change made while a delayed answer waits applies to that answer
+- **Live Overrides** -- Edit JSON response bodies, status codes, headers, and delays in real time. A delay is at most 60 seconds (60,000 ms); a longer one is stored as 60,000. Until you override it, the status field shows the status the selected variant answered with. A status outside 200 to 599 is not served, and the status field and the list say so. The JSON editor colours keys, strings, numbers and literals. The list marks each mock you have changed (status, delay, body, headers, forced error), and **Reset all** puts a mock back. Header overrides are merged into the handler's own headers, which the panel lists above them. A `content-type` set there is kept next to a JSON override, and a `content-length` is ignored, so a typed length cannot disagree with the body. Only JSON responses are read for the editor; streams and other non-JSON responses pass through untouched. An override changes only what it names, and network errors and `passthrough()` answers are never overridden. A change made while a delayed answer waits applies to that answer
 - **LIVE Tracking** -- See which operations have been intercepted by MSW on the current page. The list resets when the page changes, which is its pathname or the route a hash router keeps in the hash (`#/users`), not on query-string or history-state updates or on a hash that names a place on the page. An operation is LIVE whether its mock is on or off, and what was requested since your last click or key press is kept across a page change, so a route loader's requests keep their badge. A request counts from the moment MSW hands it to its mock, not from when the app sends it, so one sent just before a click and answered just after it keeps its badge too
 - **Unmocked Requests** -- A second tab lists the requests your app makes that no mock takes, with the real answer each one got. One click turns a request into a mock that starts with that answer, so an endpoint can be mocked and its edge cases tried before anyone has written a handler for it
 - **Response Schemas** -- Pass a zod, valibot or arktype schema (anything that implements [Standard Schema](https://standardschema.dev)) when you register a mock, and the JSON editor lists where an edited body no longer matches it
@@ -290,6 +290,27 @@ Clear the data on screen at the start of the `useMockRefetch` callback, then req
 
 > **Tip:** If you're starting a new project, consider using a server-state library like [TanStack Query](https://tanstack.com/query), [SWR](https://swr.vercel.app/), or [Apollo Client](https://www.apollographql.com/docs/react/) instead of plain `fetch()` or Axios. These libraries provide built-in caching, deduplication, and automatic refetching, and their adapters integrate with `@mugenlabs/msw-devtools` without per-operation `useMockRefetch` calls.
 
+**Your own adapter:**
+
+An adapter is an object of type `MswDevToolAdapter`. Write one when your client has no adapter here:
+
+```ts
+import { registerAdapter, type MswDevToolAdapter } from "@mugenlabs/msw-devtools";
+
+const myAdapter: MswDevToolAdapter = {
+  id: "my-client",
+  onMockUpdate: (operationName, changeType) => {
+    myClient.refetchAll();
+  },
+};
+
+const unregister = registerAdapter(myAdapter);
+```
+
+- `id` names the adapter. Registering a second adapter with the same `id` replaces the first.
+- `onMockUpdate(operationName, changeType)` runs after each change to a mock, in this tab or in another one. `changeType` is a `MockChangeType`. Bulk changes send `ALL_OPERATIONS` (`"*"`) as the name, so match a name with `affectsOperation({ operationName, changeType }, "GET Users")` and not with `===`.
+- `setup()` is optional. It runs once when the adapter is registered and may return a cleanup function, which runs when the adapter is unregistered.
+
 ### Separate stored toggles per bundle
 
 The panel stores toggles under `msw-devtools-store`. Two bundles on one origin share that key and overwrite each other. Set a different key before the main package loads. The `/persistence` entry does not load the store.
@@ -309,7 +330,9 @@ import "./persistence-boot"; // must come before the main package
 import { startWorker } from "@mugenlabs/msw-devtools";
 ```
 
-A call made after the store has loaded logs a warning and has no effect.
+A call made after the store has loaded logs a warning and has no effect. An empty key throws.
+
+The entry also exports `getPersistenceKey()`, which returns the key the store reads, and `DEFAULT_PERSISTENCE_KEY` (`"msw-devtools-store"`).
 
 ## Handler Registration Patterns
 
@@ -409,15 +432,13 @@ The API is the same on MSW 2 and MSW 3. Only your MSW imports differ: on MSW 3, 
 | `registerRestMocks(...defs)` | Register REST mock handlers. Metadata is auto-derived from `HttpHandler` info. Returns `OperationHandlesFor<typeof defs>`. Throws at registration if a handler or variant is a GraphQL handler. |
 | `registerGraphqlMocks(...defs)` | Register GraphQL mock handlers. Metadata is auto-derived from the handler info. Returns `OperationHandlesFor<typeof defs>`. Throws at registration if a handler or variant is not a GraphQL handler, or is a subscription handler (not supported). |
 | `registerAdapter(adapter)` | Register a data-fetching adapter for auto-refetch. Returns an unregister function. |
-| `createMswDevToolsPlugin(options?)` | Create the TanStack DevTools plugin config object. The panel takes its theme, light or dark, from TanStack Devtools. |
+| `createMswDevToolsPlugin(options?)` | Create the TanStack DevTools plugin config object. Options: `name` (the tab's label, default `"MSW Mocks"`) and `defaultOpen` (default `true`). The panel takes its theme, light or dark, from TanStack Devtools. |
 | `MswDevToolsPlugin` | The panel as a React component, for rendering it without `createMswDevToolsPlugin`. Takes an optional `theme` prop, `"dark"` (the default) or `"light"`. |
 | `useMockRefetch(operation, refetch)` | React hook that auto-refetches when mock config changes for a specific operation. Accepts an `OperationHandle` (recommended) or a raw operation-name string. |
-| `startWorker(options?)` | Manually start the MSW service worker. |
+| `startWorker(options?)` | Start the MSW service worker and resolve with it. The panel calls it when it mounts, so call it yourself only to pass options or to start earlier. Options: `serviceWorkerUrl` (default `"/mockServiceWorker.js"`), `onUnhandledRequest` (`"bypass"`, the default, `"warn"` or `"error"`) and `quiet` (default `true`). A later call resolves with the same worker and ignores its options, with a warning. |
 | `stopWorker()` | Stop the worker and detach the devtools from it. Registered mocks and persisted config are kept; the LIVE list and the list of unmocked requests are emptied. |
 | `getWorker()` | Get the current MSW `SetupWorker` instance (or `null`). |
-| `mockRegistry` | Singleton registry instance (subscribe, get, unregister). |
-| `useMockStore` | Zustand store hook for mock operation state. |
-| `mockStore` | Direct Zustand store reference (non-hook). |
+| `mockRegistry` | Every mock registered on the page. `getAll()` and `get(operationName)` read the descriptors, `size` counts them, `subscribe(listener)` runs the listener when the list changes and returns an unsubscribe function, and `unregister(operationName)` takes a mock out. |
 
 ### Adapter Exports
 
@@ -449,15 +470,21 @@ The API is the same on MSW 2 and MSW 3. Only your MSW imports differ: on MSW 3, 
 | `RestMockDescriptor` | Internal descriptor for a registered REST operation -- `{ type: "rest", method, path: string \| RegExp, operationName, group?, variants }` |
 | `GraphQLMockDescriptor` | Internal descriptor for a registered GraphQL operation -- `{ type: "graphql", operationName, graphqlOperationName, operationType, endpoint, group?, variants }`. `graphqlOperationName` is what the handler matches on; `operationName` is the display name |
 | `MockOperationDescriptor` | Union of `RestMockDescriptor` and `GraphQLMockDescriptor` |
-| `OperationMockConfig` | Per-operation runtime state (enabled, active variant, overrides). `customJsonOverrideVariantId`, `statusCodeVariantId` and `customHeadersVariantId` are the variant each override was written for |
+| `OperationMockConfig` | Per-operation runtime state (enabled, active variant, overrides). `customJsonOverrideVariantId`, `statusCodeVariantId` and `customHeadersVariantId` are the variant each override was written for. `delay` is in milliseconds, and the store keeps at most 60,000 (60 seconds) |
+| `ErrorOverride` | The error a mock answers with in place of its variant -- `401 \| 404 \| 429 \| 500 \| "networkError" \| null`. `null` is no error |
+| `WorkerStatus` | `"idle" \| "starting" \| "active" \| "error"` |
+| `RestMethod` | `"get" \| "post" \| "put" \| "delete" \| "patch" \| "head" \| "options" \| "all"`. `"all"` is an `http.all()` handler, which matches every method |
+| `GraphQLOperationType` | `"query" \| "mutation" \| "operation"`. `"operation"` is a `graphql.operation()` handler, which matches queries and mutations |
 | `UnmockedRequest` | An entry of the unmocked list in the store -- `{ key, method, url, graphql, count, status, responseJson }` |
 | `GraphQLRequestOperation` | The GraphQL operation of an unmocked request or a panel-made mock -- `{ operationName, operationType }` |
 | `PanelMock` | A mock created in the panel, as saved in the store -- `{ method, url, graphql, status, body }` |
-| `MswDevToolAdapter` | Interface for creating custom adapters |
+| `CapturedResponse` | What the store keeps of a variant's last answer, before the panel's overrides -- `{ status?, headers?, json? }` |
+| `MswDevToolAdapter` | What `registerAdapter` takes -- `{ id, onMockUpdate(operationName, changeType), setup? }`. See [Your own adapter](#3-optional-register-an-adapter-for-auto-refetch) |
+| `MockUpdateEvent` | One change to a mock, as `affectsOperation` takes it -- `{ operationName, changeType }` |
 | `MockChangeType` | `"toggle" \| "variant" \| "json-override" \| "status-override" \| "headers-override" \| "delay-override" \| "error-override" \| "reset" \| "enable-all" \| "disable-all"` |
 | `ALL_OPERATIONS` | Sentinel `operationName` (`"*"`) carried by bulk `enable-all` / `disable-all` events, and by the one event sent when another tab changed several mocks. Use `affectsOperation(event, name)` in custom adapters to match it. |
-| `WorkerOptions` | Configuration for `startWorker()` |
-| `MswDevToolsPluginOptions` | Configuration for `createMswDevToolsPlugin()` |
+| `WorkerOptions` | Options of `startWorker()` -- `{ serviceWorkerUrl?, onUnhandledRequest?, quiet? }` |
+| `MswDevToolsPluginOptions` | Options of `createMswDevToolsPlugin()` -- `{ name?, defaultOpen? }` |
 
 ## Documentation
 

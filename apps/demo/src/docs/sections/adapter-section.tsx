@@ -258,5 +258,31 @@ function UserCard() {
         Otherwise the mocked payload stays up while the request runs, and after it fails.
       </p>
     </Accordion>
+    <div className="mb-6" />
+
+    {/* Custom adapter */}
+    <h3 className="text-text-primary mx-0 mt-6 mb-3 text-base font-semibold">Your own adapter</h3>
+    <p className={prose}>
+      An adapter is an object of type <code className={inlineCode}>MswDevToolAdapter</code>. Write
+      one when your client has no adapter here. <code className={inlineCode}>id</code> names it, and
+      registering a second adapter with the same <code className={inlineCode}>id</code> replaces the
+      first. <code className={inlineCode}>onMockUpdate</code> runs after each change to a mock.{" "}
+      <code className={inlineCode}>setup</code> is optional: it runs once when the adapter is
+      registered, and a function it returns runs when the adapter is unregistered.
+    </p>
+    <div className="!mb-0">
+      <CodeBlock lang="typescript">
+        {`import { registerAdapter, type MswDevToolAdapter } from "@mugenlabs/msw-devtools";
+
+const myAdapter: MswDevToolAdapter = {
+  id: "my-client",
+  onMockUpdate: (operationName, changeType) => {
+    myClient.refetchAll();
+  },
+};
+
+const unregister = registerAdapter(myAdapter);`}
+      </CodeBlock>
+    </div>
   </section>
 );

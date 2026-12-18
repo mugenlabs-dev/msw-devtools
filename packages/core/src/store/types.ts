@@ -2,9 +2,10 @@
 export type FilterOption = "all" | "live" | "enabled" | "edited" | "rest" | "graphql";
 export type SortOption = "default" | "a-z" | "z-a";
 
-/** Error override: a common HTTP error status or a network failure. */
+/** Error override: a common HTTP error status or a network failure. `null` is no error. */
 export type ErrorOverride = 401 | 404 | 429 | 500 | "networkError" | null;
 
+/** What the panel holds for one mock: whether it is on, which variant answers, and its overrides. */
 export interface OperationMockConfig {
   /** Id of the selected variant. An unknown id (including the default) resolves to the first variant. */
   activeVariantId: string;
@@ -24,10 +25,12 @@ export interface OperationMockConfig {
    */
   customJsonOverrideVariantId?: string | undefined;
   /**
-   * Response delay in milliseconds. 0 = no delay. An answer that waits is given
-   * with the configuration held once the wait is over.
+   * Response delay in milliseconds. 0 = no delay, and 60,000 is the most the
+   * store keeps. An answer that waits is given with the configuration held
+   * once the wait is over.
    */
   delay: number;
+  /** Whether the mock answers. While it is off, the request goes to the real network. */
   enabled: boolean;
   /** When set, the handler resolver is NOT called — a generic error is returned instead. */
   errorOverride: ErrorOverride;
@@ -40,12 +43,14 @@ export interface OperationMockConfig {
   statusCodeVariantId?: string | undefined;
 }
 
+/** Where the service worker is: not started, starting, answering requests, or failed to start. */
 export type WorkerStatus = "idle" | "starting" | "active" | "error";
 
 /** The operation of a GraphQL request. Queries and mutations are told apart; subscriptions are not listed. */
 export interface GraphQLRequestOperation {
   /** `null` for an operation sent without a name. */
   operationName: string | null;
+  /** Whether the request is a query or a mutation. */
   operationType: "query" | "mutation";
 }
 
@@ -93,11 +98,13 @@ export interface PanelMock {
   graphql: { operationName: string; operationType: "query" | "mutation" } | null;
   /** Upper-case HTTP method. */
   method: string;
+  /** The status the mock answers with. */
   status: number;
   /** The URL without its query string. */
   url: string;
 }
 
+/** The state and the actions of the panel's store. */
 export interface MockStoreState {
   /** Saves a mock created in the panel under its operation name. */
   addPanelMock: (operationName: string, mock: PanelMock) => void;
@@ -107,6 +114,7 @@ export interface MockStoreState {
    * while another one answers.
    */
   capturedResponseData: Map<string, Map<string, CapturedResponse>>;
+  /** Takes the LIVE mark off every mock. */
   clearSeenOperations: () => void;
   /** Empties the list of unmocked requests. */
   clearUnmockedRequests: () => void;
@@ -116,6 +124,7 @@ export interface MockStoreState {
   disableAll: (operationNames?: readonly string[]) => void;
   /** Switches on the named mocks, or every saved one when no names are given. */
   enableAll: (operationNames?: readonly string[]) => void;
+  /** Which mocks the list shows. Persisted to localStorage. */
   filter: FilterOption;
   /**
    * Forgets a deleted panel-made mock altogether: its definition, its settings,
@@ -123,8 +132,11 @@ export interface MockStoreState {
    * name would be taken over by a mock registered under it later.
    */
   forgetPanelMock: (operationName: string) => void;
+  /** Whether the list is split into groups. Persisted to localStorage. */
   isGrouped: boolean;
+  /** Gives a mock its LIVE mark: the page has sent a request it matches. */
   markOperationSeen: (operationName: string) => void;
+  /** The settings of every mock, keyed by operation name. Persisted to localStorage. */
   operations: Record<string, OperationMockConfig>;
   /** Mocks created in the panel, keyed by operation name. Persisted to localStorage. */
   panelMocks: Record<string, PanelMock>;
@@ -141,7 +153,9 @@ export interface MockStoreState {
   removeUnmockedRequest: (key: string) => void;
   /** Puts back the delay, status, headers, body and error of a mock. Its variant and on/off state stay. */
   resetOverrides: (operationName: string) => void;
+  /** The mocks with a LIVE mark, by operation name. Not persisted. */
   seenOperations: Set<string>;
+  /** Selects the variant that answers, and drops the status, headers, body and error set for the one before. */
   setActiveVariant: (operationName: string, variantId: string) => void;
   /**
    * Records what is known of an answer of the variant, on top of what is held
@@ -154,11 +168,17 @@ export interface MockStoreState {
   setCustomHeaders: (operationName: string, headers: string | null, variantId?: string) => void;
   /** `variantId` is the variant the override is written for: the one that answers now. */
   setCustomJsonOverride: (operationName: string, json: string | null, variantId?: string) => void;
+  /** Sets the delay in milliseconds. It is kept between 0 and 60,000. */
   setDelay: (operationName: string, delay: number) => void;
+  /** Switches one mock on or off. */
   setEnabled: (operationName: string, enabled: boolean) => void;
+  /** Makes the mock answer with an error in place of its handler. `null` takes the error off. */
   setErrorOverride: (operationName: string, override: ErrorOverride) => void;
+  /** Sets which mocks the list shows. */
   setFilter: (filter: FilterOption) => void;
+  /** Sets whether the list is split into groups. */
   setIsGrouped: (isGrouped: boolean) => void;
+  /** Sets the order of the list. */
   setSort: (sort: SortOption) => void;
   /** `variantId` is the variant the override is written for: the one that answers now. */
   setStatusCode: (operationName: string, statusCode: number | null, variantId?: string) => void;
@@ -166,12 +186,16 @@ export interface MockStoreState {
   setUnmockedResponse: (key: string, status: number | null, responseJson: string | null) => void;
   /** `error` is why the worker did not start. It is kept only with the `error` status. */
   setWorkerStatus: (status: WorkerStatus, error?: string) => void;
+  /** The order of the list. Persisted to localStorage. */
   sort: SortOption;
+  /** Gives default settings to each named mock that has none yet. Settings already held stay. */
   syncWithRegistry: (operationNames: string[]) => void;
+  /** Collapses a group of the list, or opens it again. */
   toggleGroupCollapsed: (group: string) => void;
   /** Requests no handler took, oldest first, keyed by {@link UnmockedRequest.key}. Not persisted. */
   unmockedRequests: Map<string, UnmockedRequest>;
   /** Why the worker did not start, while {@link MockStoreState.workerStatus} is `error`. */
   workerError: string | null;
+  /** Where the service worker is. */
   workerStatus: WorkerStatus;
 }

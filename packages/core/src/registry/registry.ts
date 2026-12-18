@@ -92,7 +92,11 @@ class MockRegistry {
   }
 }
 
-/** @internal — Singleton registry instance. Not part of the public API. */
+/**
+ * Every mock registered on the page. Read it with `getAll()` and `get(name)`,
+ * follow it with `subscribe(listener)`, and take a mock out with
+ * `unregister(name)`. `registerRestMocks` and `registerGraphqlMocks` add to it.
+ */
 export const mockRegistry = new MockRegistry();
 
 // ---------------------------------------------------------------------------
