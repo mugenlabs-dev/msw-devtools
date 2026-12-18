@@ -212,7 +212,7 @@ export const PACKAGE_RELEASES: PackageRelease[] = [
     date: "2026-10-23",
     fixed: [],
     headline:
-      "Lighter install: fewer peer dependencies, `zustand` bundled, Node 20 minimum and a complete npm README.",
+      "Lighter install: fewer peer dependencies, `zustand` installed for you, Node 20 minimum and a complete npm README.",
     prs: [42, 43],
     url: "https://github.com/mugenlabs-dev/msw-devtools/releases/tag/%40mugenlabs/msw-devtools%400.9.0",
     version: "0.9.0",

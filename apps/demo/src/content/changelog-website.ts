@@ -10,7 +10,7 @@ export const SITE_CHANGES: SiteChange[] = [
     items: [
       {
         tag: "Docs",
-        text: "The API reference gains `MswDevToolsPlugin` and its `theme` prop, the shape of an adapter you write yourself, `mockRegistry`, `useMockStore` and `mockStore`, `getPersistenceKey`, and the types `MockStoreState`, `OperationMockConfig`, `HandlerVariantInput` and `MockUpdateEvent`.",
+        text: "The API reference gains `MswDevToolsPlugin` and its `theme` prop, the shape of an adapter you write yourself, `mockRegistry`, `getPersistenceKey`, and the types `OperationMockConfig`, `HandlerVariantInput` and `MockUpdateEvent`.",
       },
       {
         tag: "Docs",

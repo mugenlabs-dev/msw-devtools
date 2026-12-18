@@ -34,6 +34,8 @@ export type {
   RestMockDescriptor,
 } from "./registry/types";
 export { isGraphQLDescriptor, isRestDescriptor, resolveActiveVariant } from "./registry/types";
+// Internal: the plugin UI and the handlers use the store. It is not part of the
+// public API, and its shape and the library behind it can change in any release.
 export { mockStore, useMockStore } from "./store/store";
 export type {
   CapturedResponse,

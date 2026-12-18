@@ -104,7 +104,7 @@ export interface PanelMock {
   url: string;
 }
 
-/** The state and the actions of `mockStore` and `useMockStore`. */
+/** The state and the actions of the panel's store. */
 export interface MockStoreState {
   /** Saves a mock created in the panel under its operation name. */
   addPanelMock: (operationName: string, mock: PanelMock) => void;

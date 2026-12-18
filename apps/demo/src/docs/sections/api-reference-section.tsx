@@ -397,33 +397,6 @@ void startWorker({
         signature="mockRegistry.getAll(): MockOperationDescriptor[]"
       />
       <ApiEntry
-        badge="hook"
-        badgeVariant="default"
-        description="The panel's state as a Zustand hook: the settings of every mock (operations), the unmocked requests, the mocks made in the panel and the worker status. mockStore is the same store outside React, with getState() and subscribe(listener)."
-        name="useMockStore / mockStore"
-        signature="useMockStore<T>(selector: (state: MockStoreState) => T): T"
-      >
-        <div className="mt-3">
-          <CodeBlock lang="typescript">
-            {`import { mockStore, useMockStore } from "@mugenlabs/msw-devtools";
-
-// In a component
-const status = useMockStore((state) => state.workerStatus);
-
-// Anywhere else
-mockStore.getState().setEnabled("GET /api/users", true);
-mockStore.getState().setDelay("GET /api/users", 2000);`}
-          </CodeBlock>
-        </div>
-      </ApiEntry>
-      <ApiEntry
-        badge="type"
-        badgeVariant="default"
-        description="The state and actions of useMockStore and mockStore: operations (an OperationMockConfig per operation name), workerStatus, unmockedRequests, panelMocks, the filter, sort and grouping of the list, and setters such as setEnabled, setActiveVariant, setDelay and setErrorOverride."
-        name="MockStoreState"
-        signature='{ operations: Record<string, OperationMockConfig>, workerStatus: "idle" | "starting" | "active" | "error", ... }'
-      />
-      <ApiEntry
         badge="type"
         badgeVariant="default"
         description='The settings of one mock in the store. delay is in milliseconds, and the store keeps at most 60,000 (60 seconds): a longer one is stored as 60,000. errorOverride is 401, 404, 429, 500, "networkError", or null for no error.'

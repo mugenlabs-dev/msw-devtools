@@ -439,8 +439,6 @@ The API is the same on MSW 2 and MSW 3. Only your MSW imports differ: on MSW 3, 
 | `stopWorker()` | Stop the worker and detach the devtools from it. Registered mocks and persisted config are kept; the LIVE list and the list of unmocked requests are emptied. |
 | `getWorker()` | Get the current MSW `SetupWorker` instance (or `null`). |
 | `mockRegistry` | Every mock registered on the page. `getAll()` and `get(operationName)` read the descriptors, `size` counts them, `subscribe(listener)` runs the listener when the list changes and returns an unsubscribe function, and `unregister(operationName)` takes a mock out. |
-| `useMockStore` | The panel's state as a Zustand hook: the settings of every mock, the unmocked requests and the worker status. Its shape is `MockStoreState`. |
-| `mockStore` | The same store outside React: `mockStore.getState()` and `mockStore.subscribe(listener)`. |
 
 ### Adapter Exports
 
@@ -474,7 +472,6 @@ The API is the same on MSW 2 and MSW 3. Only your MSW imports differ: on MSW 3, 
 | `MockOperationDescriptor` | Union of `RestMockDescriptor` and `GraphQLMockDescriptor` |
 | `OperationMockConfig` | Per-operation runtime state (enabled, active variant, overrides). `customJsonOverrideVariantId`, `statusCodeVariantId` and `customHeadersVariantId` are the variant each override was written for. `delay` is in milliseconds, and the store keeps at most 60,000 (60 seconds) |
 | `ErrorOverride` | The error a mock answers with in place of its variant -- `401 \| 404 \| 429 \| 500 \| "networkError" \| null`. `null` is no error |
-| `MockStoreState` | The state and actions of `useMockStore` and `mockStore`: `operations` (an `OperationMockConfig` per operation name), `workerStatus`, `unmockedRequests`, `panelMocks`, the filter, sort and grouping of the list, and setters such as `setEnabled`, `setActiveVariant` and `setDelay` |
 | `WorkerStatus` | `"idle" \| "starting" \| "active" \| "error"` |
 | `RestMethod` | `"get" \| "post" \| "put" \| "delete" \| "patch" \| "head" \| "options" \| "all"`. `"all"` is an `http.all()` handler, which matches every method |
 | `GraphQLOperationType` | `"query" \| "mutation" \| "operation"`. `"operation"` is a `graphql.operation()` handler, which matches queries and mutations |
