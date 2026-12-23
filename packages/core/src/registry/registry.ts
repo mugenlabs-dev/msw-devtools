@@ -1,4 +1,4 @@
-import { headerPairs, readJsonForEditor } from "#/msw/create-handler";
+import { headerPairs, markRemoved, readJsonForEditor } from "#/msw/create-handler";
 import type { GraphqlHandlerLike, RestHandlerLike } from "#/msw/msw-internals";
 import {
   getGraphQLEndpoint,
@@ -52,6 +52,7 @@ class MockRegistry {
           `msw-devtools: "${d.operationName}" is already registered for a different request, so it replaces that mock. Pass a unique \`operationName\` to keep both.`
         );
       }
+      markRemoved(d, false);
       this.descriptors.set(d.operationName, d);
     }
     this.snapshot = [...this.descriptors.values()];
@@ -60,6 +61,10 @@ class MockRegistry {
 
   /** Remove a descriptor by operationName. */
   unregister(operationName: string): void {
+    const descriptor = this.descriptors.get(operationName);
+    if (descriptor) {
+      markRemoved(descriptor, true);
+    }
     this.descriptors.delete(operationName);
     this.snapshot = [...this.descriptors.values()];
     this.notify();

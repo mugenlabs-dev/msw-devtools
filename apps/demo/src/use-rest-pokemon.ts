@@ -1,6 +1,6 @@
 import type { OperationHandle } from "@mugenlabs/msw-devtools";
 import { useMockRefetch } from "@mugenlabs/msw-devtools";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { playgroundFetch } from "./playground-fetch";
 import type { PokemonData } from "./pokemon-card";
 import { mapRestPokemon } from "./pokemon-card";
@@ -25,25 +25,39 @@ export const fetchPokemonJson = async (url: string): Promise<RestPokemonResponse
 
 // --- Hook ---
 
-export const useRestPokemon = (url: string, operation: OperationHandle | string) => {
+/** `fetchJson` must be the same function on every render: a new one sends the request again. */
+export const useRestPokemon = (
+  url: string,
+  operation: OperationHandle | string,
+  fetchJson: (url: string) => Promise<RestPokemonResponse> = fetchPokemonJson
+) => {
   const [data, setData] = useState<PokemonData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  /** The number of the last request sent: an answer to an earlier one comes too late to show. */
+  const lastRequest = useRef(0);
+
   const fetchData = useCallback(async () => {
+    lastRequest.current += 1;
+    const request = lastRequest.current;
     setData(null);
     setLoading(true);
     setError(null);
     try {
-      const json = await fetchPokemonJson(url);
-      setData(mapRestPokemon(json));
+      const json = await fetchJson(url);
+      if (request === lastRequest.current) {
+        setData(mapRestPokemon(json));
+        setLoading(false);
+      }
     } catch (caughtError: unknown) {
-      setError(caughtError instanceof Error ? caughtError.message : String(caughtError));
-      setData(null);
-    } finally {
-      setLoading(false);
+      if (request === lastRequest.current) {
+        setError(caughtError instanceof Error ? caughtError.message : String(caughtError));
+        setData(null);
+        setLoading(false);
+      }
     }
-  }, [url]);
+  }, [fetchJson, url]);
 
   useEffect(() => {
     void fetchData();

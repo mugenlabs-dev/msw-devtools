@@ -6,6 +6,17 @@ import type { SiteChange } from "../changelog/types";
  */
 export const SITE_CHANGES: SiteChange[] = [
   {
+    date: "2026-12-23",
+    items: [
+      {
+        tag: "Fix",
+        text: "A card on the Fetch + Axios page keeps the mock's answer when a slow live answer arrives after the mock was switched on. The live answer used to replace it, so the card showed live data with the mock on.",
+      },
+    ],
+    prs: [78],
+    title: "Late live answers no longer replace the mock's",
+  },
+  {
     date: "2026-12-17",
     items: [
       {

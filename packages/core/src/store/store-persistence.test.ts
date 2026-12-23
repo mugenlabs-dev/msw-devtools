@@ -425,6 +425,15 @@ describe("store persistence writes", () => {
       expect(told).toStrictEqual([]);
     });
 
+    it("tells them nothing of a mock another tab registered and left off", async () => {
+      const told = await toldAfter(
+        { GetUser: { enabled: true } },
+        { GetUser: { enabled: true }, ListUsers: { enabled: false } }
+      );
+
+      expect(told).toStrictEqual([]);
+    });
+
     it("tells them nothing when another key of the storage changes", async () => {
       const { told, useMockStore } = await loadStore();
       useMockStore.getState().setEnabled("GetUser", false);
@@ -459,6 +468,184 @@ describe("store persistence writes", () => {
       await expect(toldAfter(on, off)).resolves.toStrictEqual([
         { changeType: "disable-all", operationName: "*" },
       ]);
+    });
+  });
+});
+
+describe("two tabs that save before they read each other", () => {
+  const panelMock = {
+    body: "{}",
+    graphql: null,
+    method: "GET",
+    status: 200,
+    url: "https://api.example.com/api/users",
+  };
+
+  /**
+   * Loads the store as a tab does. Its `storage` listener is kept from the
+   * window, so that `hear` tells this tab alone of a save, when the test says so.
+   */
+  const openTab = async () => {
+    vi.resetModules();
+    const heard: EventListener[] = [];
+    const listen = vi
+      .spyOn(window, "addEventListener")
+      .mockImplementation((_type, listener) => heard.push(listener as EventListener));
+    const { useMockStore } = await import("./store");
+    const { saveStatus } = await import("./save-status");
+    listen.mockRestore();
+    return {
+      hear: async () => {
+        for (const listener of heard) {
+          listener(new StorageEvent("storage", { key: STORAGE_KEY }));
+        }
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      },
+      saveStatus,
+      state: () => useMockStore.getState(),
+    };
+  };
+
+  const saved = () => JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}").state;
+
+  /** Storage that takes no text longer than this. */
+  const limitStorage = (longest: number) => {
+    const { setItem } = Storage.prototype;
+    return vi.spyOn(Storage.prototype, "setItem").mockImplementation(function limited(
+      this: Storage,
+      key,
+      value
+    ) {
+      if (value.length > longest) {
+        throw new DOMException("Quota exceeded", "QuotaExceededError");
+      }
+      setItem.call(this, key, value);
+    });
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it("keeps a mock deleted that the other tab still held when it saved", async () => {
+    const a = await openTab();
+    a.state().addPanelMock("GET /api/users", panelMock);
+    a.state().setEnabled("GET /api/users", true);
+    const b = await openTab();
+    expect(b.state().panelMocks).toHaveProperty("GET /api/users");
+
+    a.state().forgetPanelMock("GET /api/users");
+    b.state().setSort("a-z");
+    // A second save before it hears must not bring the mock back either.
+    b.state().setFilter("enabled");
+    // Nor does a change to the deleted mock itself.
+    b.state().setDelay("GET /api/users", 100);
+
+    expect(saved()).toMatchObject({
+      filter: "enabled",
+      operations: {},
+      panelMocks: {},
+      sort: "a-z",
+    });
+    expect(saved().operations).not.toHaveProperty("GET /api/users");
+    expect(saved().panelMocks).not.toHaveProperty("GET /api/users");
+
+    await a.hear();
+    await b.hear();
+    expect(a.state().panelMocks).toStrictEqual({});
+    expect(b.state().panelMocks).toStrictEqual({});
+    expect(a.state().sort).toBe("a-z");
+  });
+
+  it("keeps what each tab changed: a setting, a mock, a group, a mock made in the panel", async () => {
+    const a = await openTab();
+    a.state().syncWithRegistry(["Users", "Orders"]);
+    a.state().toggleGroupCollapsed("Old");
+    const b = await openTab();
+
+    a.state().setEnabled("Users", true);
+    a.state().addPanelMock("GET /api/users", panelMock);
+    a.state().toggleGroupCollapsed("Mine");
+    a.state().setIsGrouped(false);
+    b.state().setDelay("Orders", 100);
+    b.state().toggleGroupCollapsed("Old");
+    b.state().toggleGroupCollapsed("Theirs");
+    b.state().setFilter("live");
+    await a.hear();
+    await b.hear();
+
+    for (const tab of [a, b]) {
+      expect(tab.state()).toMatchObject({
+        collapsedGroups: new Set(["Mine", "Theirs"]),
+        filter: "live",
+        isGrouped: false,
+        operations: { Orders: { delay: 100 }, Users: { enabled: true } },
+        panelMocks: { "GET /api/users": panelMock },
+      });
+    }
+  });
+
+  it("keeps the settings another tab saved for a mock this tab only registers", async () => {
+    const a = await openTab();
+    const b = await openTab();
+
+    a.state().setEnabled("Users", true);
+    b.state().syncWithRegistry(["Users"]);
+    await b.hear();
+
+    expect(saved().operations.Users.enabled).toBe(true);
+    expect(b.state().operations.Users.enabled).toBe(true);
+  });
+
+  it("replaces a saved text it cannot read", async () => {
+    const tab = await openTab();
+    tab.state().setEnabled("Users", true);
+
+    localStorage.setItem(STORAGE_KEY, "{");
+    tab.state().setSort("a-z");
+
+    expect(saved()).toMatchObject({ operations: { Users: { enabled: true } }, sort: "a-z" });
+  });
+
+  it("keeps a change it could not save when another tab saves, and goes on saying so", async () => {
+    const a = await openTab();
+    a.state().syncWithRegistry(["Users", "Orders"]);
+    const b = await openTab();
+    limitStorage(2000);
+    const long = JSON.stringify("x".repeat(3000));
+    a.state().setCustomJsonOverride("Users", long);
+    expect(a.saveStatus.hasFailed()).toBe(true);
+
+    b.state().setDelay("Orders", 100);
+    await a.hear();
+
+    expect(a.state().operations.Users.customJsonOverride).toBe(long);
+    expect(a.state().operations.Orders.delay).toBe(100);
+    expect(a.saveStatus.hasFailed()).toBe(true);
+    expect(saved().operations.Users.customJsonOverride).toBeNull();
+  });
+
+  it("saves the change once another tab has made room for it", async () => {
+    const a = await openTab();
+    a.state().syncWithRegistry(["Users"]);
+    const b = await openTab();
+    const limit = limitStorage(2000);
+    const long = JSON.stringify("x".repeat(3000));
+    a.state().setCustomJsonOverride("Users", long);
+
+    limit.mockRestore();
+    b.state().setSort("a-z");
+    await a.hear();
+
+    expect(a.saveStatus.hasFailed()).toBe(false);
+    expect(saved()).toMatchObject({
+      operations: { Users: { customJsonOverride: long } },
+      sort: "a-z",
     });
   });
 });

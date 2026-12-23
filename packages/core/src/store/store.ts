@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { createJSONStorage, devtools, persist, type StateStorage } from "zustand/middleware";
+import { devtools, type PersistStorage, persist } from "zustand/middleware";
 
 import { dispatchMockUpdate } from "#/adapter/event-bus";
 
@@ -14,7 +14,7 @@ import type {
   PanelMock,
   SortOption,
 } from "./types";
-import { updatesBetween } from "./updates-between";
+import { isSameConfig, updatesBetween } from "./updates-between";
 
 export const defaultConfig: OperationMockConfig = {
   activeVariantId: "variant-0",
@@ -203,6 +203,82 @@ export const sanitizePersistedState = (
   };
 };
 
+/** The operations of {@link mergeSettings}: this tab's changes on top of the saved ones. */
+const mergeOperations = (
+  base: PersistedMockState,
+  own: PersistedMockState,
+  saved: PersistedMockState,
+  panelMocks: Record<string, PanelMock>
+): Record<string, OperationMockConfig> => {
+  const operations = { ...saved.operations };
+  for (const name of Object.keys(base.operations)) {
+    if (!Object.hasOwn(own.operations, name)) {
+      delete operations[name];
+    }
+  }
+  for (const [name, config] of Object.entries(own.operations)) {
+    const before = base.operations[name];
+    // The settings of a mock another tab deleted go with it, changed here or not.
+    const isDeleted = Object.hasOwn(base.panelMocks, name) && !Object.hasOwn(panelMocks, name);
+    const isChanged = !isSameConfig(before ?? defaultConfig, config);
+    const isNew = !(before || Object.hasOwn(operations, name));
+    if (!isDeleted && (isChanged || isNew)) {
+      operations[name] = config;
+    }
+  }
+  return operations;
+};
+
+/**
+ * What is saved, with the changes this tab made since `base` on top. `base` is
+ * what the tab held when it and the storage last agreed, so everything else it
+ * holds is an older copy, which must not replace what another tab saved since.
+ * A mock is the smallest thing that is merged: of two tabs that change one
+ * mock at once, the later save is kept.
+ */
+const mergeSettings = (
+  base: PersistedMockState,
+  own: PersistedMockState,
+  saved: PersistedMockState
+): PersistedMockState => {
+  const pick = <Key extends "filter" | "isGrouped" | "sort">(key: Key): PersistedMockState[Key] =>
+    own[key] === base[key] ? saved[key] : own[key];
+
+  const panelMocks = { ...saved.panelMocks };
+  for (const name of Object.keys(base.panelMocks)) {
+    if (!Object.hasOwn(own.panelMocks, name)) {
+      delete panelMocks[name];
+    }
+  }
+  for (const [name, mock] of Object.entries(own.panelMocks)) {
+    // A panel mock is never edited, only made and deleted.
+    if (mock !== base.panelMocks[name]) {
+      panelMocks[name] = mock;
+    }
+  }
+
+  const collapsedGroups = new Set(saved.collapsedGroups);
+  for (const group of base.collapsedGroups) {
+    if (!own.collapsedGroups.includes(group)) {
+      collapsedGroups.delete(group);
+    }
+  }
+  for (const group of own.collapsedGroups) {
+    if (!base.collapsedGroups.includes(group)) {
+      collapsedGroups.add(group);
+    }
+  }
+
+  return {
+    collapsedGroups: [...collapsedGroups],
+    filter: pick("filter"),
+    isGrouped: pick("isGrouped"),
+    operations: mergeOperations(base, own, saved, panelMocks),
+    panelMocks,
+    sort: pick("sort"),
+  };
+};
+
 const sameHeaders = (
   a: [string, string][] | undefined,
   b: [string, string][] | undefined
@@ -254,43 +330,97 @@ const updateOperation = (
   }));
 };
 
+/** The part of the state that is saved. */
+const persistedPart = (state: MockStoreState): PersistedMockState => ({
+  collapsedGroups: [...state.collapsedGroups],
+  filter: state.filter,
+  isGrouped: state.isGrouped,
+  operations: state.operations,
+  panelMocks: state.panelMocks,
+  sort: state.sort,
+});
+
+/** What this tab knows of the storage it shares with other tabs of the app. */
+const shared = {
+  /** What this tab held when it and the storage last agreed, or null before it read any. */
+  base: null as PersistedMockState | null,
+  /**
+   * True once this tab saved its changes next to ones it has not read yet. The
+   * event of the other tab's save is on its way, and brings them.
+   */
+  isBehind: false,
+  /** The text in storage when this tab last read or wrote it. */
+  seen: null as string | null,
+};
+
 /**
- * localStorage that never throws and skips writes that change nothing.
- * Persist writes after every `set`, including the per-request "seen" and
- * captured-response updates that are not persisted, so most writes would
- * store an identical string. A full or blocked storage must not break the
+ * What another tab saved that this one has not read yet, or null when there is
+ * nothing of the kind. A text that cannot be read is replaced, not merged.
+ */
+const readUnseen = (text: string | null, own: PersistedMockState): PersistedMockState | null => {
+  if (text === null || (text === shared.seen && !shared.isBehind)) {
+    return null;
+  }
+  try {
+    const saved: unknown = JSON.parse(text);
+    return isRecord(saved) && isRecord(saved.state)
+      ? sanitizePersistedState(saved.state, { ...own, operations: {} })
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * localStorage that never throws on a write and skips writes that change
+ * nothing. Persist writes after every `set`, including the per-request "seen"
+ * and captured-response updates that are not persisted, so most writes would
+ * store what is already there. A full or blocked storage must not break the
  * request listener that triggered the write.
  *
- * Accessing `localStorage` throws during SSR, which makes persist skip storage.
+ * Accessing `localStorage` throws during SSR; persist then goes without storage.
  */
-const createSafeStorage = (): StateStorage => {
-  const storage = localStorage;
-  let lastValue: string | null = null;
+const createSettingsStorage = (): PersistStorage<PersistedMockState> | undefined => {
+  let storage: Storage;
+  try {
+    storage = localStorage;
+  } catch {
+    return undefined;
+  }
   return {
     getItem: (name) => {
       try {
-        lastValue = storage.getItem(name);
-        return lastValue;
+        shared.seen = storage.getItem(name);
       } catch {
         return null;
       }
+      return shared.seen === null ? null : JSON.parse(shared.seen);
     },
     removeItem: (name) => {
       try {
         storage.removeItem(name);
-        lastValue = null;
+        shared.seen = null;
       } catch {
         // Storage unavailable — nothing to remove
       }
     },
-    setItem: (name, value) => {
-      if (value === lastValue) {
+    setItem: (name, { state, version }) => {
+      const { base } = shared;
+      if (base && shared.seen !== null && JSON.stringify(state) === JSON.stringify(base)) {
         saveStatus.set(false);
         return;
       }
       try {
-        storage.setItem(name, value);
-        lastValue = value;
+        const current = storage.getItem(name);
+        const unseen = base && readUnseen(current, state);
+        const next = base && unseen ? mergeSettings(base, state, unseen) : state;
+        const text = JSON.stringify({ state: next, version });
+        if (text !== current) {
+          storage.setItem(name, text);
+        }
+        shared.base = state;
+        shared.isBehind = unseen !== null;
+        shared.seen = text;
         saveStatus.set(false);
       } catch {
         // Quota exceeded or storage blocked: the in-memory state is kept, and the panel says so.
@@ -566,31 +696,23 @@ export const useMockStore = create<MockStoreState>()(
       }),
       {
         merge: (persisted, current) => {
-          const sanitized = sanitizePersistedState(persisted, {
-            collapsedGroups: [...current.collapsedGroups],
-            filter: current.filter,
-            isGrouped: current.isGrouped,
-            operations: current.operations,
-            panelMocks: current.panelMocks,
-            sort: current.sort,
-          });
+          const own = persistedPart(current);
+          const base = shared.base ?? own;
+          const saved = sanitizePersistedState(persisted, base);
+          // A change that could not be saved is still this tab's: it stays.
+          const settings = mergeSettings(base, own, saved);
+          shared.base = saved;
+          shared.isBehind = false;
 
           return {
             ...current,
-            ...sanitized,
-            collapsedGroups: new Set(sanitized.collapsedGroups),
+            ...settings,
+            collapsedGroups: new Set(settings.collapsedGroups),
           };
         },
         name: persistenceKey,
-        partialize: (state) => ({
-          collapsedGroups: [...state.collapsedGroups],
-          filter: state.filter,
-          isGrouped: state.isGrouped,
-          operations: state.operations,
-          panelMocks: state.panelMocks,
-          sort: state.sort,
-        }),
-        storage: createJSONStorage(createSafeStorage),
+        partialize: persistedPart,
+        storage: createSettingsStorage(),
       }
     )
   )
@@ -607,6 +729,10 @@ if (typeof window !== "undefined") {
     }
     const before = useMockStore.getState().operations;
     void Promise.resolve(useMockStore.persist.rehydrate()).then(() => {
+      if (saveStatus.hasFailed()) {
+        // The other tab may have made room for the change this one could not save.
+        useMockStore.setState({});
+      }
       for (const update of updatesBetween(before, useMockStore.getState().operations)) {
         dispatchMockUpdate(update.operationName, update.changeType);
       }

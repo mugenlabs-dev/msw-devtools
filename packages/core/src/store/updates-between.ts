@@ -19,16 +19,29 @@ const CHANGES: readonly [keyof OperationMockConfig, MockChangeType][] = [
   ["delay", "delay-override"],
 ];
 
-/** The first thing that differs between two configurations of a mock, if any. */
+/**
+ * The first thing that differs between two configurations of a mock, if any.
+ * A mock with no configuration leaves its request to the network, as one that is
+ * off does, so a mock that is off changes nothing by coming or going.
+ */
 const changeBetween = (
   before: OperationMockConfig | undefined,
   after: OperationMockConfig | undefined
-): MockChangeType | undefined => CHANGES.find(([field]) => before?.[field] !== after?.[field])?.[1];
+): MockChangeType | undefined => {
+  if (!(before && after)) {
+    return (before ?? after)?.enabled ? "toggle" : undefined;
+  }
+  return CHANGES.find(([field]) => before[field] !== after[field])?.[1];
+};
+
+/** @internal — Whether two configurations of a mock hold the same settings. */
+export const isSameConfig = (a: OperationMockConfig, b: OperationMockConfig): boolean =>
+  CHANGES.every(([field]) => a[field] === b[field]);
 
 /**
  * @internal: What to tell the adapters once the mocks were replaced as a whole,
- * as when another tab saved them: nothing when no mock answers differently, the
- * change of the one mock that does, or one event for all of them. The adapters
+ * as when another tab saved them: nothing when no mock was changed, the
+ * change of the one mock that was, or one event for all of them. The adapters
  * refetch on every event, so several mocks are told as one. Not part of the public API.
  */
 export const updatesBetween = (before: Operations, after: Operations): MockUpdateEvent[] => {

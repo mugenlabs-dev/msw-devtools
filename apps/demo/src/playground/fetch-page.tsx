@@ -1,11 +1,9 @@
-import { useMockRefetch } from "@mugenlabs/msw-devtools";
 import axios from "axios";
-import { useCallback, useEffect, useState } from "react";
 import { CodeBlock } from "../docs/components/code-block";
 import { playgroundCardsGrid } from "../lib/utils";
 import { registerPlaygroundMocks } from "../mocks/register-playground-mocks";
-import type { PokemonData } from "../pokemon-card";
-import { mapRestPokemon, PokemonCard, REST_BADGE } from "../pokemon-card";
+import { PokemonCard, REST_BADGE } from "../pokemon-card";
+import type { RestPokemonResponse } from "../use-rest-pokemon";
 import { useRestPokemon } from "../use-rest-pokemon";
 
 const [mimikyuOp, umbreonOp, espeonOp, sylveonOp, mewtwoOp, dragoniteOp] =
@@ -15,6 +13,11 @@ const axiosNoStore = axios.create({
   adapter: "fetch",
   fetchOptions: { cache: "no-store" },
 });
+
+const fetchWithAxios = async (url: string): Promise<RestPokemonResponse> => {
+  const { data } = await axiosNoStore.get<RestPokemonResponse>(url);
+  return data;
+};
 
 // ---------------------------------------------------------------------------
 // Pokeball
@@ -91,32 +94,11 @@ const EspeonCard = () => {
 // ---------------------------------------------------------------------------
 
 const SylveonCard = () => {
-  const [data, setData] = useState<PokemonData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const fetchData = useCallback(async () => {
-    setData(null);
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await axiosNoStore.get("https://pokeapi.co/api/v2/pokemon/700");
-      setData(mapRestPokemon(res.data));
-      setLoading(false);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e));
-      setData(null);
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void fetchData();
-  }, [fetchData]);
-
-  useMockRefetch(sylveonOp, () => {
-    void fetchData();
-  });
+  const { data, error, loading, refetch } = useRestPokemon(
+    "https://pokeapi.co/api/v2/pokemon/700",
+    sylveonOp,
+    fetchWithAxios
+  );
 
   return (
     <PokemonCard
@@ -126,40 +108,17 @@ const SylveonCard = () => {
       library="axios"
       loading={loading}
       method="GET"
-      onRefetch={() => {
-        void fetchData();
-      }}
+      onRefetch={refetch}
     />
   );
 };
 
 const MewtwoCard = () => {
-  const [data, setData] = useState<PokemonData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const fetchData = useCallback(async () => {
-    setData(null);
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await axiosNoStore.get("https://pokeapi.co/api/v2/pokemon/150");
-      setData(mapRestPokemon(res.data));
-      setLoading(false);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e));
-      setData(null);
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void fetchData();
-  }, [fetchData]);
-
-  useMockRefetch(mewtwoOp, () => {
-    void fetchData();
-  });
+  const { data, error, loading, refetch } = useRestPokemon(
+    "https://pokeapi.co/api/v2/pokemon/150",
+    mewtwoOp,
+    fetchWithAxios
+  );
 
   return (
     <PokemonCard
@@ -169,40 +128,17 @@ const MewtwoCard = () => {
       library="axios"
       loading={loading}
       method="GET"
-      onRefetch={() => {
-        void fetchData();
-      }}
+      onRefetch={refetch}
     />
   );
 };
 
 const DragoniteCard = () => {
-  const [data, setData] = useState<PokemonData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const fetchData = useCallback(async () => {
-    setData(null);
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await axiosNoStore.get("https://pokeapi.co/api/v2/pokemon/149");
-      setData(mapRestPokemon(res.data));
-      setLoading(false);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e));
-      setData(null);
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void fetchData();
-  }, [fetchData]);
-
-  useMockRefetch(dragoniteOp, () => {
-    void fetchData();
-  });
+  const { data, error, loading, refetch } = useRestPokemon(
+    "https://pokeapi.co/api/v2/pokemon/149",
+    dragoniteOp,
+    fetchWithAxios
+  );
 
   return (
     <PokemonCard
@@ -212,9 +148,7 @@ const DragoniteCard = () => {
       library="axios"
       loading={loading}
       method="GET"
-      onRefetch={() => {
-        void fetchData();
-      }}
+      onRefetch={refetch}
     />
   );
 };

@@ -78,6 +78,13 @@ describe("updatesBetween", () => {
     ]);
   });
 
+  it("tells nothing of a mock that is off and came or went: its request goes to the network all along", () => {
+    const off = { A: mock({ enabled: false, statusCode: 404 }) };
+
+    expect(updatesBetween({}, off)).toStrictEqual([]);
+    expect(updatesBetween(off, {})).toStrictEqual([]);
+  });
+
   it("gives one event for all the mocks when several changed", () => {
     expect(
       updatesBetween(
