@@ -262,6 +262,31 @@ describe("watchUnmockedRequests", () => {
     expect(listed().map((request) => request.status)).toStrictEqual([null, 200]);
   });
 
+  it("keeps the answer that came last when an earlier one takes longer to read", async () => {
+    await unhandled(new Request(`${ORIGIN}/api/users`), "1");
+    await unhandled(new Request(`${ORIGIN}/api/users`), "2");
+    let finish: () => void = () => undefined;
+    const slowBody = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        finish = () => {
+          controller.enqueue(new TextEncoder().encode('{"answer":1}'));
+          controller.close();
+        };
+      },
+    });
+
+    await bypassed(
+      new Response(slowBody, { headers: { "content-type": "application/json" }, status: 201 }),
+      "1"
+    );
+    await bypassed(Response.json({ answer: 2 }), "2");
+    finish();
+    await settle();
+
+    expect(JSON.parse(listed()[0].responseJson ?? "null")).toStrictEqual({ answer: 2 });
+    expect(listed()[0].status).toBe(200);
+  });
+
   it("ignores an answer to a request it did not list", async () => {
     await bypassed(Response.json({ users: [] }), "unknown");
     await unhandled(new Request(`${ORIGIN}/assets/app.js`), "2");

@@ -68,8 +68,8 @@
  * the next one.
  *
  * Limits. Two tabs, not three. The steps run one after another: two tabs that
- * save at the same instant are not driven, and there the browser keeps the
- * later save whole. A tab always reads the other tab's saves before it makes a
+ * save before they read each other are not driven here: the store's own tests
+ * hold that both tabs' changes are then kept. A tab always reads the other tab's saves before it makes a
  * change of its own. A tab opened after the changes is a page load, which the
  * variant oracle and the store's own tests drive. What each override does to
  * an answer belongs to the response oracle; this file only asks that both

@@ -1,7 +1,11 @@
 import { HttpResponse, http } from "msw";
 import type { mockRegistry } from "#/registry/registry";
 import type { useMockStore } from "#/store/store";
-import type { startWorker as StartWorker, stopWorker as StopWorker } from "./worker-manager";
+import type {
+  getWorker as GetWorker,
+  startWorker as StartWorker,
+  stopWorker as StopWorker,
+} from "./worker-manager";
 
 const {
   eventsOnMock,
@@ -33,6 +37,7 @@ vi.mock("./operation-tracker", () => ({
 }));
 
 describe("worker-manager - startWorker", () => {
+  let getWorkerFn: typeof GetWorker;
   let startWorkerFn: typeof StartWorker;
   let stopWorkerFn: typeof StopWorker;
   let registry: typeof mockRegistry;
@@ -60,7 +65,11 @@ describe("worker-manager - startWorker", () => {
         })
     );
 
-    ({ startWorker: startWorkerFn, stopWorker: stopWorkerFn } = await import("./worker-manager"));
+    ({
+      getWorker: getWorkerFn,
+      startWorker: startWorkerFn,
+      stopWorker: stopWorkerFn,
+    } = await import("./worker-manager"));
     ({ mockRegistry: registry } = await import("#/registry/registry"));
     ({ useMockStore: store } = await import("#/store/store"));
   });
@@ -376,7 +385,11 @@ describe("worker-manager - startWorker", () => {
         told.push({ changeType, operationName });
       },
     }));
-    ({ startWorker: startWorkerFn, stopWorker: stopWorkerFn } = await import("./worker-manager"));
+    ({
+      getWorker: getWorkerFn,
+      startWorker: startWorkerFn,
+      stopWorker: stopWorkerFn,
+    } = await import("./worker-manager"));
     ({ mockRegistry: registry } = await import("#/registry/registry"));
     ({ useMockStore: store } = await import("#/store/store"));
     const { createPanelMock } = await import("./panel-mocks");
@@ -419,5 +432,115 @@ describe("worker-manager - startWorker", () => {
 
     expect(stopMock).toHaveBeenCalledTimes(1);
     expect(store.getState().workerStatus).toBe("idle");
+  });
+
+  describe("changes made while the worker is starting", () => {
+    /** The mocks the running worker has a handler for: those it was made with, or was given since. */
+    const installedCount = (): number =>
+      (resetHandlersMock.mock.calls.at(-1) ?? setupWorkerMock.mock.calls.at(-1) ?? []).length;
+
+    /** Starts the worker up to the wait for the browser, which lasts until `finish` is called. */
+    const beginStart = async () => {
+      let letGo: () => void = () => undefined;
+      const browser = new Promise<void>((resolve) => {
+        letGo = resolve;
+      });
+      const begun = new Promise<void>((resolve) => {
+        startMock.mockImplementationOnce(() => {
+          resolve();
+          return browser;
+        });
+      });
+      const start = startWorkerFn();
+      await begun;
+      return {
+        finish: async () => {
+          letGo();
+          await start;
+        },
+      };
+    };
+
+    it("installs a mock registered while the worker is starting", async () => {
+      const { finish } = await beginStart();
+      expect(installedCount()).toBe(0);
+
+      registry.register({
+        method: "get",
+        operationName: "GET /lazy",
+        path: "http://localhost/lazy",
+        type: "rest",
+        variants: [],
+      });
+      await finish();
+
+      expect(installedCount()).toBe(1);
+      expect(store.getState().operations).toHaveProperty("GET /lazy");
+    });
+
+    it("installs a panel-made mock another tab saved while the worker is starting", async () => {
+      const { finish } = await beginStart();
+
+      store.getState().addPanelMock("GET /api/users", {
+        body: "{}",
+        graphql: null,
+        method: "GET",
+        status: 200,
+        url: "https://api.example.com/api/users",
+      });
+      await finish();
+
+      expect(registry.get("GET /api/users")).toBeDefined();
+      expect(installedCount()).toBe(1);
+    });
+  });
+
+  describe("starts and stops that overlap", () => {
+    /** A `stop()` of MSW 3, which takes a moment. */
+    const stopSlowly = () =>
+      stopMock.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            setTimeout(resolve, 10);
+          })
+      );
+
+    it("runs a new worker when it is started while it is stopping", async () => {
+      stopSlowly();
+      await startWorkerFn();
+
+      const stop = stopWorkerFn();
+      const start = startWorkerFn({ quiet: false });
+      await Promise.all([stop, start]);
+
+      expect(setupWorkerMock).toHaveBeenCalledTimes(2);
+      expect(startMock).toHaveBeenLastCalledWith(expect.objectContaining({ quiet: false }));
+      expect(stopMock.mock.invocationCallOrder[0]).toBeLessThan(
+        startMock.mock.invocationCallOrder[1]
+      );
+      expect(getWorkerFn()).not.toBeNull();
+      expect(store.getState().workerStatus).toBe("active");
+    });
+
+    it("does what the last call asked for, however many overlap", async () => {
+      stopSlowly();
+
+      await Promise.all([startWorkerFn(), stopWorkerFn(), startWorkerFn()]);
+      expect(store.getState().workerStatus).toBe("active");
+      expect(getWorkerFn()).not.toBeNull();
+
+      await Promise.all([stopWorkerFn(), startWorkerFn(), stopWorkerFn()]);
+      expect(store.getState().workerStatus).toBe("idle");
+      expect(getWorkerFn()).toBeNull();
+    });
+
+    it("stops once for several calls", async () => {
+      stopSlowly();
+      await startWorkerFn();
+
+      await Promise.all([stopWorkerFn(), stopWorkerFn()]);
+
+      expect(stopMock).toHaveBeenCalledTimes(1);
+    });
   });
 });

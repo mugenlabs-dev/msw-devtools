@@ -22,6 +22,16 @@ type ListedRequest = Pick<UnmockedRequest, "graphql" | "key" | "method" | "url">
 /** Answers are matched to their request by id; ids of requests that never answer are dropped past this many. */
 const MAX_AWAITED_ANSWERS = 200;
 
+/** Drops the entries added first until the map holds no more than {@link MAX_AWAITED_ANSWERS}. */
+const dropOldest = (map: Map<string, unknown>): void => {
+  for (const oldest of map.keys()) {
+    if (map.size <= MAX_AWAITED_ANSWERS) {
+      break;
+    }
+    map.delete(oldest);
+  }
+};
+
 const ASSET_PATH =
   /\.(?:s?css|less|m?jsx?|m?tsx?|html?|map|ttf|otf|woff2?|eot|gif|jpe?g|png|avif|webp|svg|ico|mp4|webm|ogg|mov|mp3|wav|flac|aac|pdf|txt|csv|md|zip|tar|gz|rar|7z|wasm)$/iu;
 
@@ -130,6 +140,10 @@ export const watchUnmockedRequests = (worker: { events: unknown }): (() => void)
   let isWatching = true;
   /** The key each request is listed under, by request id, until its answer arrives. */
   const awaited = new Map<string, Promise<string | null>>();
+  /** How many answers have arrived, which numbers each of them. */
+  let arrived = 0;
+  /** The number of the answer each key holds: a body read slowly may finish after a later one. */
+  const recorded = new Map<string, number>();
 
   const listRequest = async (request: Request): Promise<string | null> => {
     try {
@@ -145,6 +159,8 @@ export const watchUnmockedRequests = (worker: { events: unknown }): (() => void)
   };
 
   const recordAnswer = async (requestId: string, response: Response): Promise<void> => {
+    arrived += 1;
+    const order = arrived;
     const key = await awaited.get(requestId);
     awaited.delete(requestId);
     if (key == null) {
@@ -152,7 +168,10 @@ export const watchUnmockedRequests = (worker: { events: unknown }): (() => void)
     }
     try {
       const answer = await readAnswer(response);
-      if (isWatching) {
+      if (isWatching && order > (recorded.get(key) ?? 0)) {
+        recorded.delete(key);
+        recorded.set(key, order);
+        dropOldest(recorded);
         // Status 0 is a network error, which has no status to show.
         useMockStore
           .getState()
@@ -170,12 +189,7 @@ export const watchUnmockedRequests = (worker: { events: unknown }): (() => void)
       return;
     }
     awaited.set(requestId, listRequest(request));
-    for (const oldest of awaited.keys()) {
-      if (awaited.size <= MAX_AWAITED_ANSWERS) {
-        break;
-      }
-      awaited.delete(oldest);
-    }
+    dropOldest(awaited);
   });
 
   events.on("response:bypass", ({ requestId, response }) => {

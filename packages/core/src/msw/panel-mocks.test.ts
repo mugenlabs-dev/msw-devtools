@@ -335,6 +335,26 @@ describe("panel-made mocks", () => {
       expect(store.getState().seenOperations.has("GET /api/users")).toBe(false);
     });
 
+    it("keeps an answer read after the delete away from the next mock of its name", async () => {
+      const name = panel.createPanelMock(list(restRequest({ responseJson: '{"from":"old"}' })));
+      const captured = () =>
+        [...(store.getState().capturedResponseData.get(String(name))?.values() ?? [])].map(
+          ({ json }) => JSON.parse(json ?? "null")
+        );
+      const lateBefore = await answerTo(new Request(`${ORIGIN}/api/users`));
+      const lateAfter = await answerTo(new Request(`${ORIGIN}/api/users`));
+
+      panel.deletePanelMock(String(name));
+      await lateBefore?.text();
+      expect(captured()).toStrictEqual([]);
+
+      panel.createPanelMock(list(restRequest({ responseJson: '{"from":"new"}' })));
+      await vi.waitFor(() => expect(captured()).toStrictEqual([{ from: "new" }]));
+      await lateAfter?.text();
+
+      expect(captured()).toStrictEqual([{ from: "new" }]);
+    });
+
     it("leaves no settings behind for a mock the app registers under its name later", () => {
       panel.createPanelMock(list(restRequest()));
       store.getState().setErrorOverride("GET /api/users", 500);

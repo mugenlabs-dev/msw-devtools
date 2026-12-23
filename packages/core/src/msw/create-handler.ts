@@ -8,7 +8,7 @@ import {
   resolveActiveVariant,
 } from "#/registry/types";
 import { isServedStatus, useMockStore } from "#/store/store";
-import type { ErrorOverride, OperationMockConfig } from "#/store/types";
+import type { CapturedResponse, ErrorOverride, OperationMockConfig } from "#/store/types";
 import { createGraphqlHandlerFrom, getHandlerResolver, isGraphqlHandler } from "./msw-internals";
 import { trackOperationRequest } from "./operation-tracker";
 
@@ -102,15 +102,36 @@ export const readJsonForEditor = async (
 
 /** The mock an answer is captured for, and the variant that gave the answer. */
 interface CaptureTarget {
-  operationName: string;
+  descriptor: MockOperationDescriptor;
   variantId: string;
 }
 
+/** Mocks taken out of the registry, whose last answers may still be on their way. */
+const removed = new WeakSet<MockOperationDescriptor>();
+
+/** Told by the registry, which this module cannot import: the registry imports it. */
+export const markRemoved = (descriptor: MockOperationDescriptor, isRemoved: boolean): void => {
+  if (isRemoved) {
+    removed.add(descriptor);
+  } else {
+    removed.delete(descriptor);
+  }
+};
+
+/**
+ * Records what is known of an answer for the panel. An answer of a removed mock
+ * is left out: what is kept under its name would be shown for the next mock to
+ * take it.
+ */
+const capture = ({ descriptor, variantId }: CaptureTarget, answer: CapturedResponse): void => {
+  if (!removed.has(descriptor)) {
+    useMockStore.getState().setCapturedResponse(descriptor.operationName, variantId, answer);
+  }
+};
+
 /** Records the answer for the editor; `json` is undefined when it had no JSON to show. */
 const storeCaptured = (target: CaptureTarget, json: { value: unknown } | undefined): void => {
-  useMockStore.getState().setCapturedResponse(target.operationName, target.variantId, {
-    json: json ? JSON.stringify(json.value, null, 2) : null,
-  });
+  capture(target, { json: json ? JSON.stringify(json.value, null, 2) : null });
 };
 
 /** Fire-and-forget capture of a body the client will not receive. */
@@ -249,10 +270,7 @@ const applyOverrides = (
     return original;
   }
   // The panel shows what the handler answered with, next to what it overrides.
-  useMockStore.getState().setCapturedResponse(target.operationName, target.variantId, {
-    headers: headerPairs(original.headers),
-    status: original.status,
-  });
+  capture(target, { headers: headerPairs(original.headers), status: original.status });
   const jsonOverride = parseJsonOverride(config.customJsonOverride);
   const hasHeaderOverride = config.customHeaders != null && config.customHeaders !== "";
   const statusOverride = resolveStatusOverride(config.statusCode);
@@ -419,7 +437,7 @@ const resolveAndRespond = async (
 
   // Apply user overrides (custom JSON, status code, headers)
   return applyOverrides(
-    { operationName: descriptor.operationName, variantId: variant.id },
+    { descriptor, variantId: variant.id },
     response,
     overridesFor(config, variant)
   );
