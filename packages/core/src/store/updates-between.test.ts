@@ -76,13 +76,13 @@ describe("updatesBetween", () => {
     expect(updatesBetween({ A: mock() }, {})).toStrictEqual([
       { changeType: "toggle", operationName: "A" },
     ]);
+    expect(updatesBetween({ A: mock({ enabled: false }) }, {})).toStrictEqual([
+      { changeType: "toggle", operationName: "A" },
+    ]);
   });
 
-  it("tells nothing of a mock that is off and came or went: its request goes to the network all along", () => {
-    const off = { A: mock({ enabled: false, statusCode: 404 }) };
-
-    expect(updatesBetween({}, off)).toStrictEqual([]);
-    expect(updatesBetween(off, {})).toStrictEqual([]);
+  it("tells nothing of a mock that is off and came: its request goes to the network all along", () => {
+    expect(updatesBetween({}, { A: mock({ enabled: false, statusCode: 404 }) })).toStrictEqual([]);
   });
 
   it("gives one event for all the mocks when several changed", () => {
