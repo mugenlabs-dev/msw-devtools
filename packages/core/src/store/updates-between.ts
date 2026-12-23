@@ -21,15 +21,19 @@ const CHANGES: readonly [keyof OperationMockConfig, MockChangeType][] = [
 
 /**
  * The first thing that differs between two configurations of a mock, if any.
- * A mock with no configuration leaves its request to the network, as one that is
- * off does, so a mock that is off changes nothing by coming or going.
+ * A mock that comes while it is off leaves its request to the network, as one
+ * with no configuration does, so the adapters are told nothing. A mock that
+ * went is a switch: the tab that deleted it told its adapters, on or off.
  */
 const changeBetween = (
   before: OperationMockConfig | undefined,
   after: OperationMockConfig | undefined
 ): MockChangeType | undefined => {
-  if (!(before && after)) {
-    return (before ?? after)?.enabled ? "toggle" : undefined;
+  if (!before) {
+    return after?.enabled ? "toggle" : undefined;
+  }
+  if (!after) {
+    return "toggle";
   }
   return CHANGES.find(([field]) => before[field] !== after[field])?.[1];
 };

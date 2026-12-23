@@ -1116,6 +1116,30 @@ const histories = {
       } satisfies History,
       name: "an override written for a variant the other tab then leaves",
     },
+    {
+      history: {
+        steps: [asks(B, 2), makes(B), { by: A, kind: "all", on: false }, deletes(A)],
+      } satisfies History,
+      name: "a mock the other tab made, All off, then deleted",
+    },
+    {
+      history: {
+        steps: [asks(A, 2), makes(A), { by: A, kind: "all", on: false }, deletes(A)],
+      } satisfies History,
+      name: "a mock made, All off, then deleted in the same tab",
+    },
+    {
+      history: {
+        steps: [
+          asks(A, 2),
+          makes(A),
+          { by: A, kind: "all", on: false },
+          deletes(A),
+          { by: A, held: false, kind: "variant", op: 0, variant: 0 },
+        ],
+      } satisfies History,
+      name: "a variant written after a mock was deleted while off",
+    },
   ],
   fixedSeeds: [20_261_216],
   runs: 40,
