@@ -30,8 +30,11 @@ test.describe("Changelog", () => {
 
     await expect(items).toHaveCount(5);
     // The page is prerendered; the button does nothing until React hydrates.
+    // A slow page can expand after the wait below gave up, so look before clicking again.
     await expect(async () => {
-      await toggle.click({ timeout: 500 });
+      if (await toggle.isVisible()) {
+        await toggle.click({ timeout: 500 });
+      }
       await expect(release.getByRole("button", { name: "Show fewer" })).toBeVisible({
         timeout: 500,
       });
